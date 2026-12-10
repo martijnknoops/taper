@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { requireAdmin } from '@/lib/admin/auth';
 import { env } from '@/lib/env';
+import { recentPageViews } from '@/lib/analytics/service';
 
 export const metadata: Metadata = { title: 'Beheer: systeem', robots: { index: false } };
 
@@ -8,6 +9,7 @@ export const metadata: Metadata = { title: 'Beheer: systeem', robots: { index: f
 export default async function SystemPage() {
   await requireAdmin();
   const e = env();
+  const views = e.modes.analytics === 'live' ? await recentPageViews(30) : [];
   const rows: [string, string, string, boolean][] = [
     ['Winkel', 'SHOP_MODE', e.modes.shop, true],
     ['Betalingen (Mollie)', 'PAYMENTS_MODE', e.modes.payments, !!e.MOLLIE_API_KEY],
@@ -54,6 +56,24 @@ export default async function SystemPage() {
           </ul>
         </div>
       )}
+      <div className="blk mt-5">
+        <h2 className="mb-2 text-lg">Paginabezoeken (laatste 30 dagen)</h2>
+        {e.modes.analytics !== 'live' ? (
+          <p className="muted m-0">Analytics staat uit (ANALYTICS_MODE=off). Er wordt niets geteld.</p>
+        ) : (
+          <table className="tbl">
+            <tbody>
+              {views.map((v) => (
+                <tr key={v.path}>
+                  <td>{v.path}</td>
+                  <td className="text-right">{v.total}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+        <p className="muted mb-0 mt-2 text-[13px]">Zonder cookies: alleen dag, pagina en aantal. Geen IP-adressen of bezoekers-id.</p>
+      </div>
       <p className="muted mt-5 text-sm">Live-schakelaars pas je aan in Vercel (en lokaal in .env.local), niet hier.</p>
     </div>
   );
