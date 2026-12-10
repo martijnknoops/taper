@@ -58,3 +58,30 @@ Waarom: geheim voor ondertekende links en anonieme tellers, en instelbare waarde
 **2026-12-10: Playwright-tests op Chromium; in de container een Chromium headless shell van Playwright's eigen CDN.**
 Waarom: de gewone Chromium-download (Google) wordt door de firewall geblokkeerd, en Firefox/WebKit missen
 systeembibliotheken die zonder `sudo` niet te installeren zijn. Op je Mac werkt `npx playwright install chromium` gewoon.
+
+## Fase 2: Website en wachtlijst
+
+**2026-12-10: Elke pagina een eigen URL (`/maak`, `/zone-2`, `/cadeau`, `/wedstrijden`, `/over`, `/vragen`) in plaats van `#`-secties.**
+Waarom: beter vindbaar, deelbaar en eenvoudiger te testen. De inhoud komt uit de testpagina.
+
+**2026-12-10: Posterweergave als één SVG-functie met eigen tekstomloop op basis van de echte letterbreedtes.**
+Waarom: het stappenplan vraagt dat scherm en print uit dezelfde code komen. Met CSS (zoals op de testpagina) kan de
+server geen identiek PDF maken; met een SVG die we zelf opbouwen wel. Daarvoor staan de letterbreedtes van de
+posterlettertypes in `lib/poster/metrics.json` (opnieuw maken met `npx tsx scripts/build-font-metrics.ts`).
+
+**2026-12-10: De bevestigingslink van de wachtlijst opent een pagina met een knop; pas de klik bevestigt.**
+Waarom: sommige mailprogramma's en virusscanners openen links automatisch. Zo kan niemand per ongeluk (of door een
+scanner) ingeschreven worden. Hetzelfde geldt voor afmelden.
+
+**2026-12-10: Inschrijven geeft altijd dezelfde melding, ook als het adres al op de lijst staat.**
+Waarom: privacy; zo kan niemand nagaan of een adres ingeschreven is. Binnen 10 minuten wordt geen tweede bevestigingsmail gestuurd.
+
+**2026-12-10: Spambescherming met een onzichtbaar veld (honeypot) en een limiet per IP-adres (alleen een gehashte waarde wordt bewaard).**
+Alternatief: een captcha. Dat is een extra externe dienst en minder vriendelijk; kan later als er spam komt.
+
+**2026-12-10: Cadeaupagina: "cadeaubon" en "de sporter levert zelf de route via een link" staan als "binnenkort", met wachtlijst.**
+Waarom: de testpagina toont ze, maar ze staan niet in het stappenplan en zouden extra betaal- en uploadstromen vragen.
+Nu: wie het bestand heeft, bestelt met de cadeau-optie. **Vraag aan Martijn:** wil je een van beide in een latere fase?
+
+**2026-12-10: "Koppel Strava" staat als "volgt" op de site (FAQ en editor).**
+Waarom: Strava staat in de briefing, maar niet in het stappenplan; het zou een extra externe dienst zijn (punt 8 van CLAUDE.md).

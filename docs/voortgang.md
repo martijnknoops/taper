@@ -18,3 +18,21 @@
 
 **Open**
 - Verzendprijs Nederland (nu € 0 als TODO), prijs cadeauverpakking en digitale versie (zie `docs/beslissingen.md`).
+
+## Fase 2: Website en wachtlijst – klaar (10 december 2026)
+
+**Klaar**
+- Pagina's home, Maak je poster (editor volgt in fase 3), Zone 2, Cadeau, Wedstrijden, Over Taper en Vragen, met de teksten uit de testpagina.
+- Voorbeeldposters op home en Zone 2 komen al uit de nieuwe SVG-posterweergave (dezelfde code als het latere printbestand).
+- Wachtlijst met dubbele opt-in: inschrijven → bevestigingsmail met link en afmeldlink → pas bevestigd na een klik. Bewaard: e-mail, bron, tijdstip, toestemmingstekst.
+- Contactformulier voor wedstrijden en clubs: opgeslagen + interne mail naar `ADMIN_NOTIFY_EMAIL`, nooit een automatisch antwoord.
+- Mail-service met logging in `email_log` en idempotentie per sleutel; in nepmodus in `.data/outbox/` met voorbeeldweergave.
+- Responsief, toetsenbord (skiplink, zichtbare focus), `prefers-reduced-motion`, geen reviews of aantallen.
+
+**Getest**
+- Vitest: 26 tests (o.a. dubbele opt-in, geen tweede mail binnen 10 minuten, afmelden, contact alleen intern).
+- Playwright op desktop en mobiel: alle 7 pagina's laden zonder fouten en zonder horizontaal scrollen; wachtlijst van inschrijven tot bevestigen via de link uit de outbox; contactformulier; toetsenbordnavigatie; geen verzonnen claims.
+
+**Open**
+- Cadeaubon en "sporter levert route via link" zijn als "binnenkort" vermeld (zie beslissingen).
+- De tekst op "Over Taper" is nog de voorbeeldtekst; Martijn vult zijn eigen verhaal en foto aan.
