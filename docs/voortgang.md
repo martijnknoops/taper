@@ -105,3 +105,19 @@
 **Open (fase 8)**
 - Product-UID's opzoeken in de Gelato-catalogus; veldnamen van de API controleren met een echte conceptorder; nagaan of Gelato het PDF zonder PDF/X-4-profiel aanvaardt.
 - Gelato-webhook instellen in het dashboard met header `X-Taper-Token` = `GELATO_WEBHOOK_SECRET`.
+
+## Fase 7: Juridische pagina's en lanceringsvoorbereiding – klaar (10 december 2026)
+
+**Klaar**
+- Concepten (duidelijk gemarkeerd) van algemene voorwaarden, privacybeleid, cookiebeleid en verzending en retour, volgens de briefing: gepersonaliseerd product zonder herroepingsrecht, gratis nieuwe poster bij printfout of beschadiging, route-bestanden worden niet verstuurd of bewaard. Bedrijfsgegevens en termijnen zijn `TODO`.
+- Analytics zonder cookies (eigen telling, geen externe dienst), uit tot `ANALYTICS_MODE=live`; overzicht in beheer → Systeem.
+- Foutpagina's 404 (in huisstijl) en 500, sitemap, robots (testversie niet indexeren), Open Graph-afbeelding.
+- `docs/lancering.md`: checklist voor fase 8 met de status per punt.
+- Productiebuild (`npm run build`) slaagt.
+
+**Getest**
+- Vitest: 78 tests (o.a. analytics telt alleen publieke pagina's en staat standaard uit).
+- Playwright: 101 tests groen (15 bewust overgeslagen op mobiel), o.a. concept-markering op elke juridische pagina, geen herroepingsrecht + gratis nieuwe poster + TODO-bedrijfsgegevens, **geen cookies voor bezoekers**, 404-pagina, sitemap, robots, Open Graph-afbeelding, analytics-teller zonder cookie.
+
+**Open**
+- Juridische teksten laten nakijken; `TODO`'s invullen. Alle stappen van fase 8 staan in `docs/lancering.md`.

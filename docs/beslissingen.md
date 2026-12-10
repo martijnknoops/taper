@@ -204,3 +204,22 @@ live een ondertekende link van Supabase Storage (privé bucket).
 
 **2026-12-10: In nepmodus een knop "Simuleer melding van de drukker".**
 Waarom: zo kan de hele stroom tot en met de verzonden-mail lokaal getest worden zonder Gelato. Werkt niet buiten nepmodus.
+
+## Fase 7: Juridische pagina's en lanceringsvoorbereiding
+
+**2026-12-10: Juridische pagina's als concept met een duidelijke gele markering bovenaan en `TODO`-markeringen.**
+Bedrijfsgegevens, termijnen, btw-status en de juridische verwijzingen (herroepingsrecht, geschillen, bevoegde rechtbank) zijn
+TODO of "laten nakijken". Claude Code vult geen bedrijfsgegevens in.
+
+**2026-12-10: Analytics = eigen telling (dag + pagina + aantal) in de eigen database, zonder cookies en zonder externe dienst.**
+Waarom: het stappenplan vraagt privacyvriendelijke analytics zonder cookies; een externe dienst (zoals Plausible) zou een
+extra externe partij zijn (CLAUDE.md punt 8). Geen IP-adres, user agent of bezoekers-id; Do Not Track en Global Privacy
+Control worden gerespecteerd. Uit tot `ANALYTICS_MODE=live`. Alternatief voor later: Plausible of Vercel Web Analytics
+(beide zonder cookies), na toestemming.
+
+**2026-12-10: Zolang `SHOP_MODE` niet `live` is, vraagt `robots.txt` zoekmachines om niets te indexeren.**
+Waarom: een testversie op een Vercel-domein hoort niet in Google.
+
+**2026-12-10: Een `SHOP_MODE`-wijziging vraagt een nieuwe deploy.**
+Statische pagina's (en dus de testbanner) worden bij de build bepaald. Op Vercel gebeurt dat sowieso bij een wijziging van
+de omgevingsvariabelen + redeploy.

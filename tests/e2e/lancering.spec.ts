@@ -1,0 +1,55 @@
+import { expect, test } from '@playwright/test';
+
+for (const [path, title] of [
+  ['/voorwaarden', 'Algemene voorwaarden'],
+  ['/privacy', 'Privacybeleid'],
+  ['/cookies', 'Cookiebeleid'],
+  ['/verzending-en-retour', 'Verzending en retour'],
+] as const) {
+  test(`${path} is duidelijk een concept met TODO's`, async ({ page }) => {
+    await page.goto(path);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(title);
+    await expect(page.getByTestId('concept')).toContainText('Concept, nog niet juridisch nagekeken');
+  });
+}
+
+test('voorwaarden vermelden geen herroepingsrecht en gratis nieuwe poster; bedrijfsgegevens zijn TODO', async ({ page }) => {
+  await page.goto('/voorwaarden');
+  await expect(page.getByText('Geen herroepingsrecht voor gepersonaliseerde posters')).toBeVisible();
+  await expect(page.getByText(/gratis een nieuwe poster/).first()).toBeVisible();
+  await expect(page.locator('[data-todo]').filter({ hasText: 'ondernemingsnummer' })).toBeVisible();
+});
+
+test('privacybeleid: bestand wordt niet bewaard', async ({ page }) => {
+  await page.goto('/privacy');
+  await expect(page.getByText(/nooit naar ons verstuurd en nergens bewaard/)).toBeVisible();
+});
+
+test('geen cookies voor bezoekers', async ({ page, context }) => {
+  for (const p of ['/', '/maak', '/zone-2', '/vragen']) await page.goto(p);
+  expect(await context.cookies()).toEqual([]);
+});
+
+test('404-pagina in de huisstijl', async ({ page }) => {
+  const res = await page.goto('/bestaat-niet');
+  expect(res?.status()).toBe(404);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Deze pagina bestaat niet');
+  await expect(page.getByRole('link', { name: 'Naar de homepage', exact: true })).toBeVisible();
+});
+
+test('sitemap, robots (testversie niet indexeren) en Open Graph-afbeelding', async ({ request }) => {
+  const sitemap = await (await request.get('/sitemap.xml')).text();
+  expect(sitemap).toContain('<loc>http://localhost:3100/maak</loc>');
+  expect(sitemap).not.toContain('/beheer');
+  const robots = await (await request.get('/robots.txt')).text();
+  expect(robots).toMatch(/Disallow: \/\s*$/m);
+  const og = await request.get('/opengraph-image');
+  expect(og.status()).toBe(200);
+  expect(og.headers()['content-type']).toBe('image/png');
+});
+
+test('analytics staat uit: de teller doet niets en zet geen cookie', async ({ request }) => {
+  const res = await request.post('/api/a', { data: '/' });
+  expect(res.status()).toBe(204);
+  expect(res.headers()['set-cookie']).toBeUndefined();
+});

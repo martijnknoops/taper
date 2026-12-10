@@ -37,6 +37,8 @@ geen Supabase-sleutels zijn. Op Vercel bestaat hij nooit.
 | `npm run db:seed` | Lokale database leegmaken en vullen met testdata |
 | `npm run db:generate` | Nieuwe migratie maken na een wijziging in `db/schema.ts` |
 | `npm run db:migrate:remote` | Migraties op de **echte** database (Supabase). Alleen met toestemming, vraagt bevestiging |
+| `npm run print:voorbeeld` | Voorbeeld-printbestand (PDF) in `.data/voorbeeld-printbestand.pdf` |
+| `npm run build` | Productiebuild (zoals op Vercel) |
 | `npm run lint` / `npm run typecheck` | Codecontrole |
 
 ## De modi
@@ -84,4 +86,9 @@ Claude Code leest of wijzigt `.env.local` nooit; dat doe je zelf.
 - `db/` – databaseschema (Drizzle) en migraties.
 - `emails/` – mailsjablonen (React Email).
 - `tests/` – `unit/` (Vitest), `e2e/` (Playwright), `fixtures/` (zelf gegenereerde GPX/FIT).
-- `docs/` – briefing, beslissingen, voortgang en lanceringschecklist.
+- `docs/` – briefing, beslissingen (`beslissingen.md`), voortgang (`voortgang.md`) en lanceringschecklist (`lancering.md`).
+
+## Juridische pagina's
+
+`/voorwaarden`, `/privacy`, `/cookies` en `/verzending-en-retour` zijn **concepten** en staan zo gemarkeerd op de site.
+Laat ze nakijken door een jurist en vul de `TODO`'s in (bedrijfsgegevens, termijnen) voor de lancering.
