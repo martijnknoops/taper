@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/ban-ts-comment */
 // @ts-nocheck -- the Garmin SDK typings are incomplete; this script only generates test files.
 /**
  * Generates the test files in tests/fixtures/. Invented data: straight lines in the North Sea (no address, no person).
