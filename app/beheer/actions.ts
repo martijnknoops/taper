@@ -1,0 +1,138 @@
+'use server';
+
+import { revalidatePath } from 'next/cache';
+import { redirect } from 'next/navigation';
+import { eq } from 'drizzle-orm';
+import { z } from 'zod';
+import { getDb } from '@/db/client';
+import { contactRequests, orders } from '@/db/schema';
+import { adminActor, assertAdmin } from '@/lib/admin/auth';
+import { env } from '@/lib/env';
+import { authProvider } from '@/lib/integrations/auth';
+import { createDevSession } from '@/lib/integrations/auth/mock';
+import { logEvent } from '@/lib/orders/service';
+import { transition } from '@/lib/orders/transition';
+import { allowedTargets, isOrderStatus } from '@/lib/orders/status';
+import { sendOrderConfirmation, sendPaymentFailed, sendShipped } from '@/lib/orders/notifications';
+import { latestPayment } from '@/lib/orders/checkout';
+import { rateLimit } from '@/lib/security/rate-limit';
+import { clientIp } from '@/lib/security/request';
+import { siteUrl } from '@/lib/email/send';
+
+export type ActionState = { ok?: string; error?: string };
+
+async function loadOrder(id: string) {
+  const db = await getDb();
+  const [o] = await db.select().from(orders).where(eq(orders.id, id));
+  if (!o) throw new Error('Bestelling niet gevonden');
+  return o;
+}
+
+const done = (id: string, ok: string): ActionState => {
+  revalidatePath(`/beheer/bestellingen/${id}`);
+  return { ok };
+};
+
+// ---------- login ----------
+
+export async function devLoginAction() {
+  await createDevSession(); // throws unless dev login is allowed
+  redirect('/beheer/bestellingen');
+}
+
+export async function logoutAction() {
+  await authProvider().signOut();
+  redirect('/beheer/login');
+}
+
+export async function magicLinkAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const email = String(form.get('email') ?? '').trim().toLowerCase();
+  const generic: ActionState = { ok: 'Als dit adres toegang heeft, krijg je zo een mail met een inloglink.' };
+  if (!(await rateLimit('beheer-login', await clientIp(), 5, 900)).ok) return { error: 'Te veel pogingen. Probeer het over een kwartier opnieuw.' };
+  if (!z.email().safeParse(email).success) return { error: 'Vul een geldig e-mailadres in.' };
+  if (!env().ADMIN_EMAILS.includes(email)) return generic; // never reveal who is an admin
+  try {
+    await authProvider().sendMagicLink(email, `${siteUrl()}/beheer/auth/callback`);
+  } catch (e) {
+    console.error('[beheer] magic link mislukt', e instanceof Error ? e.message : e);
+  }
+  return generic;
+}
+
+// ---------- orders ----------
+
+export async function addNoteAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const admin = await assertAdmin();
+  const id = String(form.get('orderId'));
+  const note = String(form.get('note') ?? '').trim();
+  if (!note) return { error: 'De notitie is leeg.' };
+  if (note.length > 2000) return { error: 'Maximaal 2000 tekens.' };
+  await loadOrder(id);
+  await logEvent(await getDb(), { orderId: id, type: 'notitie', actor: adminActor(admin), reason: note });
+  return done(id, 'Notitie toegevoegd.');
+}
+
+export async function changeStatusAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const admin = await assertAdmin();
+  const id = String(form.get('orderId'));
+  const to = String(form.get('to'));
+  const reason = String(form.get('reason') ?? '').trim();
+  if (!isOrderStatus(to)) return { error: 'Kies een status.' };
+  if (reason.length < 3) return { error: 'Een reden is verplicht.' };
+  const order = await loadOrder(id);
+  if (!allowedTargets(order.status, 'admin').includes(to)) return { error: `Van ${order.status} naar ${to} is niet toegestaan.` };
+  await transition(id, to, 'admin', { actorLabel: adminActor(admin), reason, expectFrom: [order.status] });
+  return done(id, 'Status aangepast.');
+}
+
+export async function cancelOrderAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const admin = await assertAdmin();
+  const id = String(form.get('orderId'));
+  const reason = String(form.get('reason') ?? '').trim();
+  if (reason.length < 3) return { error: 'Een reden is verplicht.' };
+  const order = await loadOrder(id);
+  if (!allowedTargets(order.status, 'admin').includes('geannuleerd')) return { error: 'Deze bestelling kan niet (meer) geannuleerd worden.' };
+  await transition(id, 'geannuleerd', 'admin', { actorLabel: adminActor(admin), reason, expectFrom: [order.status] });
+  return done(id, 'Bestelling geannuleerd. Was ze betaald? Betaal dan terug in het Mollie-dashboard en zet daarna de status op terugbetaald.');
+}
+
+export async function setTrackingAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const admin = await assertAdmin();
+  const id = String(form.get('orderId'));
+  const url = String(form.get('trackingUrl') ?? '').trim();
+  if (url && !/^https:\/\/\S+$/.test(url)) return { error: 'Gebruik een volledige https-link.' };
+  await loadOrder(id);
+  const db = await getDb();
+  await db.update(orders).set({ trackingUrl: url || null, updatedAt: new Date() }).where(eq(orders.id, id));
+  await logEvent(db, { orderId: id, type: 'actie', actor: adminActor(admin), reason: url ? 'Track-en-trace-link ingesteld' : 'Track-en-trace-link verwijderd', data: { url } });
+  return done(id, 'Track-en-trace opgeslagen.');
+}
+
+export async function resendMailAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const admin = await assertAdmin();
+  const id = String(form.get('orderId'));
+  const type = String(form.get('type'));
+  const order = await loadOrder(id);
+  const actor = adminActor(admin);
+  const key = `order:${id}:${type}:opnieuw:${Date.now()}`;
+  let res;
+  if (type === 'bestelbevestiging') res = await sendOrderConfirmation(order, actor, key);
+  else if (type === 'betaling_mislukt') {
+    const p = await latestPayment(id);
+    res = await sendPaymentFailed(order, order.status === 'verlopen', p?.molliePaymentId ?? 'onbekend', actor, key);
+  } else if (type === 'verzonden') res = await sendShipped(order, actor, key);
+  else return { error: 'Onbekend mailtype.' };
+  await logEvent(await getDb(), { orderId: id, type: 'actie', actor, reason: `Mail opnieuw verstuurd: ${type}`, data: { status: res?.status } });
+  return res?.status === 'fout' ? { error: `Versturen mislukt: ${res.error}` } : done(id, 'Mail opnieuw verstuurd.');
+}
+
+// ---------- contact ----------
+
+export async function markContactHandledAction(form: FormData): Promise<void> {
+  await assertAdmin();
+  const id = String(form.get('id'));
+  if (!/^[0-9a-f-]{36}$/.test(id)) return;
+  const db = await getDb();
+  await db.update(contactRequests).set({ handledAt: new Date() }).where(eq(contactRequests.id, id));
+  revalidatePath('/beheer/contact');
+}
