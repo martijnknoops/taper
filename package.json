@@ -19,7 +19,8 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate:local": "tsx scripts/migrate-local.ts",
     "db:seed": "tsx scripts/seed.ts",
-    "db:migrate:remote": "tsx scripts/migrate-remote.ts"
+    "db:migrate:remote": "tsx scripts/migrate-remote.ts",
+    "print:voorbeeld": "tsx scripts/sample-pdf.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",

@@ -73,10 +73,11 @@ export function mapGelatoStatus(s: string | undefined | null):
   switch ((s ?? '').toLowerCase()) {
     case 'draft':
       return 'bij_drukker_concept';
+    // Statuses from support.gelato.com "What is the typical flow of an order and its possible statuses".
     case 'created':
+    case 'digitizing':
     case 'uploading':
     case 'passed':
-    case 'pending_approval':
     case 'in_production':
     case 'printed':
       return 'in_productie';
@@ -86,6 +87,7 @@ export function mapGelatoStatus(s: string | undefined | null):
     case 'delivered':
       return 'geleverd';
     case 'failed':
+    case 'returned':
     case 'canceled':
     case 'cancelled':
     case 'not_connected':
