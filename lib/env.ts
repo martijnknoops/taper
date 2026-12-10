@@ -1,0 +1,158 @@
+import path from 'node:path';
+import { z } from 'zod';
+
+/**
+ * Environment validation for Taper.
+ *
+ * Rules (see CLAUDE.md):
+ * - Every integration has a *_MODE. Without its key, it ALWAYS runs in `mock`, whatever the mode says.
+ * - Never log the value of a key. Only names and booleans ("is set") may be logged.
+ *
+ * Docs: https://zod.dev/api (zod v4)
+ */
+
+const emptyToUndefined = (v: unknown) => (typeof v === 'string' && v.trim() === '' ? undefined : v);
+const optionalString = z.preprocess(emptyToUndefined, z.string().optional());
+
+const emailList = z.preprocess(
+  (v) => (typeof v === 'string' ? v : ''),
+  z.string().transform((s) =>
+    s
+      .split(',')
+      .map((e) => e.trim().toLowerCase())
+      .filter(Boolean),
+  ),
+);
+
+const schema = z.object({
+  NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
+  SHOP_MODE: z.preprocess(emptyToUndefined, z.enum(['test', 'live']).default('test')),
+  NEXT_PUBLIC_SITE_URL: z.preprocess(emptyToUndefined, z.url().default('http://localhost:3000')),
+  ADMIN_EMAILS: emailList,
+  ADMIN_NOTIFY_EMAIL: z.preprocess(emptyToUndefined, z.email().optional()),
+  TAPER_DATA_DIR: z.preprocess(emptyToUndefined, z.string().default('.data')),
+
+  DATABASE_URL: optionalString,
+
+  NEXT_PUBLIC_SUPABASE_URL: optionalString,
+  NEXT_PUBLIC_SUPABASE_ANON_KEY: optionalString,
+  SUPABASE_SERVICE_ROLE_KEY: optionalString,
+  SUPABASE_STORAGE_BUCKET: z.preprocess(emptyToUndefined, z.string().default('printbestanden')),
+
+  PAYMENTS_MODE: z.preprocess(emptyToUndefined, z.enum(['mock', 'test', 'live']).default('mock')),
+  MOLLIE_API_KEY: optionalString,
+
+  EMAIL_MODE: z.preprocess(emptyToUndefined, z.enum(['mock', 'live']).default('mock')),
+  RESEND_API_KEY: optionalString,
+  EMAIL_FROM: z.preprocess(emptyToUndefined, z.string().default('Taper <bestellingen@taper.be>')),
+  EMAIL_REPLY_TO: z.preprocess(emptyToUndefined, z.string().default('info@taper.be')),
+
+  PRINT_MODE: z.preprocess(emptyToUndefined, z.enum(['mock', 'draft', 'live']).default('mock')),
+  GELATO_API_KEY: optionalString,
+  GELATO_WEBHOOK_SECRET: optionalString,
+  PRINT_BLEED_MM: z.preprocess(emptyToUndefined, z.coerce.number().min(0).max(10).default(4)),
+
+  AI_MODE: z.preprocess(emptyToUndefined, z.enum(['mock', 'live']).default('mock')),
+  ANTHROPIC_API_KEY: optionalString,
+  AI_MODEL: optionalString,
+  AI_MAX_REQUESTS_PER_HOUR: z.preprocess(emptyToUndefined, z.coerce.number().int().min(1).max(100).default(10)),
+
+  ANALYTICS_MODE: z.preprocess(emptyToUndefined, z.enum(['off', 'live']).default('off')),
+});
+
+export type RawEnv = z.infer<typeof schema>;
+
+export type PaymentsMode = 'mock' | 'test' | 'live';
+export type EmailMode = 'mock' | 'live';
+export type PrintMode = 'mock' | 'draft' | 'live';
+export type AiMode = 'mock' | 'live';
+export type AuthMode = 'mock' | 'live';
+export type StorageMode = 'mock' | 'live';
+export type DatabaseMode = 'pglite' | 'postgres';
+
+export interface Env extends RawEnv {
+  /** Effective modes after applying the "no key = mock" rule. Use these, never the raw *_MODE. */
+  modes: {
+    shop: 'test' | 'live';
+    payments: PaymentsMode;
+    email: EmailMode;
+    print: PrintMode;
+    ai: AiMode;
+    auth: AuthMode;
+    storage: StorageMode;
+    database: DatabaseMode;
+    analytics: 'off' | 'live';
+  };
+  dataDir: string;
+  /** Human-readable warnings, e.g. "PAYMENTS_MODE=live maar MOLLIE_API_KEY ontbreekt". Never contain values. */
+  warnings: string[];
+}
+
+/** Pure function so it can be unit tested with any input. */
+export function parseEnv(input: Record<string, string | undefined>): Env {
+  const result = schema.safeParse(input);
+  if (!result.success) {
+    // Only report variable names and the problem, never the received value.
+    const problems = result.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ');
+    throw new Error(`Ongeldige omgevingsvariabelen: ${problems}`);
+  }
+  const raw = result.data;
+  const warnings: string[] = [];
+
+  // Payments: a key must exist AND its prefix must match the mode (test_ for test, live_ for live).
+  let payments: PaymentsMode = 'mock';
+  if (raw.PAYMENTS_MODE !== 'mock') {
+    const key = raw.MOLLIE_API_KEY;
+    const expectedPrefix = raw.PAYMENTS_MODE === 'live' ? 'live_' : 'test_';
+    if (!key) warnings.push(`PAYMENTS_MODE=${raw.PAYMENTS_MODE} maar MOLLIE_API_KEY ontbreekt: nepbetalingen.`);
+    else if (!key.startsWith(expectedPrefix))
+      warnings.push(`PAYMENTS_MODE=${raw.PAYMENTS_MODE} maar MOLLIE_API_KEY begint niet met ${expectedPrefix}: nepbetalingen.`);
+    else payments = raw.PAYMENTS_MODE;
+  }
+
+  const email: EmailMode = raw.EMAIL_MODE === 'live' && raw.RESEND_API_KEY ? 'live' : 'mock';
+  if (raw.EMAIL_MODE === 'live' && !raw.RESEND_API_KEY) warnings.push('EMAIL_MODE=live maar RESEND_API_KEY ontbreekt: mails naar de outbox.');
+
+  const print: PrintMode = raw.PRINT_MODE !== 'mock' && raw.GELATO_API_KEY ? raw.PRINT_MODE : 'mock';
+  if (raw.PRINT_MODE !== 'mock' && !raw.GELATO_API_KEY) warnings.push(`PRINT_MODE=${raw.PRINT_MODE} maar GELATO_API_KEY ontbreekt: dry-run.`);
+
+  const ai: AiMode = raw.AI_MODE === 'live' && raw.ANTHROPIC_API_KEY && raw.AI_MODEL ? 'live' : 'mock';
+  if (raw.AI_MODE === 'live' && !(raw.ANTHROPIC_API_KEY && raw.AI_MODEL))
+    warnings.push('AI_MODE=live maar ANTHROPIC_API_KEY of AI_MODEL ontbreekt: sjabloonverhaal.');
+
+  const auth: AuthMode = raw.NEXT_PUBLIC_SUPABASE_URL && raw.NEXT_PUBLIC_SUPABASE_ANON_KEY ? 'live' : 'mock';
+  const storage: StorageMode = raw.NEXT_PUBLIC_SUPABASE_URL && raw.SUPABASE_SERVICE_ROLE_KEY ? 'live' : 'mock';
+  const database: DatabaseMode = raw.DATABASE_URL ? 'postgres' : 'pglite';
+
+  // SHOP_MODE=live only makes sense when real payments are possible.
+  const shop = raw.SHOP_MODE === 'live' && payments === 'live' ? 'live' : 'test';
+  if (raw.SHOP_MODE === 'live' && payments !== 'live') warnings.push('SHOP_MODE=live maar betalingen zijn niet live: testbanner blijft staan.');
+
+  return {
+    ...raw,
+    modes: { shop, payments, email, print, ai, auth, storage, database, analytics: raw.ANALYTICS_MODE },
+    dataDir: path.resolve(process.cwd(), raw.TAPER_DATA_DIR),
+    warnings,
+  };
+}
+
+let cached: Env | undefined;
+
+/** Lazily parsed env for the running process. */
+export function env(): Env {
+  if (!cached) {
+    cached = parseEnv(process.env);
+    for (const w of cached.warnings) console.warn(`[env] ${w}`);
+  }
+  return cached;
+}
+
+/** For tests only. */
+export function resetEnvCache() {
+  cached = undefined;
+}
+
+/** True when the dev login button may be shown: never in production, never with Supabase keys, never on Vercel. */
+export function devLoginAllowed(e: Env = env()): boolean {
+  return e.modes.auth === 'mock' && e.NODE_ENV !== 'production' && !process.env.VERCEL;
+}

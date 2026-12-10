@@ -1,0 +1,99 @@
+/**
+ * THE ONLY PLACE WITH PRICES. All amounts in euro cents (integer), incl. btw.
+ * Source: docs/briefing-taper-zone2.md, point 5 (voorlopige prijzen, incl. btw en levering in België).
+ *
+ * Prices are provisional and may change after quotes from the print partner.
+ * Changing them is Martijn's decision (CLAUDE.md, point 7).
+ */
+
+export type Format = '30x40' | '50x70';
+export type Paper = 'mat' | 'zijdeglans';
+export type Frame = 'geen' | 'zwart' | 'eiken' | 'wit';
+export type Country = 'BE' | 'NL';
+
+export const FORMATS: Record<Format, { label: string; widthMm: number; heightMm: number }> = {
+  '30x40': { label: '30 × 40 cm', widthMm: 300, heightMm: 400 },
+  '50x70': { label: '50 × 70 cm', widthMm: 500, heightMm: 700 },
+};
+
+export const FRAMES: Record<Frame, { label: string; colour: string | null }> = {
+  geen: { label: 'Geen lijst', colour: null },
+  zwart: { label: 'Zwart hout', colour: '#1b1b1b' },
+  eiken: { label: 'Eiken', colour: '#c9a77c' },
+  wit: { label: 'Wit hout', colour: '#f2f1ee' },
+};
+
+export const PAPERS: Record<Paper, { label: string }> = {
+  mat: { label: 'Mat' },
+  zijdeglans: { label: 'Zijdeglans' },
+};
+
+export const PRICES = {
+  poster: { '30x40': 3900, '50x70': 4900 } satisfies Record<Format, number>,
+  framed: { '30x40': 8900, '50x70': 11900 } satisfies Record<Format, number>,
+  zijdeglansSurcharge: 500,
+  /** TODO(Martijn): digital version price not decided yet (briefing: "nog te bepalen"). null = not for sale. */
+  digital: null as number | null,
+  /** TODO(Martijn): gift wrap price not decided yet ("prijs volgt"). null = option shown but not orderable. */
+  giftWrap: null as number | null,
+  shipping: {
+    BE: 0, // included in the price (briefing)
+    // TODO(Martijn): shipping to the Netherlands is not in the briefing. Placeholder: same as Belgium (included).
+    NL: 0,
+  } satisfies Record<Country, number>,
+} as const;
+
+export interface ProductChoice {
+  format: Format;
+  paper: Paper;
+  frame: Frame;
+}
+
+export function unitPriceCents(p: ProductChoice): number {
+  const base = p.frame === 'geen' ? PRICES.poster[p.format] : PRICES.framed[p.format];
+  return base + (p.paper === 'zijdeglans' ? PRICES.zijdeglansSurcharge : 0);
+}
+
+export interface PriceBreakdown {
+  lines: { label: string; cents: number }[];
+  subtotalCents: number;
+  shippingCents: number;
+  totalCents: number;
+}
+
+export function priceBreakdown(p: ProductChoice, country: Country = 'BE', quantity = 1): PriceBreakdown {
+  if (!Number.isInteger(quantity) || quantity < 1 || quantity > 10) throw new Error('Ongeldig aantal');
+  const base = p.frame === 'geen' ? PRICES.poster[p.format] : PRICES.framed[p.format];
+  const lines = [
+    {
+      label: `Poster ${FORMATS[p.format].label}${p.frame === 'geen' ? '' : `, ingelijst (${FRAMES[p.frame].label.toLowerCase()})`}`,
+      cents: base * quantity,
+    },
+  ];
+  if (p.paper === 'zijdeglans') lines.push({ label: 'Zijdeglanspapier', cents: PRICES.zijdeglansSurcharge * quantity });
+  const subtotalCents = lines.reduce((s, l) => s + l.cents, 0);
+  const shippingCents = PRICES.shipping[country];
+  return { lines, subtotalCents, shippingCents, totalCents: subtotalCents + shippingCents };
+}
+
+/** "€ 39" or "€ 39,50" (Dutch notation). */
+export function formatEuro(cents: number): string {
+  if (!Number.isInteger(cents)) throw new Error('Bedragen zijn altijd gehele eurocenten');
+  const euros = Math.floor(Math.abs(cents) / 100);
+  const rest = Math.abs(cents) % 100;
+  const sign = cents < 0 ? '-' : '';
+  return `${sign}€ ${euros.toLocaleString('nl-BE')}${rest ? ',' + String(rest).padStart(2, '0') : ''}`;
+}
+
+/** Mollie wants a string with exactly two decimals, e.g. "39.00". Docs: https://docs.mollie.com/reference/create-payment */
+export function toMollieAmount(cents: number): { currency: 'EUR'; value: string } {
+  if (!Number.isInteger(cents) || cents <= 0) throw new Error('Ongeldig bedrag');
+  return { currency: 'EUR', value: `${Math.floor(cents / 100)}.${String(cents % 100).padStart(2, '0')}` };
+}
+
+/** Inverse of toMollieAmount; returns null for anything that is not a clean 2-decimal amount. */
+export function fromMollieAmount(value: string): number | null {
+  if (!/^\d+\.\d{2}$/.test(value)) return null;
+  const [eur, ct] = value.split('.') as [string, string];
+  return Number(eur) * 100 + Number(ct);
+}

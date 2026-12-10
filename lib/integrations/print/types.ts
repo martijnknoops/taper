@@ -1,0 +1,43 @@
+import type { Address } from '@/db/schema';
+
+export interface PrintItem {
+  itemReferenceId: string;
+  productKey: string;
+  /** null when still TODO in products.ts */
+  productUid: string | null;
+  fileUrl: string;
+  quantity: number;
+}
+
+export interface PrintOrderInput {
+  orderNumber: string;
+  orderId: string;
+  email: string;
+  phone: string | null;
+  shippingAddress: Address;
+  items: PrintItem[];
+}
+
+/** Outcome of one call. `request` is exactly what was (or would be) sent, never containing the API key. */
+export interface PrintCall {
+  ok: boolean;
+  request: unknown;
+  response: unknown;
+  externalId: string | null;
+  /** Provider status in our words (see mapGelatoStatus). */
+  status: string;
+  trackingUrl: string | null;
+  error: string | null;
+  /** true when we don't know whether the provider received it (time-out, network error, 5xx). */
+  uncertain: boolean;
+}
+
+export interface PrintProvider {
+  readonly partner: 'gelato';
+  readonly mode: 'mock' | 'draft' | 'live';
+  quote(input: PrintOrderInput): Promise<PrintCall>;
+  createDraft(input: PrintOrderInput): Promise<PrintCall>;
+  /** Turns a draft into a real order. Only allowed when mode === 'live' (checked by the caller AND here). */
+  confirmDraft(externalId: string): Promise<PrintCall>;
+  getStatus(externalId: string): Promise<PrintCall>;
+}
