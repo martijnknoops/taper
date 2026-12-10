@@ -1,0 +1,99 @@
+import { and, desc, eq } from 'drizzle-orm';
+import { getDb } from '@/db/client';
+import { orderItems, orders, payments, type Order } from '@/db/schema';
+import { payments as paymentProvider } from '@/lib/integrations/payments';
+import { priceBreakdown } from '@/lib/pricing';
+import { randomToken } from '@/lib/security/tokens';
+import { siteUrl } from '@/lib/email/send';
+import { logEvent, nextOrderNumber } from './service';
+import { transition } from './transition';
+import { orderUrl } from './mail-data';
+import type { CheckoutData } from './validation';
+
+/**
+ * Creates the order (status `concept`). The price is ALWAYS recalculated here from lib/pricing.ts,
+ * never taken from the browser.
+ */
+export async function createOrder(data: CheckoutData): Promise<Order> {
+  const db = await getDb();
+  const shipping = data.isGift && data.shipping ? data.shipping : data.billing;
+  const price = priceBreakdown(data.design.product, shipping.country, 1);
+  return db.transaction(async (tx) => {
+    const number = await nextOrderNumber(tx);
+    const [order] = await tx
+      .insert(orders)
+      .values({
+        number,
+        status: 'concept',
+        accessToken: randomToken(),
+        email: data.email,
+        name: data.billing.name,
+        phone: data.phone || null,
+        billingAddress: data.billing,
+        shippingAddress: shipping,
+        isGift: data.isGift,
+        giftMessage: data.isGift && data.giftMessage ? data.giftMessage : null,
+        giftWrap: false, // TODO(Martijn): gift wrap has no price yet (lib/pricing.ts), so it cannot be ordered.
+        subtotalCents: price.subtotalCents,
+        shippingCents: price.shippingCents,
+        totalCents: price.totalCents,
+      })
+      .returning();
+    await tx.insert(orderItems).values({
+      orderId: order!.id,
+      ...data.design.product,
+      posterConfig: data.design.config,
+      quantity: 1,
+      unitPriceCents: price.subtotalCents,
+    });
+    await logEvent(tx, { orderId: order!.id, type: 'actie', actor: 'klant', reason: 'Bestelling aangemaakt', data: { total: price.totalCents } });
+    return order!;
+  });
+}
+
+export class PaymentStartError extends Error {}
+
+/**
+ * Creates a new Mollie payment for the order and moves it to `wacht_op_betaling`.
+ * Allowed from concept (first attempt) and from betaling_mislukt / verlopen ("opnieuw betalen").
+ * Docs: https://docs.mollie.com/reference/create-payment
+ */
+export async function startPayment(orderId: string, actorLabel = 'klant'): Promise<{ checkoutUrl: string }> {
+  const db = await getDb();
+  const [order] = await db.select().from(orders).where(eq(orders.id, orderId));
+  if (!order) throw new PaymentStartError('Bestelling niet gevonden');
+  if (!['concept', 'betaling_mislukt', 'verlopen'].includes(order.status)) throw new PaymentStartError('Deze bestelling kan nu niet betaald worden.');
+
+  const previous = await db.select().from(payments).where(eq(payments.orderId, orderId));
+  const provider = paymentProvider();
+  const base = siteUrl();
+  const p = await provider.createPayment({
+    amountCents: order.totalCents,
+    description: `Taper bestelling ${order.number}`,
+    redirectUrl: orderUrl(order),
+    webhookUrl: `${base}/api/webhooks/mollie`,
+    orderId: order.id,
+    idempotencyKey: `${order.id}:poging:${previous.length + 1}`,
+  });
+  if (!p.checkoutUrl) throw new PaymentStartError('Geen betaallink ontvangen');
+  await db
+    .insert(payments)
+    .values({ orderId: order.id, molliePaymentId: p.id, status: p.status, amountCents: order.totalCents, checkoutUrl: p.checkoutUrl })
+    .onConflictDoNothing();
+  await logEvent(db, { orderId: order.id, type: 'betaling', actor: actorLabel, reason: 'Betaling gestart', data: { molliePaymentId: p.id, mode: provider.mode } });
+  await transition(order.id, 'wacht_op_betaling', 'customer', { actorLabel, expectFrom: ['concept', 'betaling_mislukt', 'verlopen'] });
+  return { checkoutUrl: p.checkoutUrl };
+}
+
+export async function latestPayment(orderId: string) {
+  const db = await getDb();
+  const [p] = await db.select().from(payments).where(eq(payments.orderId, orderId)).orderBy(desc(payments.createdAt)).limit(1);
+  return p ?? null;
+}
+
+export async function findOrderForCustomer(number: string, token: string): Promise<Order | null> {
+  if (!number || !token || token.length > 100) return null;
+  const db = await getDb();
+  const [o] = await db.select().from(orders).where(and(eq(orders.number, number), eq(orders.accessToken, token)));
+  return o ?? null;
+}
