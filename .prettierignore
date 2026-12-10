@@ -1,0 +1,8 @@
+.next
+.data
+node_modules
+db/migrations
+docs/Taper Zone 2.html
+public/fonts
+playwright-report
+test-results

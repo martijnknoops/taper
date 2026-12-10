@@ -10,3 +10,7 @@ playwright-report/
 test-results/
 .claude/settings.local.json
 .DS_Store
+
+# Build/test artefacts
+tsconfig.tsbuildinfo
+*.log
