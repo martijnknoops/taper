@@ -1,0 +1,61 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "defaultMode": "acceptEdits",
+    "allow": [
+      "Bash",
+      "WebSearch",
+      "WebFetch(domain:docs.mollie.com)",
+      "WebFetch(domain:developers.gelato.com)",
+      "WebFetch(domain:support.gelato.com)",
+      "WebFetch(domain:resend.com)",
+      "WebFetch(domain:react.email)",
+      "WebFetch(domain:supabase.com)",
+      "WebFetch(domain:orm.drizzle.team)",
+      "WebFetch(domain:pglite.dev)",
+      "WebFetch(domain:nextjs.org)",
+      "WebFetch(domain:tailwindcss.com)",
+      "WebFetch(domain:vercel.com)",
+      "WebFetch(domain:playwright.dev)",
+      "WebFetch(domain:vitest.dev)",
+      "WebFetch(domain:docs.claude.com)",
+      "WebFetch(domain:platform.claude.com)",
+      "WebFetch(domain:www.npmjs.com)",
+      "WebFetch(domain:github.com)"
+    ],
+    "ask": [
+      "Bash(git push *)",
+      "Bash(git reset --hard *)",
+      "Bash(git rebase *)",
+      "Bash(gh *)",
+      "Bash(vercel *)",
+      "Bash(npx vercel *)",
+      "Bash(supabase *)",
+      "Bash(npx supabase *)",
+      "Bash(npm run db:migrate:remote *)",
+      "Bash(npx drizzle-kit push *)",
+      "Bash(npx drizzle-kit migrate *)",
+      "Bash(rm -rf *)",
+      "Edit(/.claude/**)",
+      "Edit(/CLAUDE.md)",
+      "Edit(/.github/**)"
+    ],
+    "deny": [
+      "Read(.env)",
+      "Read(.env.*)",
+      "Read(!.env.example)",
+      "Edit(.env)",
+      "Edit(.env.*)",
+      "Edit(!.env.example)",
+      "Bash(cat .env*)",
+      "Bash(less .env*)",
+      "Bash(head .env*)",
+      "Bash(tail .env*)",
+      "Bash(printenv *)",
+      "Bash(env)",
+      "Bash(git push --force *)",
+      "Bash(git push -f *)",
+      "Bash(sudo *)"
+    ]
+  }
+}
