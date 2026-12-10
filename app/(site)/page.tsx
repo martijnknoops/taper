@@ -1,18 +1,127 @@
 import Link from 'next/link';
+import { Poster } from '@/components/poster/Poster';
+import { WaitlistForm } from '@/components/site/WaitlistForm';
+import { PriceTable } from '@/components/site/PriceTable';
+import { demoPosterConfig } from '@/lib/poster/demo-config';
 
 export default function HomePage() {
+  const ten = demoPosterConfig('ten', { style: 'ochtendloop' }, {}, 'trots');
+  const half = demoPosterConfig('half', { profile: true });
+  const ride = demoPosterConfig('ride', { style: 'nachtrit', colour: 'hoogte', kms: true, marks: false, showStory: false });
+
   return (
-    <div className="band">
-      <div className="wrap">
-        <h1>Jouw race, aan de muur.</h1>
-        <p className="slogan mt-3.5 text-[clamp(22px,2.4vw,28px)]">Rust is ook training.</p>
-        <p className="mt-6 max-w-[46ch] text-lg">
-          Taper maakt van je eigen route een poster, met je cijfers en een kort verhaal over jouw race of rit.
-        </p>
-        <Link href="/maak" className="btn">
-          Maak je poster
-        </Link>
-      </div>
-    </div>
+    <>
+      <section className="band pb-0">
+        <div className="wrap grid items-end gap-[clamp(20px,4vw,64px)] md:grid-cols-[1.2fr_1fr]">
+          <div>
+            <h1>Jouw race, aan de muur.</h1>
+            <p className="slogan mt-3.5 text-[clamp(22px,2.4vw,28px)]">Rust is ook training.</p>
+          </div>
+          <div>
+            <p className="max-w-[46ch] text-lg">
+              Taper maakt van je eigen route een poster, met je cijfers en een kort verhaal over jouw race of rit.
+              Cadeau-klaar en ingelijst als je wil.
+            </p>
+            <div className="flex flex-wrap gap-3">
+              <Link className="btn" href="/maak">
+                Maak je poster
+              </Link>
+              <Link className="btn btn-alt" href="/cadeau">
+                Geef het cadeau
+              </Link>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section aria-label="Voorbeeldposters" className="mt-[clamp(32px,4vw,56px)] bg-muur px-[max(5vw,16px)] pb-[clamp(24px,3vw,40px)] pt-[clamp(32px,5vw,72px)]">
+        <div className="mx-auto grid max-w-[1100px] grid-cols-1 items-center gap-[clamp(16px,4vw,56px)] sm:grid-cols-2 lg:grid-cols-[1fr_1.25fr_1fr]">
+          <figure className="m-0 hidden lg:block">
+            <Poster config={ten} frame="wit" label="Voorbeeldposter: eerste 10 km" />
+            <figcaption className="muted mt-3.5 text-center text-sm">Eerste 10 km · stijl Ochtendloop</figcaption>
+          </figure>
+          <figure className="m-0">
+            <Poster config={half} frame="zwart" label="Voorbeeldposter: halve marathon" />
+            <figcaption className="muted mt-3.5 text-center text-sm">Halve marathon · stijl Basis</figcaption>
+          </figure>
+          <figure className="m-0 hidden sm:block">
+            <Poster config={ride} label="Voorbeeldposter: Gran Fondo" />
+            <figcaption className="muted mt-3.5 text-center text-sm">Gran Fondo · stijl Nachtrit</figcaption>
+          </figure>
+        </div>
+        <p className="muted mt-6 text-center text-[13px]">Voorbeeldposters met verzonnen routes en gegevens.</p>
+      </section>
+
+      <section className="band">
+        <div className="wrap">
+          <h2>Zo werkt het</h2>
+          <ol className="mt-8 grid list-none gap-[clamp(20px,3vw,48px)] p-0 md:grid-cols-3">
+            {[
+              ['Upload je route', 'Een GPX- of FIT-bestand van je horloge, fietscomputer of app. Start en einde worden automatisch ingekort, zodat je adres niet op de poster staat.'],
+              ['Pas aan', 'Kies een van de vijf stijlen, lees het verhaal dat Taper voorstelt en maak het helemaal van jou. Je ziet elke wijziging meteen.'],
+              ['Wij printen en versturen', 'Op premium papier, ingelijst als je wil, en geleverd in België en Nederland. Er gaat niets naar de drukker zonder jouw akkoord.'],
+            ].map(([title, text], i) => (
+              <li key={title} className="border-t-2 border-inkt pt-[18px]">
+                <span className="mb-3 inline-block border-b-[6px] border-geel pb-1 font-titel text-[40px] font-extrabold italic leading-none">{i + 1}</span>
+                <h3>{title}</h3>
+                <p className="muted mt-2">{text}</p>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </section>
+
+      <section className="band bg-inkt-vast text-[#f7f5f0]">
+        <div className="wrap grid items-center gap-[clamp(28px,5vw,80px)] md:grid-cols-2">
+          <div>
+            <h2>Elke poster krijgt een verhaal</h2>
+            <p className="mt-4 text-lg opacity-85">
+              Een kaart toont waar je liep. Het verhaal vertelt hoe het ging. Taper leest je kilometertijden en schrijft er
+              een paar zinnen bij: waar je het snelst was, waar het zwaar werd, hoe je tweede helft ging.
+            </p>
+            <ul className="mt-6 grid list-none gap-3 p-0">
+              {['Alle cijfers komen uit je eigen bestand, niets wordt verzonnen.', 'Je kiest de toon: nuchter, trots of kort.', 'Je past elk woord zelf aan voor je bestelt.'].map((t) => (
+                <li key={t} className="relative pl-[22px] before:absolute before:left-0 before:top-[.65em] before:size-2 before:rounded-full before:bg-geel">
+                  {t}
+                </li>
+              ))}
+            </ul>
+          </div>
+          <div>
+            <p className="m-0 border-l-4 border-geel pl-6 font-titel text-[clamp(20px,2.6vw,30px)] font-medium leading-snug">{half.texts.story}</p>
+            <p className="mt-3.5 text-[13px] opacity-70">Voorbeeldverhaal bij de halve marathon hierboven.</p>
+          </div>
+        </div>
+      </section>
+
+      <section className="band">
+        <div className="wrap">
+          <h2>Waarom Taper</h2>
+          <div className="mt-8 grid gap-[clamp(20px,3vw,40px)] sm:grid-cols-2 lg:grid-cols-4">
+            {[
+              ['Met jouw verhaal', 'Geen losse kaart, maar een kaart met een kort verhaal over jouw race of rit.'],
+              ['Cadeau-klaar', 'Ingelijst, ook op 50 × 70 cm, met een persoonlijke boodschap. De gever heeft geen login van de sporter nodig.'],
+              ['Klein en Belgisch', 'Een Nederlandstalig merk met levering in België en Nederland. Geen anonieme posterfabriek.'],
+              ['Vijf goede stijlen', 'Liever vijf stijlen die kloppen dan twaalf die je doen twijfelen. Premium papier en echte houten lijsten.'],
+            ].map(([t, d]) => (
+              <div key={t} className="border-t border-rule pt-[18px]">
+                <h3 className="mb-2 text-[19px]">{t}</h3>
+                <p className="muted m-0">{d}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="band bg-card">
+        <div className="wrap grid items-start gap-[clamp(24px,4vw,64px)] md:grid-cols-[1.2fr_1fr]">
+          <div>
+            <h2>Prijzen</h2>
+            <PriceTable />
+          </div>
+          <WaitlistForm source="home" />
+        </div>
+      </section>
+    </>
   );
 }
