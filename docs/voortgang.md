@@ -36,3 +36,19 @@
 **Open**
 - Cadeaubon en "sporter levert route via link" zijn als "binnenkort" vermeld (zie beslissingen).
 - De tekst op "Over Taper" is nog de voorbeeldtekst; Martijn vult zijn eigen verhaal en foto aan.
+
+## Fase 3: Poster-editor en AI-verhaal – klaar (10 december 2026)
+
+**Klaar**
+- Editor (`/maak`) als React-componenten met de vijf stijlen en alle opties uit de testpagina: stijl, lettertype, routekleur (tempo/hoogte/effen), lijndikte, kaartachtergrond, titelpositie, markeringen, kilometermarkers, hoogteprofiel, cijfers aan/uit, titel, datum en plaats, naam, boodschap, formaat, lijst, papier en live prijs.
+- Eén SVG-posterweergave voor scherm en (in fase 6) print.
+- GPX en FIT worden alleen in de browser gelezen. Privacyzone instelbaar (standaard 300 m), route vereenvoudigd tot max. 1500 punten, zonder GPS-coördinaten.
+- AI-verhaal: `/api/verhaal` krijgt alleen berekende feiten (plus de plaats en een optionele notitie van de klant), controleert elk getal en valt bij twijfel terug op het sjabloonverhaal. Maximum aantal aanvragen per bezoeker per uur. De klant kan de tekst altijd aanpassen.
+- Prijzen in één bestand, `lib/pricing.ts`, in eurocent.
+
+**Getest**
+- Vitest: 51 tests, o.a. zelfgemaakte GPX- en FIT-bestanden (10 km in 50:00, zonder tijden, te kort), inkorten en vereenvoudigen, verhaalcontrole met een fout getal, uitgeschreven getallen, AI-fout en AI-goed, posterweergave voor alle stijlen en formaten, HTML-ontsnapping.
+- Playwright: GPX- en FIT-upload tonen de juiste afstand en tijd; **geen enkele netwerkaanvraag bevat het ruwe bestand** (geen `<trkpt`, geen breedtegraden, geen FIT-bytes); het verhaalverzoek bevat alleen `facts`, `tone`, `place` en `note`; foutmeldingen; opties en prijs.
+
+**Open**
+- Het AI-verhaal is alleen in nepmodus getest (sjabloon). De echte Claude-aanroep test je in fase 8 met de sleutel.

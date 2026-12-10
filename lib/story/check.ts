@@ -1,5 +1,5 @@
 import type { RouteFacts } from '@/lib/poster/types';
-import { factsAsText } from '@/lib/integrations/ai/live';
+import { factsAsText } from './facts-text';
 import { fmtKm, fmtPace, fmtSpeed, fmtTime } from './format';
 
 /**

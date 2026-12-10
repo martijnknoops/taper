@@ -85,3 +85,33 @@ Nu: wie het bestand heeft, bestelt met de cadeau-optie. **Vraag aan Martijn:** w
 
 **2026-12-10: "Koppel Strava" staat als "volgt" op de site (FAQ en editor).**
 Waarom: Strava staat in de briefing, maar niet in het stappenplan; het zou een extra externe dienst zijn (punt 8 van CLAUDE.md).
+
+## Fase 3: Poster-editor en AI-verhaal
+
+**2026-12-10: Eigen GPX-lezer zonder DOM; FIT via `fit-file-parser` (MIT).**
+Waarom: dezelfde code werkt in de browser en in de tests. `fit-file-parser` is open source en veelgebruikt. De
+FIT-testbestanden maken we met Garmins officiële FIT SDK (alleen als ontwikkelhulp), zodat parser en testbestand
+onafhankelijk van elkaar zijn.
+
+**2026-12-10: Privacyzone instelbaar (0, 200, 300, 500, 1000 m; standaard 300 m), vereenvoudiging tot max. 1500 punten.**
+De cijfers (afstand, tijd, tempo) komen altijd van de volledige route; alleen de getekende lijn wordt ingekort.
+
+**2026-12-10: Het ontwerp gaat van de editor naar de bestelpagina via `sessionStorage` van het tabblad.**
+Waarom: niets wordt naar de server gestuurd zolang de klant niet bestelt. Bij het bestellen gaat alleen de ingekorte,
+vereenvoudigde route mee.
+
+**2026-12-10: Met de voorbeeldrit kan je niet bestellen.**
+Waarom: een poster met verzonnen gegevens verkopen kan niet de bedoeling zijn.
+
+**2026-12-10: Verhaalcontrole is streng.**
+Elk getal in de AI-tekst moet exact (zelfde schrijfwijze) in de feiten staan, of in de plaats of notitie van de klant.
+Uitgeschreven getallen ("drie kilometer"), percentages en links worden geweigerd. Bij elke twijfel, fout, weigering of
+time-out krijgt de klant het sjabloonverhaal. Maximaal `AI_MAX_REQUESTS_PER_HOUR` (standaard 10) voorstellen per bezoeker per uur.
+Er is daarom geen aparte terugval naar een ander Claude-model nodig.
+
+**2026-12-10: AI-model niet vastgelegd in de code, maar via `AI_MODEL` (fase 8).**
+Voorstel voor fase 8: `claude-opus-5-5` (het huidige standaardmodel van Anthropic). Het verhaal vraagt weinig denkwerk,
+daarom staat de "effort" op `low`.
+
+**2026-12-10: Getallen op de poster krimpen als ze niet in hun kolom passen.**
+Zo lopen labels als "min/km gemiddeld" en "hoogtemeters" nooit in elkaar over, ook niet in het printbestand.

@@ -289,8 +289,10 @@ export function renderPoster(cfg: PosterConfig, ro: RenderOptions): { svg: strin
     const cellW = (CW - gap * (cells.length - 1)) / cells.length;
     cells.forEach(([v, label], i) => {
       const x = PS + i * (cellW + gap);
-      parts.push(textEl(x, y + 24 + statSize * 0.8, v, roles.title, statSize, pal.ink));
-      parts.push(textEl(x, y + 24 + statSize + 8 + 25, label, BODY, 25, pal.ink, ' opacity="0.75"'));
+      const valueSize = Math.min(statSize, (statSize * (cellW - 6)) / Math.max(1, textWidth(v, roles.title, statSize)));
+      parts.push(textEl(x, y + 24 + statSize * 0.8, v, roles.title, valueSize, pal.ink));
+      const labelSize = Math.max(16, Math.min(25, (25 * (cellW - 6)) / Math.max(1, textWidth(label, BODY, 25))));
+      parts.push(textEl(x, y + 24 + statSize + 8 + 25, label, BODY, labelSize, pal.ink, ' opacity="0.75"'));
     });
     y += statsH;
   }
