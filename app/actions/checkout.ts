@@ -1,0 +1,42 @@
+'use server';
+
+import { redirect } from 'next/navigation';
+import { checkoutSchema } from '@/lib/orders/validation';
+import { PaymentStartError, createOrder, findOrderForCustomer, startPayment } from '@/lib/orders/checkout';
+import { rateLimit } from '@/lib/security/rate-limit';
+import { clientIp } from '@/lib/security/request';
+
+export type CheckoutResult = { ok: true; checkoutUrl: string } | { ok: false; message: string; errors?: Record<string, string> };
+
+export async function createOrderAction(input: unknown): Promise<CheckoutResult> {
+  const parsed = checkoutSchema.safeParse(input);
+  if (!parsed.success) {
+    const errors: Record<string, string> = {};
+    for (const i of parsed.error.issues) errors[i.path.join('.')] ??= i.message;
+    const designProblem = Object.keys(errors).some((k) => k.startsWith('design'));
+    return { ok: false, message: designProblem ? 'Je ontwerp is niet volledig. Ga terug naar de editor en probeer opnieuw.' : 'Kijk de gemarkeerde velden even na.', errors };
+  }
+  const rl = await rateLimit('bestellen', await clientIp(), 20, 3600);
+  if (!rl.ok) return { ok: false, message: 'Te veel pogingen. Probeer het over een uur opnieuw.' };
+  const order = await createOrder(parsed.data);
+  try {
+    const { checkoutUrl } = await startPayment(order.id);
+    return { ok: true, checkoutUrl };
+  } catch (e) {
+    console.error('[bestellen] betaling starten mislukt', e instanceof Error ? e.message : e);
+    return { ok: false, message: e instanceof PaymentStartError ? e.message : 'De betaling kon niet gestart worden. Probeer het zo meteen opnieuw.' };
+  }
+}
+
+/** "Opnieuw betalen" from the order page or the payment-failed mail. */
+export async function retryPaymentAction(form: FormData): Promise<void> {
+  const order = await findOrderForCustomer(String(form.get('number') ?? ''), String(form.get('token') ?? ''));
+  if (!order) redirect('/');
+  let url: string;
+  try {
+    url = (await startPayment(order.id)).checkoutUrl;
+  } catch {
+    redirect(`/bestelling/${order.number}?t=${encodeURIComponent(order.accessToken)}&fout=1`);
+  }
+  redirect(url);
+}

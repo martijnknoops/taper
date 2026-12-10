@@ -52,3 +52,21 @@
 
 **Open**
 - Het AI-verhaal is alleen in nepmodus getest (sjabloon). De echte Claude-aanroep test je in fase 8 met de sleutel.
+
+## Fase 4: Bestellen, betalen en klantmails – klaar (10 december 2026)
+
+**Klaar**
+- Bestelstroom: editor → overzicht → gegevens (naam, e-mail, optioneel telefoon, adres België/Nederland) → optioneel cadeau (ander leveradres, boodschap; cadeauverpakking zichtbaar maar "prijs volgt") → betalen → bedankpagina.
+- Bestelnummers `TP-2026-00001`, prijs altijd op de server berekend uit `lib/pricing.ts`.
+- Mollie: per poging één payment met bedrag (string, 2 decimalen), beschrijving, redirectUrl, webhookUrl en `metadata.orderId`; Mollie-id bewaard; geen eigen lijst van betaalmethoden. Webhook haalt de payment zelf op en controleert bedrag, valuta en `metadata.orderId`. Idempotent.
+- Bedankpagina toont de status uit de database (ververst zichzelf zolang de betaling nog niet bevestigd is). "Opnieuw betalen" maakt een nieuwe payment voor dezelfde bestelling.
+- Nep-betaalpagina `/dev/betaling` (alleen in nepmodus) met betaald, mislukt, verlopen, geannuleerd en "terug zonder te kiezen".
+- Mails (React Email, Nederlands, huisstijl, telkens ook platte tekst): bestelbevestiging (pas na betaald), betaling mislukt/verlopen met link, verzonden met track-en-trace (wordt gebruikt vanaf fase 5/6), wachtlijst, intern bij nieuwe betaalde bestelling en bij een fout bij de drukker. Alles gelogd in `email_log`, idempotent per bestelling en type.
+
+**Getest**
+- Vitest: 63 tests, o.a. prijs op de server, weigeren van de voorbeeldrit, postcodes BE/NL, Mollie-parameters, dubbele webhook → één mail, afwijkend bedrag of andere `metadata.orderId` → nooit betaald, onbekend id, mislukt → opnieuw betalen → betaald, oude webhook draait niets terug, verlopen.
+- Playwright (desktop + mobiel): volledige stroom met de nep-betaalpagina voor betaald (met cadeau), mislukt + opnieuw betalen, verlopen + link uit de mail, geannuleerd, terugkeren zonder betaling (blijft "wachten"), dubbele webhooks (één mail), onbekend id (200), bestelpagina zonder geldige code (404), formulierfouten.
+
+**Open**
+- Verzendprijs Nederland en prijs cadeauverpakking (TODO in `lib/pricing.ts`).
+- De echte Mollie-koppeling test je in fase 8 op een Vercel-preview (de webhook moet publiek bereikbaar zijn).

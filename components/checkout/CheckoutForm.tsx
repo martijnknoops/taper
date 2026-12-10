@@ -1,0 +1,217 @@
+'use client';
+
+import Link from 'next/link';
+import { useEffect, useState, useTransition } from 'react';
+import { Poster } from '@/components/poster/Poster';
+import { loadDesign, type StoredDesign } from '@/components/editor/design-storage';
+import { createOrderAction } from '@/app/actions/checkout';
+import { STYLE_INFO } from '@/lib/poster/render';
+import { FORMATS, FRAMES, PAPERS, PRICES, formatEuro, priceBreakdown, type Country } from '@/lib/pricing';
+
+type Addr = { name: string; street: string; postalCode: string; city: string; country: Country };
+const emptyAddr: Addr = { name: '', street: '', postalCode: '', city: '', country: 'BE' };
+
+export function CheckoutForm() {
+  const [design, setDesign] = useState<StoredDesign | null | undefined>(undefined);
+  const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
+  const [billing, setBilling] = useState<Addr>(emptyAddr);
+  const [isGift, setIsGift] = useState(false);
+  const [shipping, setShipping] = useState<Addr>(emptyAddr);
+  const [giftMessage, setGiftMessage] = useState('');
+  const [acceptTerms, setAcceptTerms] = useState(false);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [message, setMessage] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+
+  // sessionStorage only exists in the browser, so the design is read after mounting.
+  // eslint-disable-next-line react-hooks/set-state-in-effect
+  useEffect(() => setDesign(loadDesign()), []);
+
+  if (design === undefined) return <div className="band"><div className="wrap">Even laden…</div></div>;
+  if (design === null || design.config.route.demo)
+    return (
+      <section className="band">
+        <div className="wrap max-w-[640px]">
+          <h1 className="text-[clamp(30px,4vw,44px)]">Nog geen ontwerp</h1>
+          <p className="mt-4">Maak eerst je poster met je eigen route. Daarna kan je hier bestellen.</p>
+          <Link className="btn" href="/maak">
+            Naar de editor
+          </Link>
+        </div>
+      </section>
+    );
+
+  const country = isGift ? shipping.country : billing.country;
+  const price = priceBreakdown(design.product, country);
+
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setMessage(null);
+    start(async () => {
+      const res = await createOrderAction({ design, email, phone, billing, isGift, shipping: isGift ? shipping : undefined, giftMessage, giftWrap: false, acceptTerms });
+      if (res.ok) {
+        window.location.assign(res.checkoutUrl);
+        return;
+      }
+      setErrors(res.errors ?? {});
+      setMessage(res.message);
+    });
+  };
+
+  const addrFields = (prefix: 'billing' | 'shipping', a: Addr, set: (a: Addr) => void, nameLabel: string) => (
+    <>
+      <Field id={`${prefix}.name`} label={nameLabel} value={a.name} onChange={(v) => set({ ...a, name: v })} error={errors[`${prefix}.name`]} autoComplete={prefix === 'billing' ? 'name' : 'off'} />
+      <Field id={`${prefix}.street`} label="Straat en huisnummer" value={a.street} onChange={(v) => set({ ...a, street: v })} error={errors[`${prefix}.street`]} autoComplete={prefix === 'billing' ? 'street-address' : 'off'} />
+      <div className="grid gap-x-3 sm:grid-cols-[10rem_1fr]">
+        <Field id={`${prefix}.postalCode`} label="Postcode" value={a.postalCode} onChange={(v) => set({ ...a, postalCode: v })} error={errors[`${prefix}.postalCode`]} autoComplete={prefix === 'billing' ? 'postal-code' : 'off'} />
+        <Field id={`${prefix}.city`} label="Gemeente" value={a.city} onChange={(v) => set({ ...a, city: v })} error={errors[`${prefix}.city`]} autoComplete={prefix === 'billing' ? 'address-level2' : 'off'} />
+      </div>
+      <div className="fld">
+        <label htmlFor={`${prefix}.country`}>Land</label>
+        <select id={`${prefix}.country`} value={a.country} onChange={(e) => set({ ...a, country: e.target.value as Country })}>
+          <option value="BE">België</option>
+          <option value="NL">Nederland</option>
+        </select>
+      </div>
+    </>
+  );
+
+  return (
+    <section className="band pt-[clamp(28px,4vw,56px)]">
+      <div className="wrap">
+        <p className="muted text-sm">
+          <Link href="/maak">← Terug naar je ontwerp</Link>
+        </p>
+        <h1 className="text-[clamp(30px,4vw,48px)]">Bestellen</h1>
+        <div className="mt-7 grid items-start gap-[clamp(20px,3vw,48px)] lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+          <aside className="grid gap-4 lg:sticky lg:top-[84px]">
+            <div className="grid place-items-center rounded-2xl bg-muur p-6">
+              <div className="w-[min(100%,320px)]">
+                <Poster config={design.config} format={design.product.format} frame={design.product.frame} label="Je poster" />
+              </div>
+            </div>
+            <div className="blk" data-testid="overzicht">
+              <h2 className="mb-3 text-lg">Overzicht</h2>
+              <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-[15px]">
+                <dt className="muted">Stijl</dt>
+                <dd className="m-0 text-right">{STYLE_INFO[design.config.options.style].label}</dd>
+                <dt className="muted">Formaat</dt>
+                <dd className="m-0 text-right">{FORMATS[design.product.format].label}</dd>
+                <dt className="muted">Lijst</dt>
+                <dd className="m-0 text-right">{FRAMES[design.product.frame].label}</dd>
+                <dt className="muted">Papier</dt>
+                <dd className="m-0 text-right">{PAPERS[design.product.paper].label}</dd>
+              </dl>
+              <hr className="my-3 border-rule" />
+              {price.lines.map((l) => (
+                <div key={l.label} className="flex justify-between gap-4 text-[15px]">
+                  <span>{l.label}</span>
+                  <span className="tabular-nums">{formatEuro(l.cents)}</span>
+                </div>
+              ))}
+              <div className="flex justify-between gap-4 text-[15px]">
+                <span>Verzending naar {country === 'BE' ? 'België' : 'Nederland'}</span>
+                <span>{price.shippingCents ? formatEuro(price.shippingCents) : 'inbegrepen'}</span>
+              </div>
+              <div className="mt-2 flex justify-between gap-4 font-titel text-xl font-bold">
+                <span>Totaal</span>
+                <span data-testid="totaal">{formatEuro(price.totalCents)}</span>
+              </div>
+              <p className="muted mb-0 mt-1 text-[13px]">Incl. btw. Voorlopige prijzen.</p>
+            </div>
+          </aside>
+
+          <form onSubmit={submit} noValidate className="grid gap-3.5">
+            <div className="blk">
+              <h2 className="mb-3.5 text-lg">Je gegevens</h2>
+              <Field id="email" label="E-mailadres" type="email" value={email} onChange={setEmail} error={errors.email} autoComplete="email" hint="Hierheen sturen we je bevestiging en de track-en-trace." />
+              <Field id="phone" label="Telefoon (optioneel)" type="tel" value={phone} onChange={setPhone} error={errors.phone} autoComplete="tel" hint="Alleen voor de vervoerder, als er iets misloopt met de levering." />
+              {addrFields('billing', billing, setBilling, 'Naam')}
+            </div>
+
+            <div className="blk">
+              <h2 className="mb-2 text-lg">Cadeau</h2>
+              <label className="tog">
+                <input type="checkbox" checked={isGift} onChange={(e) => setIsGift(e.target.checked)} />
+                Dit is een cadeau (ander leveradres, boodschap)
+              </label>
+              {isGift && (
+                <div className="mt-3 grid gap-1">
+                  <p className="muted text-sm">We versturen naar de ontvanger, zonder prijs in het pakket.</p>
+                  {addrFields('shipping', shipping, setShipping, 'Naam van de ontvanger')}
+                  <div className="fld">
+                    <label htmlFor="giftMessage">Boodschap op het kaartje (optioneel)</label>
+                    <textarea id="giftMessage" maxLength={200} value={giftMessage} onChange={(e) => setGiftMessage(e.target.value)} className="min-h-20" />
+                    <small>{giftMessage.length}/200</small>
+                  </div>
+                  <label className="tog opacity-60">
+                    <input type="checkbox" disabled checked={false} readOnly />
+                    Cadeauverpakking ({PRICES.giftWrap === null ? 'prijs volgt, nog niet beschikbaar' : formatEuro(PRICES.giftWrap)})
+                  </label>
+                </div>
+              )}
+            </div>
+
+            <div className="blk">
+              <label className="tog items-start">
+                <input type="checkbox" checked={acceptTerms} onChange={(e) => setAcceptTerms(e.target.checked)} aria-invalid={!!errors.acceptTerms || undefined} className="mt-1" />
+                <span>
+                  Ik ga akkoord met de <Link href="/voorwaarden" target="_blank">algemene voorwaarden</Link> en begrijp dat mijn poster speciaal voor mij gemaakt wordt,
+                  zodat de bedenktijd van 14 dagen niet geldt. Bij een printfout of beschadiging krijg ik gratis een nieuwe poster.
+                </span>
+              </label>
+              {errors.acceptTerms && <p className="err mt-1">{errors.acceptTerms}</p>}
+              <p className="muted mt-3 text-sm">
+                We gebruiken je gegevens alleen om je bestelling te maken en te versturen. Zie het <Link href="/privacy">privacybeleid</Link>.
+              </p>
+              {message && (
+                <p role="alert" className="err mt-2 font-semibold">
+                  {message}
+                </p>
+              )}
+              <button className="btn mt-2 w-full" type="submit" disabled={pending}>
+                {pending ? 'Even geduld…' : `Betalen (${formatEuro(price.totalCents)})`}
+              </button>
+              <p className="muted mt-2 text-center text-[13px]">Je kiest je betaalmethode op de volgende pagina (Mollie).</p>
+            </div>
+          </form>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function Field({
+  id,
+  label,
+  value,
+  onChange,
+  error,
+  type = 'text',
+  autoComplete,
+  hint,
+}: {
+  id: string;
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  error?: string;
+  type?: string;
+  autoComplete?: string;
+  hint?: string;
+}) {
+  return (
+    <div className="fld">
+      <label htmlFor={id}>{label}</label>
+      <input id={id} type={type} value={value} autoComplete={autoComplete} onChange={(e) => onChange(e.target.value)} aria-invalid={!!error || undefined} aria-describedby={error ? `${id}-err` : undefined} />
+      {error ? (
+        <small id={`${id}-err`} className="err">
+          {error}
+        </small>
+      ) : (
+        hint && <small>{hint}</small>
+      )}
+    </div>
+  );
+}

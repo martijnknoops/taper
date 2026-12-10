@@ -115,3 +115,30 @@ daarom staat de "effort" op `low`.
 
 **2026-12-10: Getallen op de poster krimpen als ze niet in hun kolom passen.**
 Zo lopen labels als "min/km gemiddeld" en "hoogtemeters" nooit in elkaar over, ook niet in het printbestand.
+
+## Fase 4: Bestellen, betalen en klantmails
+
+**2026-12-10: De Mollie-webhook antwoordt 200, behalve bij een onverwachte interne fout (bv. database onbereikbaar): dan 500.**
+Waarom: het stappenplan zegt "altijd 200, ook bij een onbekend id"; dat doen we voor onbekende ids en afwijkingen. Bij
+een eigen storing laat een 500 Mollie het later opnieuw proberen (volgens de Mollie-documentatie), zodat geen betaling verloren gaat.
+Afwijkingen (bedrag, valuta, metadata.orderId) worden in de tijdlijn gelogd en veranderen niets.
+
+**2026-12-10: Alleen de meest recente betaling van een bestelling kan de status op mislukt of verlopen zetten.**
+Waarom: na "opnieuw betalen" mag een late melding van de oude, mislukte betaling de nieuwe poging niet ongedaan maken.
+Wordt een oude betaling toch nog "betaald" terwijl de bestelling al verder is, dan komt er een melding in de tijdlijn
+("mogelijk dubbel betaald, nakijken in Mollie").
+
+**2026-12-10: "Geannuleerd" bij Mollie (klant breekt af) zet de bestelling op `betaling_mislukt`, zodat opnieuw betalen kan.**
+
+**2026-12-10: De bedank- en bestelpagina staat op `/bestelling/<nummer>?t=<geheime code>`.**
+Waarom: de klant heeft geen account. Zonder de juiste code geeft de pagina "niet gevonden", zodat niemand andermans
+bestelling kan zien door nummers te raden.
+
+**2026-12-10: Mails gaan meteen in de webhook uit (idempotent per bestelling en type); printbestand en conceptorder (fase 6) via `after()`.**
+Waarom: mails mogen niet verloren gaan; `after()` is "best effort". Lukt het printbestand niet, dan blijft de bestelling op
+`betaald` staan en kan het beheer het opnieuw starten.
+
+**2026-12-10: Verplicht vinkje bij bestellen: akkoord met de voorwaarden en uitleg dat de bedenktijd niet geldt voor een gepersonaliseerde poster.**
+De tekst van de voorwaarden zelf is een concept (fase 7) en moet nagekeken worden.
+
+**2026-12-10: Telefoonnummer is optioneel (alleen voor de vervoerder).**
