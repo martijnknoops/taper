@@ -1,0 +1,58 @@
+import type { RouteFacts } from '@/lib/poster/types';
+import { factsAsText } from '@/lib/integrations/ai/live';
+import { fmtKm, fmtPace, fmtSpeed, fmtTime } from './format';
+
+/**
+ * Checks an AI story against the facts. EVERY number in the text must appear, written exactly the same way,
+ * in the facts we gave the AI (or in the customer's own place/note). Spelled-out numbers are rejected too,
+ * because we cannot check them reliably. When in doubt: reject (the caller then uses the template story).
+ */
+export const MAX_STORY_LENGTH = 320;
+
+const NUMBER_TOKEN = /\d+(?:[.,:]\d+)*/g;
+const NUMBER_WORDS =
+  /\b(twee|drie|vier|vijf|zes|zeven|acht|negen|tien|elf|twaalf|dertien|veertien|vijftien|zestien|zeventien|achttien|negentien|twintig|dertig|veertig|vijftig|zestig|zeventig|tachtig|negentig|honderd|duizend|miljoen|half|halve|anderhalf|kwart|dubbel)\b/i;
+
+export function allowedNumbers(f: RouteFacts, place = '', note = ''): Set<string> {
+  const allowed = new Set<string>();
+  const add = (s: string) => {
+    for (const m of s.match(NUMBER_TOKEN) ?? []) allowed.add(m);
+  };
+  add(factsAsText({ facts: f, tone: 'nuchter', place, note: '' }));
+  add(place);
+  add(note);
+  // Variants of the same facts that are written differently but mean exactly the same.
+  add(fmtKm(f.distanceM));
+  if (f.durationS !== null) add(fmtTime(f.durationS));
+  if (f.avgSecPerKm !== null) add(f.isRide ? fmtSpeed(f.avgSecPerKm) : fmtPace(f.avgSecPerKm));
+  if (f.date) {
+    const [y, m, d] = f.date.split('-');
+    allowed.add(y!);
+    allowed.add(String(Number(d)));
+    allowed.add(String(Number(m)));
+  }
+  return allowed;
+}
+
+export interface CheckResult {
+  ok: boolean;
+  problems: string[];
+}
+
+export function checkStory(text: string, f: RouteFacts, place = '', note = ''): CheckResult {
+  const problems: string[] = [];
+  const t = text.trim();
+  if (!t) problems.push('leeg');
+  if (t.length > MAX_STORY_LENGTH) problems.push(`te lang (${t.length} tekens)`);
+  const allowed = allowedNumbers(f, place, note);
+  for (const token of t.match(NUMBER_TOKEN) ?? []) {
+    // Accept a trailing sentence period glued to a number ("in 50:00.") by trimming it first.
+    const clean = token.replace(/[.,:]+$/, '');
+    if (!allowed.has(clean)) problems.push(`getal "${clean}" staat niet in de feiten`);
+  }
+  const word = t.match(NUMBER_WORDS);
+  if (word) problems.push(`uitgeschreven getal "${word[0]}"`);
+  if (/[%‰]/.test(t)) problems.push('percentage');
+  if (/https?:|www\.|<|>/.test(t)) problems.push('link of opmaak');
+  return { ok: problems.length === 0, problems };
+}
