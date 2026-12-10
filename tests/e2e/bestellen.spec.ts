@@ -35,10 +35,16 @@ async function orderUntilPayment(page: Page, opts: { gift?: boolean } = {}) {
 
 const status = (page: Page) => page.getByTestId('bestelstatus');
 
+/** Paid, or already further (the print file is made right after payment). */
+async function expectPaid(page: Page) {
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Bedankt voor je bestelling');
+  await expect(status(page)).toHaveAttribute('data-status', /betaald|printbestand_klaar|bij_drukker_concept/);
+}
+
 test('betaald: bedankpagina toont betaald uit de database en er komt één bevestiging', async ({ page }) => {
   const email = await orderUntilPayment(page, { gift: true });
   await page.getByRole('button', { name: 'Betaald', exact: true }).click();
-  await expect(status(page)).toHaveAttribute('data-status', 'betaald');
+  await expectPaid(page);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Bedankt voor je bestelling');
 
   const mail = await waitForMail((m) => m.to === email && m.type === 'bestelbevestiging');
@@ -53,7 +59,7 @@ test('dubbele webhook geeft geen dubbele mail', async ({ page, request }) => {
   const email = await orderUntilPayment(page);
   const paymentId = new URL(page.url()).searchParams.get('id')!;
   await page.getByRole('button', { name: 'Betaald', exact: true }).click();
-  await expect(status(page)).toHaveAttribute('data-status', 'betaald');
+  await expectPaid(page);
   for (let i = 0; i < 3; i++) {
     const res = await request.post('/api/webhooks/mollie', { form: { id: paymentId } });
     expect(res.status()).toBe(200);
@@ -78,7 +84,7 @@ test('mislukt → opnieuw betalen → betaald', async ({ page }) => {
   await page.getByRole('button', { name: /Opnieuw betalen/ }).click();
   await expect(page.getByRole('heading', { name: 'Nep-betaalpagina' })).toBeVisible();
   await page.getByRole('button', { name: 'Betaald', exact: true }).click();
-  await expect(status(page)).toHaveAttribute('data-status', 'betaald');
+  await expectPaid(page);
 });
 
 test('verlopen → link uit de mail → opnieuw betalen → betaald', async ({ page }) => {
@@ -90,7 +96,7 @@ test('verlopen → link uit de mail → opnieuw betalen → betaald', async ({ p
   await page.goto(linkFrom(mail.html, '/bestelling/'));
   await page.getByRole('button', { name: /Opnieuw betalen/ }).click();
   await page.getByRole('button', { name: 'Betaald', exact: true }).click();
-  await expect(status(page)).toHaveAttribute('data-status', 'betaald');
+  await expectPaid(page);
 });
 
 test('geannuleerd door de klant → opnieuw betalen mogelijk', async ({ page }) => {

@@ -163,3 +163,44 @@ Waarom: zo opent het bestand correct in Excel met Belgische/Nederlandse instelli
 krijgen een apostrof (bescherming tegen formules).
 
 **2026-12-10: Mailvoorbeelden in het beheer in een afgeschermd `iframe` (sandbox zonder rechten).**
+
+## Fase 6: Printbestand en Gelato-koppeling
+
+**2026-12-10: Bevinding Gelato-bestandsvereisten (bron: support.gelato.com, "What are the design requirements for PDF uploads?").**
+- PDF/X-4 met sRGB- én CMYK-objecten, output intent GRACoL 2006. **Voor posters raadt Gelato sRGB aan** ("most vibrant output").
+- Lettertypes ingesloten of omgezet naar contouren.
+- **4 mm afloop** (bleed) aan alle kanten; veilige zone 4 mm binnen de snijlijn.
+- Beelden 150–300 dpi (wij hebben geen rasterbeelden: alles is vector).
+Beslissing: **geen CMYK-conversie** (Gelato vereist het niet en raadt sRGB aan voor posters). Afloop standaard 4 mm
+(`PRINT_BLEED_MM`). Lettertypes ingesloten (subset), route en tekst vectorieel. Op de posters ligt de tekst minstens 21 mm
+van de rand, ruim binnen de veilige zone.
+**Open:** ons PDF is een gewoon PDF 1.6, nog geen formeel PDF/X-4 met GRACoL-profiel. Daarvoor is het ICC-profiel nodig en
+een PDF/X-bibliotheek. In fase 8 controleer je met één conceptorder in het Gelato-dashboard of het bestand zonder
+waarschuwing aanvaard wordt; pas daarna beslissen we of PDF/X-4 nodig is.
+
+**2026-12-10: De Gelato API-referentie (dashboard.gelato.com/docs) is vanuit de container niet leesbaar (Cloudflare-blokkade).**
+De koppeling volgt de endpoints uit het stappenplan (`POST /v4/orders:quote`, `POST /v4/orders` met `orderType: "draft"`,
+`PATCH /v4/orders/{id}` naar `orderType: "order"`, `GET /v4/orders/{id}`, header `X-API-KEY`). De exacte veldnamen staan als
+`TODO(fase 8)` in `lib/integrations/print/gelato-body.ts` en moeten met de echte documentatie en een conceptorder
+gecontroleerd worden. Er gaat niets naar Gelato zolang de product-UID's `TODO` zijn: de echte client weigert dan te versturen.
+
+**2026-12-10: Gelato-webhook alleen als signaal; met token.**
+Volgens het helpcentrum kan je bij het aanmaken van een webhook een token als header of queryparameter instellen. Wij verwachten
+`GELATO_WEBHOOK_SECRET` als header `X-Taper-Token` (of `?token=`); buiten nepmodus is dat verplicht. De status zelf halen we
+altijd opnieuw op bij Gelato, net als bij Mollie. Een fout of time-out bij de drukker wordt nooit automatisch opnieuw
+verstuurd: status `drukker_onzeker` + interne mail.
+
+**2026-12-10: Na betaling automatisch: printbestand → offerte → conceptorder. Bevestigen blijft een beheerknop.**
+Bevestigen kan alleen met `PRINT_MODE=live` én na twee bevestigingen (vinkje + bestelnummer typen). "Betaald" betekent
+voor de drukker: een betaald-status én een Mollie-betaling met status `paid` voor exact het totaalbedrag.
+
+**2026-12-10: Ondertekende link naar het printbestand is 14 dagen geldig.**
+Waarom: lang genoeg als een concept pas enkele dagen later bevestigd wordt. Lokaal is het een HMAC-link naar `/api/bestanden/...`;
+live een ondertekende link van Supabase Storage (privé bucket).
+
+**2026-12-10: Statussen van Gelato (helpcentrum, "typical flow of an order"):** created/digitizing/uploading/passed/in production/printed
+→ in productie; shipped/in transit → verzonden; delivered → geleverd; failed/returned/canceled → drukker onzeker.
+"Pending approval" verandert niets. Statussen worden stap voor stap doorlopen, zodat ze allemaal in de tijdlijn staan.
+
+**2026-12-10: In nepmodus een knop "Simuleer melding van de drukker".**
+Waarom: zo kan de hele stroom tot en met de verzonden-mail lokaal getest worden zonder Gelato. Werkt niet buiten nepmodus.

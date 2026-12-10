@@ -86,3 +86,22 @@
 
 **Open**
 - Supabase-login (magic link) werkt pas met de sleutels in fase 8. Martijn maakt dan zijn beheerdersaccount in Supabase aan.
+
+## Fase 6: Printbestand en Gelato-koppeling – klaar (10 december 2026)
+
+**Klaar**
+- Printbestand: vector-PDF uit dezelfde SVG als het voorbeeld, exact formaat + 4 mm afloop (instelbaar), lettertypes ingesloten, geen rasterbeelden. Privé opgeslagen (lokaal `.data/files/`, live Supabase Storage) met een ondertekende link van 14 dagen. Voorbeeld maken: `npm run print:voorbeeld`.
+- Gelato-koppeling achter de `PrintProvider`-interface: offerte, conceptorder (`orderType: "draft"`), bevestigen (`PATCH` naar `orderType: "order"`, alleen via de beheerknop en alleen met `PRINT_MODE=live`), status ophalen. `orderReferenceId` = ons bestelnummer.
+- `lib/integrations/print/products.ts` met een sleutel per combinatie; alle waarden `TODO`.
+- Elke aanroep in `print_jobs` (verzoek en antwoord, zonder sleutel). Fout of time-out → `drukker_onzeker` + interne mail, nooit automatisch opnieuw.
+- Gelato-webhook met token, die alleen als signaal dient; "Status ophalen"-knop in het beheer.
+- Na betaling automatisch: printbestand → offerte → conceptorder (dry-run in nepmodus). Beheer: printbestand (opnieuw) maken en downloaden, conceptorder aanmaken, bevestigen (dubbele bevestiging), status ophalen, en in nepmodus een drukker-melding simuleren.
+- Bevinding over CMYK/PDF/X: zie `docs/beslissingen.md` (geen CMYK nodig, sRGB aanbevolen voor posters, 4 mm afloop).
+
+**Getest**
+- Vitest: 76 tests, o.a. PDF op exact formaat (30 × 40 en 50 × 70 + afloop), ingesloten lettertypes en geen rasterbeelden; **een niet-betaalde bestelling kan geen enkele drukker-functie aanroepen** (ook niet met een betaald-status zonder echte Mollie-betaling); de dry-run bevat een volledig Gelato-verzoek; bevestigen kan niet in nepmodus; de echte client verstuurt niets zolang een product-UID `TODO` is; een time-out is "onzeker" en wordt niet herhaald; onzekere fout → `drukker_onzeker` + interne mail; gesimuleerde verzending → één verzonden-mail.
+- Playwright: bestellen → betalen → automatisch concept in het beheer, verzoek zichtbaar, PDF downloaden, bevestigknop uitgeschakeld, gesimuleerde verzending met track-en-trace-mail; PDF-download zonder login (401), bestandslink zonder geldige handtekening (403), Gelato-webhook met onbekende order (200).
+
+**Open (fase 8)**
+- Product-UID's opzoeken in de Gelato-catalogus; veldnamen van de API controleren met een echte conceptorder; nagaan of Gelato het PDF zonder PDF/X-4-profiel aanvaardt.
+- Gelato-webhook instellen in het dashboard met header `X-Taper-Token` = `GELATO_WEBHOOK_SECRET`.

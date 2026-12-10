@@ -136,3 +136,49 @@ export async function markContactHandledAction(form: FormData): Promise<void> {
   await db.update(contactRequests).set({ handledAt: new Date() }).where(eq(contactRequests.id, id));
   revalidatePath('/beheer/contact');
 }
+
+// ---------- print file and printer (phase 6) ----------
+
+async function printAction(form: FormData, run: (id: string, actor: string) => Promise<{ ok: boolean; message: string }>): Promise<ActionState> {
+  const admin = await assertAdmin();
+  const id = String(form.get('orderId'));
+  try {
+    const r = await run(id, adminActor(admin));
+    revalidatePath(`/beheer/bestellingen/${id}`);
+    return r.ok ? { ok: r.message } : { error: r.message };
+  } catch (e) {
+    revalidatePath(`/beheer/bestellingen/${id}`);
+    return { error: e instanceof Error ? e.message : String(e) };
+  }
+}
+
+export async function makePrintFileAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  return printAction(form, async (id, actor) => {
+    const { generatePrintFile } = await import('@/lib/print/service');
+    const r = await generatePrintFile(id, actor, 'admin');
+    return { ok: true, message: `Printbestand gemaakt (${Math.round(r.bytes / 1024)} kB).` };
+  });
+}
+
+export async function createDraftAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  return printAction(form, async (id, actor) => (await import('@/lib/print/service')).createDraftOrder(id, actor, 'admin'));
+}
+
+export async function confirmDraftAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  await assertAdmin();
+  const id = String(form.get('orderId'));
+  const order = await loadOrder(id);
+  // Second confirmation: the admin must type the order number.
+  if (String(form.get('nummer') ?? '').trim() !== order.number) return { error: `Typ ${order.number} om te bevestigen.` };
+  return printAction(form, async (oid, actor) => (await import('@/lib/print/service')).confirmDraftOrder(oid, actor));
+}
+
+export async function refreshPrintStatusAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  return printAction(form, async (id, actor) => (await import('@/lib/print/service')).refreshPrintStatus(id, actor));
+}
+
+export async function simulatePrinterAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const raw = String(form.get('raw'));
+  if (!['in_production', 'shipped', 'delivered', 'failed'].includes(raw)) return { error: 'Onbekende status.' };
+  return printAction(form, async (id, actor) => (await import('@/lib/print/service')).simulatePrinterStatus(id, raw as 'shipped', actor));
+}
