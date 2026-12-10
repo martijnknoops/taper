@@ -1,0 +1,60 @@
+import type { Metadata } from 'next';
+import { requireAdmin } from '@/lib/admin/auth';
+import { env } from '@/lib/env';
+
+export const metadata: Metadata = { title: 'Beheer: systeem', robots: { index: false } };
+
+/** Effective modes. Shows only whether a key is set, never its value. */
+export default async function SystemPage() {
+  await requireAdmin();
+  const e = env();
+  const rows: [string, string, string, boolean][] = [
+    ['Winkel', 'SHOP_MODE', e.modes.shop, true],
+    ['Betalingen (Mollie)', 'PAYMENTS_MODE', e.modes.payments, !!e.MOLLIE_API_KEY],
+    ['Mails (Resend)', 'EMAIL_MODE', e.modes.email, !!e.RESEND_API_KEY],
+    ['Drukker (Gelato)', 'PRINT_MODE', e.modes.print, !!e.GELATO_API_KEY],
+    ['AI-verhaal (Claude)', 'AI_MODE', e.modes.ai, !!e.ANTHROPIC_API_KEY],
+    ['Beheerlogin (Supabase)', '–', e.modes.auth, !!e.NEXT_PUBLIC_SUPABASE_ANON_KEY],
+    ['Bestandsopslag (Supabase)', '–', e.modes.storage, !!e.SUPABASE_SERVICE_ROLE_KEY],
+    ['Database', 'DATABASE_URL', e.modes.database, !!e.DATABASE_URL],
+    ['Analytics', 'ANALYTICS_MODE', e.modes.analytics, true],
+  ];
+  return (
+    <div className="mx-auto max-w-[900px]">
+      <h1 className="text-[32px]">Systeem</h1>
+      <table className="tbl mt-5" data-testid="modi">
+        <thead>
+          <tr>
+            <th>Onderdeel</th>
+            <th>Schakelaar</th>
+            <th>Effectieve modus</th>
+            <th>Sleutel ingesteld</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(([label, key, mode, hasKey]) => (
+            <tr key={label}>
+              <td>{label}</td>
+              <td className="font-mono text-[13px]">{key}</td>
+              <td>
+                <span className="pill">{mode}</span>
+              </td>
+              <td>{hasKey ? 'ja' : 'nee'}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {e.warnings.length > 0 && (
+        <div className="blk mt-5">
+          <h2 className="mb-2 text-lg">Waarschuwingen</h2>
+          <ul className="m-0">
+            {e.warnings.map((w) => (
+              <li key={w}>{w}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <p className="muted mt-5 text-sm">Live-schakelaars pas je aan in Vercel (en lokaal in .env.local), niet hier.</p>
+    </div>
+  );
+}

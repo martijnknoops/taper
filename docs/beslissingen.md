@@ -142,3 +142,24 @@ Waarom: mails mogen niet verloren gaan; `after()` is "best effort". Lukt het pri
 De tekst van de voorwaarden zelf is een concept (fase 7) en moet nagekeken worden.
 
 **2026-12-10: Telefoonnummer is optioneel (alleen voor de vervoerder).**
+
+## Fase 5: Beheeromgeving
+
+**2026-12-10: Toegang wordt op de server gecontroleerd op elke pagina, elke actie en elke export; de "proxy" ververst alleen de Supabase-sessie.**
+Waarom: een proxy/middleware alleen is niet genoeg (server-acties kunnen rechtstreeks aangeroepen worden). Live:
+ingelogd via Supabase én adres in `ADMIN_EMAILS` (lege lijst = niemand). Magic links alleen voor bestaande Supabase-accounts
+(`shouldCreateUser: false`), en het loginformulier verklapt niet welke adressen beheerder zijn.
+
+**2026-12-10: Betaald zetten kan in het beheer nooit; "drukker onzeker" oplossen kan alleen in het beheer.**
+
+**2026-12-10: Annuleren vraagt een reden én een extra bevestigingsvinkje in het formulier.**
+Terugbetalen gebeurt in het Mollie-dashboard (link per betaling); daarna zet je de status op "terugbetaald".
+
+**2026-12-10: Track-en-trace-link kan ook manueel ingevuld worden.**
+Waarom: handig als de drukker de link niet (via webhook) doorgeeft. De verzonden-mail gebruikt de link die op dat moment bekend is.
+
+**2026-12-10: CSV met puntkomma's en UTF-8 BOM.**
+Waarom: zo opent het bestand correct in Excel met Belgische/Nederlandse instellingen. Cellen die met `=`, `+`, `-` of `@` beginnen,
+krijgen een apostrof (bescherming tegen formules).
+
+**2026-12-10: Mailvoorbeelden in het beheer in een afgeschermd `iframe` (sandbox zonder rechten).**

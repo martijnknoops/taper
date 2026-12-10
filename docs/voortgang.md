@@ -70,3 +70,19 @@
 **Open**
 - Verzendprijs Nederland en prijs cadeauverpakking (TODO in `lib/pricing.ts`).
 - De echte Mollie-koppeling test je in fase 8 op een Vercel-preview (de webhook moet publiek bereikbaar zijn).
+
+## Fase 5: Beheeromgeving – klaar (10 december 2026)
+
+**Klaar**
+- Login via Supabase Auth (magic link) voor adressen in `ADMIN_EMAILS`; lokaal zonder sleutels een dev-login. Elke beheerpagina, actie en export controleert de toegang op de server.
+- **Bestellingen:** lijst met zoeken (nummer, naam, e-mail), filters op status en datum, aantallen per status, CSV-export.
+- **Bestelling-detail:** klant, factuur- en leveradres, cadeau-info, posterweergave, prijsopbouw, Mollie-betalingen met link naar het Mollie-dashboard (terugbetalen), tijdlijn met statussen, mails en acties (wie, wat, wanneer), interne notities.
+- **Acties:** status manueel aanpassen met verplichte reden (alleen toegestane overgangen, nooit "betaald"), annuleren (reden + bevestiging), mail opnieuw versturen, track-en-trace-link. Printbestand en drukker-acties volgen in fase 6.
+- **Uitgaande mails** met voorbeeldweergave (HTML + platte tekst), **wachtlijst** en **contactaanvragen** met CSV-export, **systeem** met de effectieve modi (zonder sleutelwaarden).
+
+**Getest**
+- Vitest: 65 tests (o.a. CSV met bescherming tegen formules).
+- Playwright: zonder login is geen enkele beheerpagina bereikbaar (doorverwijzing naar login), exports geven 401, een vervalste sessiecookie werkt niet. Met dev-login: lijst, aantallen, zoeken en filters, CSV, notitie, statuswijziging met reden + verzonden-mail met track-en-trace, "betaald" staat niet in de keuzelijst, annuleren met bevestiging, mail opnieuw versturen, mailvoorbeelden, wachtlijst en contact met export, systeem, uitloggen. De tests die seed-data wijzigen, draaien alleen op desktop.
+
+**Open**
+- Supabase-login (magic link) werkt pas met de sleutels in fase 8. Martijn maakt dan zijn beheerdersaccount in Supabase aan.
