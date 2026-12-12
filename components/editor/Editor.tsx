@@ -13,12 +13,14 @@ import { RouteError } from '@/lib/route/types';
 import { templateStory } from '@/lib/story/template';
 import { MAX_STORY_LENGTH } from '@/lib/story/check';
 import { saveDesign } from './design-storage';
+import { OrderStopNotice } from '@/components/site/SiteNotice';
 
 type Source = { kind: 'demo' } | { kind: 'file'; full: RoutePoint[]; facts: RouteFacts };
 
 const DEMO = demoPosterConfig('half');
 
-export function Editor() {
+/** `orderStop`: the visitor text while the order stop is on (null = ordering open). Designing keeps working. */
+export function Editor({ orderStop = null }: { orderStop?: string | null }) {
   const router = useRouter();
   const [source, setSource] = useState<Source>({ kind: 'demo' });
   const [trimM, setTrimM] = useState<number>(DEFAULT_TRIM_M);
@@ -132,7 +134,7 @@ export function Editor() {
 
   const physical = product.format !== 'digitaal';
   const priceCents = physical ? unitPriceCents({ format: product.format as Format, paper: product.paper, frame: product.frame }) : PRICES.digital;
-  const canOrder = source.kind === 'file' && physical && priceCents !== null && !route.error;
+  const canOrder = !orderStop && source.kind === 'file' && physical && priceCents !== null && !route.error;
 
   const order = () => {
     if (!canOrder) return;
@@ -378,6 +380,7 @@ export function Editor() {
               </details>
             </section>
 
+            {orderStop && <OrderStopNotice message={orderStop} />}
             <div className="sticky bottom-0 flex flex-wrap items-center justify-between gap-4 rounded-[14px] border border-rule bg-card px-5 py-4 shadow-[0_-8px_24px_rgba(22,33,58,.06)]">
               <div>
                 <b className="whitespace-nowrap font-titel text-4xl leading-none" data-testid="prijs">

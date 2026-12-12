@@ -5,8 +5,9 @@ import { checkoutSchema } from '@/lib/orders/validation';
 import { PaymentStartError, createOrder, findOrderForCustomer, startPayment } from '@/lib/orders/checkout';
 import { rateLimit } from '@/lib/security/rate-limit';
 import { clientIp } from '@/lib/security/request';
+import { OrderStopError } from '@/lib/settings/service';
 
-export type CheckoutResult = { ok: true; checkoutUrl: string } | { ok: false; message: string; errors?: Record<string, string> };
+export type CheckoutResult = { ok: true; checkoutUrl: string } | { ok: false; message: string; errors?: Record<string, string>; orderStop?: boolean };
 
 export async function createOrderAction(input: unknown): Promise<CheckoutResult> {
   const parsed = checkoutSchema.safeParse(input);
@@ -18,12 +19,19 @@ export async function createOrderAction(input: unknown): Promise<CheckoutResult>
   }
   const rl = await rateLimit('bestellen', await clientIp(), 20, 3600);
   if (!rl.ok) return { ok: false, message: 'Te veel pogingen. Probeer het over een uur opnieuw.' };
-  const order = await createOrder(parsed.data);
+  let order;
+  try {
+    order = await createOrder(parsed.data);
+  } catch (e) {
+    if (e instanceof OrderStopError) return { ok: false, message: e.message, orderStop: true };
+    throw e;
+  }
   try {
     const { checkoutUrl } = await startPayment(order.id);
     return { ok: true, checkoutUrl };
   } catch (e) {
     console.error('[bestellen] betaling starten mislukt', e instanceof Error ? e.message : e);
+    if (e instanceof OrderStopError) return { ok: false, message: e.message, orderStop: true };
     return { ok: false, message: e instanceof PaymentStartError ? e.message : 'De betaling kon niet gestart worden. Probeer het zo meteen opnieuw.' };
   }
 }
@@ -35,8 +43,9 @@ export async function retryPaymentAction(form: FormData): Promise<void> {
   let url: string;
   try {
     url = (await startPayment(order.id)).checkoutUrl;
-  } catch {
-    redirect(`/bestelling/${order.number}?t=${encodeURIComponent(order.accessToken)}&fout=1`);
+  } catch (e) {
+    const reason = e instanceof OrderStopError ? 'bestelstop' : '1';
+    redirect(`/bestelling/${order.number}?t=${encodeURIComponent(order.accessToken)}&fout=${reason}`);
   }
   redirect(url);
 }

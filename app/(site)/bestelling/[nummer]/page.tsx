@@ -10,6 +10,9 @@ import { retryPaymentAction } from '@/app/actions/checkout';
 import { findOrderForCustomer } from '@/lib/orders/checkout';
 import { STATUS_LABELS, isPaidStatus } from '@/lib/orders/status';
 import { formatEuro } from '@/lib/pricing';
+import { OrderStopNotice } from '@/components/site/SiteNotice';
+import { publicSettings } from '@/lib/settings/public';
+import { orderStopMessage } from '@/lib/settings/schema';
 
 export const metadata: Metadata = { title: 'Je bestelling', robots: { index: false } };
 export const dynamic = 'force-dynamic';
@@ -18,7 +21,13 @@ export const dynamic = 'force-dynamic';
  * Thank-you / order page. Shows the status FROM THE DATABASE only: returning from Mollie never counts as paid.
  * Access with the secret token from the redirect URL or the mails.
  */
-export default async function BestellingPage({ params, searchParams }: { params: Promise<{ nummer: string }>; searchParams: Promise<{ t?: string; fout?: string }> }) {
+export default async function BestellingPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ nummer: string }>;
+  searchParams: Promise<{ t?: string; fout?: string }>;
+}) {
   const { nummer } = await params;
   const { t, fout } = await searchParams;
   const order = await findOrderForCustomer(nummer, t ?? '');
@@ -26,6 +35,7 @@ export default async function BestellingPage({ params, searchParams }: { params:
   const db = await getDb();
   const [item] = await db.select().from(orderItems).where(eq(orderItems.orderId, order.id));
   const s = order.status;
+  const { bestelstop } = await publicSettings();
 
   return (
     <section className="band">
@@ -37,7 +47,8 @@ export default async function BestellingPage({ params, searchParams }: { params:
               <>
                 <h1 className="text-[clamp(30px,4vw,48px)]">We wachten op je betaling</h1>
                 <p className="mt-4 text-lg">
-                  Zodra Mollie de betaling bevestigt, zie je dat hier en krijg je een bevestigingsmail. Dat duurt meestal maar enkele seconden.
+                  Zodra Mollie de betaling bevestigt, zie je dat hier en krijg je een bevestigingsmail. Dat duurt
+                  meestal maar enkele seconden.
                 </p>
                 <AutoRefresh seconds={3} maxTimes={40} />
               </>
@@ -45,8 +56,8 @@ export default async function BestellingPage({ params, searchParams }: { params:
               <>
                 <h1 className="text-[clamp(30px,4vw,48px)]">Bedankt voor je bestelling</h1>
                 <p className="mt-4 text-lg">
-                  Je betaling is ontvangen. We sturen een bevestiging naar <strong>{order.email}</strong>. Zodra je poster onderweg is, krijg je de
-                  track-en-trace-link.
+                  Je betaling is ontvangen. We sturen een bevestiging naar <strong>{order.email}</strong>. Zodra je
+                  poster onderweg is, krijg je de track-en-trace-link.
                 </p>
                 <p className="muted">Status: {STATUS_LABELS[s]}</p>
                 {order.trackingUrl && (
@@ -57,25 +68,35 @@ export default async function BestellingPage({ params, searchParams }: { params:
               </>
             ) : s === 'betaling_mislukt' || s === 'verlopen' ? (
               <>
-                <h1 className="text-[clamp(30px,4vw,48px)]">{s === 'verlopen' ? 'Je betaling is verlopen' : 'Je betaling is niet gelukt'}</h1>
-                <p className="mt-4 text-lg">Er is niets afgeschreven. Je ontwerp is bewaard; je kan meteen opnieuw betalen.</p>
-                {fout && (
+                <h1 className="text-[clamp(30px,4vw,48px)]">
+                  {s === 'verlopen' ? 'Je betaling is verlopen' : 'Je betaling is niet gelukt'}
+                </h1>
+                <p className="mt-4 text-lg">
+                  Er is niets afgeschreven. Je ontwerp is bewaard; je kan meteen opnieuw betalen.
+                </p>
+                {fout && fout !== 'bestelstop' && (
                   <p role="alert" className="err">
                     Het opnieuw starten van de betaling lukte niet. Probeer het zo meteen nog eens.
                   </p>
                 )}
-                <form action={retryPaymentAction}>
-                  <input type="hidden" name="number" value={order.number} />
-                  <input type="hidden" name="token" value={order.accessToken} />
-                  <button className="btn" type="submit">
-                    Opnieuw betalen ({formatEuro(order.totalCents)})
-                  </button>
-                </form>
+                {bestelstop.enabled ? (
+                  <OrderStopNotice message={orderStopMessage(bestelstop)} />
+                ) : (
+                  <form action={retryPaymentAction}>
+                    <input type="hidden" name="number" value={order.number} />
+                    <input type="hidden" name="token" value={order.accessToken} />
+                    <button className="btn" type="submit">
+                      Opnieuw betalen ({formatEuro(order.totalCents)})
+                    </button>
+                  </form>
+                )}
               </>
             ) : (
               <>
                 <h1 className="text-[clamp(30px,4vw,48px)]">Bestelling {STATUS_LABELS[s].toLowerCase()}</h1>
-                <p className="mt-4 text-lg">Vragen over deze bestelling? Mail naar info@taper.be met je bestelnummer.</p>
+                <p className="mt-4 text-lg">
+                  Vragen over deze bestelling? Mail naar info@taper.be met je bestelnummer.
+                </p>
               </>
             )}
           </div>

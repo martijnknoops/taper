@@ -18,6 +18,8 @@ import { latestPayment } from '@/lib/orders/checkout';
 import { rateLimit } from '@/lib/security/rate-limit';
 import { clientIp } from '@/lib/security/request';
 import { siteUrl } from '@/lib/email/send';
+import { saveSetting } from '@/lib/settings/service';
+import { SETTING_LABELS, type SettingKey } from '@/lib/settings/schema';
 
 export type ActionState = { ok?: string; error?: string };
 
@@ -181,4 +183,23 @@ export async function simulatePrinterAction(_prev: ActionState, form: FormData):
   const raw = String(form.get('raw'));
   if (!['in_production', 'shipped', 'delivered', 'failed'].includes(raw)) return { error: 'Onbekende status.' };
   return printAction(form, async (id, actor) => (await import('@/lib/print/service')).simulatePrinterStatus(id, raw as 'shipped', actor));
+}
+
+// ---------- settings (phase 9): only the order stop and the site notice ----------
+
+async function saveSettingAction(key: SettingKey, input: unknown): Promise<ActionState> {
+  const admin = await assertAdmin();
+  const res = await saveSetting(key, input, adminActor(admin));
+  if (!res.ok) return { error: Object.values(res.errors).join(' ') };
+  // Public pages read the settings on every request; this also clears cached routes in the browser.
+  revalidatePath('/', 'layout');
+  return { ok: res.changed ? `${SETTING_LABELS[key]} opgeslagen.` : 'Niets gewijzigd.' };
+}
+
+export async function saveOrderStopAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  return saveSettingAction('bestelstop', { enabled: form.get('enabled') === 'on', message: String(form.get('message') ?? '') });
+}
+
+export async function saveNoticeAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  return saveSettingAction('melding', { enabled: form.get('enabled') === 'on', text: String(form.get('text') ?? ''), link: String(form.get('link') ?? '') });
 }

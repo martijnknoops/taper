@@ -4,6 +4,7 @@ import { orderItems, orders, payments, type Order } from '@/db/schema';
 import { payments as paymentProvider } from '@/lib/integrations/payments';
 import { priceBreakdown } from '@/lib/pricing';
 import { randomToken } from '@/lib/security/tokens';
+import { assertOrdersOpen } from '@/lib/settings/service';
 import { siteUrl } from '@/lib/email/send';
 import { logEvent, nextOrderNumber } from './service';
 import { transition } from './transition';
@@ -12,9 +13,10 @@ import type { CheckoutData } from './validation';
 
 /**
  * Creates the order (status `concept`). The price is ALWAYS recalculated here from lib/pricing.ts,
- * never taken from the browser.
+ * never taken from the browser. Refused while the order stop is on (OrderStopError).
  */
 export async function createOrder(data: CheckoutData): Promise<Order> {
+  await assertOrdersOpen();
   const db = await getDb();
   const shipping = data.isGift && data.shipping ? data.shipping : data.billing;
   const price = priceBreakdown(data.design.product, shipping.country, 1);
@@ -56,9 +58,11 @@ export class PaymentStartError extends Error {}
 /**
  * Creates a new Mollie payment for the order and moves it to `wacht_op_betaling`.
  * Allowed from concept (first attempt) and from betaling_mislukt / verlopen ("opnieuw betalen").
+ * Refused while the order stop is on (OrderStopError). Payments that already run at Mollie and their webhooks are not affected.
  * Docs: https://docs.mollie.com/reference/create-payment
  */
 export async function startPayment(orderId: string, actorLabel = 'klant'): Promise<{ checkoutUrl: string }> {
+  await assertOrdersOpen();
   const db = await getDb();
   const [order] = await db.select().from(orders).where(eq(orders.id, orderId));
   if (!order) throw new PaymentStartError('Bestelling niet gevonden');

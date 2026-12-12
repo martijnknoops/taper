@@ -54,6 +54,8 @@ export const orders = pgTable(
     printFileKey: text('print_file_key'),
     printFileCreatedAt: timestamp('print_file_created_at', { withTimezone: true }),
     trackingUrl: text('tracking_url'),
+    /** When the `purchase` dataLayer event was handed to the browser (at most once per order, phase 9). */
+    purchaseTrackedAt: timestamp('purchase_tracked_at', { withTimezone: true }),
     ...timestamps,
   },
   (t) => [uniqueIndex('orders_number_idx').on(t.number), index('orders_status_idx').on(t.status), index('orders_created_idx').on(t.createdAt)],
@@ -219,6 +221,31 @@ export const pageViews = pgTable(
   (t) => [primaryKey({ columns: [t.day, t.path] })],
 );
 
+/**
+ * Operational switches that an admin may change in /beheer/instellingen (phase 9): order stop and site notice.
+ * Never amounts, *_MODE switches, keys or anything that puts scripts on the site.
+ */
+export const settings = pgTable('settings', {
+  key: text('key').primaryKey(),
+  value: jsonb('value').notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedBy: text('updated_by').notNull(),
+});
+
+/** Audit trail: every change of a setting (who, which, old, new, when). */
+export const settingsEvents = pgTable(
+  'settings_events',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    actor: text('actor').notNull(),
+    setting: text('setting').notNull(),
+    oldValue: jsonb('old_value'),
+    newValue: jsonb('new_value').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('settings_events_created_idx').on(t.createdAt)],
+);
+
 /** Mock-only: state of fake Mollie payments, so the mock behaves like an external service. */
 export const mockPayments = pgTable('mock_payments', {
   id: text('id').primaryKey(),
@@ -244,3 +271,4 @@ export type EmailLogRow = typeof emailLog.$inferSelect;
 export type OrderEvent = typeof orderEvents.$inferSelect;
 export type WaitlistRow = typeof waitlist.$inferSelect;
 export type ContactRequest = typeof contactRequests.$inferSelect;
+export type SettingsEvent = typeof settingsEvents.$inferSelect;
