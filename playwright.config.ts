@@ -25,6 +25,9 @@ function chromiumPath(): string | undefined {
 const PORT = 3100;
 /** Second server for phase 9: Google Tag Manager on (test container id; requests to Google are blocked in the tests). */
 const TRACKING_PORT = 3101;
+/** Third server for phase 10: production build in showcase mode (SITE_MODE=etalage) with a read-only data folder. */
+const ETALAGE_PORT = 3102;
+const ETALAGE_DATA = '.data/e2e-etalage';
 const executablePath = process.platform === 'linux' ? chromiumPath() : undefined;
 const launchOptions = executablePath ? { executablePath } : {};
 
@@ -38,8 +41,10 @@ export default defineConfig({
   reporter: [['list']],
   use: { baseURL: `http://localhost:${PORT}`, trace: 'retain-on-failure', locale: 'nl-BE', launchOptions },
   projects: [
-    { name: 'desktop', testIgnore: /tracking\.spec\.ts/, use: { ...devices['Desktop Chrome'], launchOptions } },
-    { name: 'mobiel', testIgnore: /tracking\.spec\.ts/, use: { ...devices['Pixel 7'], launchOptions } },
+    { name: 'desktop', testIgnore: /(tracking|etalage)\.spec\.ts/, use: { ...devices['Desktop Chrome'], launchOptions } },
+    { name: 'mobiel', testIgnore: /(tracking|etalage)\.spec\.ts/, use: { ...devices['Pixel 7'], launchOptions } },
+    { name: 'etalage-desktop', testMatch: /etalage\.spec\.ts/, use: { ...devices['Desktop Chrome'], launchOptions, baseURL: `http://localhost:${ETALAGE_PORT}` } },
+    { name: 'etalage-mobiel', testMatch: /etalage\.spec\.ts/, use: { ...devices['Pixel 7'], launchOptions, baseURL: `http://localhost:${ETALAGE_PORT}` } },
     { name: 'tracking', testMatch: /tracking\.spec\.ts/, use: { ...devices['Desktop Chrome'], launchOptions, baseURL: `http://localhost:${TRACKING_PORT}` } },
   ],
   webServer: [
@@ -73,6 +78,27 @@ export default defineConfig({
         TRACKING_MODE: 'live',
         NEXT_PUBLIC_GTM_ID: 'GTM-TEST123',
         NEXT_PUBLIC_CMP: 'cookiebot',
+      },
+    },
+    {
+      // Like Vercel: a production build, no keys, and a data folder without write permission. ANALYTICS_MODE and
+      // TRACKING_MODE are deliberately "live" here to prove that the showcase ignores them.
+      command: `rm -rf ${ETALAGE_DATA} && mkdir -p ${ETALAGE_DATA} && chmod 555 ${ETALAGE_DATA} && npx next build && npx next start -p ${ETALAGE_PORT}`,
+      url: `http://localhost:${ETALAGE_PORT}`,
+      timeout: 400_000,
+      reuseExistingServer: false,
+      env: {
+        SITE_MODE: 'etalage',
+        SHOP_MODE: 'test',
+        NEXT_PUBLIC_SITE_URL: `http://localhost:${ETALAGE_PORT}`,
+        TAPER_DATA_DIR: ETALAGE_DATA,
+        TAPER_NEXT_DIST_DIR: '.next/e2e-etalage',
+        ANALYTICS_MODE: 'live',
+        TRACKING_MODE: 'live',
+        NEXT_PUBLIC_GTM_ID: 'GTM-TEST123',
+        NEXT_PUBLIC_CMP: 'cookiebot',
+        ADMIN_EMAILS: '',
+        ADMIN_NOTIFY_EMAIL: '',
       },
     },
   ],

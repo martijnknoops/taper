@@ -1,0 +1,158 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { expect, test, type Page } from '@playwright/test';
+
+/**
+ * Phase 10: showcase mode. Runs against a PRODUCTION build (`next build` + `next start`, port 3102) with
+ * SITE_MODE=etalage, no keys and a read-only data folder (.data/e2e-etalage, chmod 555), like Vercel.
+ */
+
+const DATA_DIR = path.join(process.cwd(), '.data', 'e2e-etalage');
+const NOINDEX = 'noindex, nofollow';
+const PAGES = ['/', '/maak', '/zone-2', '/cadeau', '/wedstrijden', '/over', '/vragen', '/voorwaarden', '/privacy', '/cookies', '/verzending-en-retour'];
+
+/** Collects JavaScript errors, console errors, failed responses and every request that leaves the site. */
+function watch(page: Page) {
+  const problems: string[] = [];
+  const external: string[] = [];
+  const posts: string[] = [];
+  page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
+  page.on('console', (m) => {
+    if (m.type() === 'error') problems.push(`console: ${m.text()}`);
+  });
+  page.on('response', (r) => {
+    if (r.status() >= 400) problems.push(`${r.status()} ${r.url()}`);
+  });
+  page.on('request', (r) => {
+    if (!r.url().startsWith('http://localhost:3102')) external.push(r.url());
+    if (r.method() !== 'GET' && r.method() !== 'HEAD') posts.push(`${r.method()} ${r.url()}`);
+  });
+  return { problems, external, posts };
+}
+
+for (const p of PAGES) {
+  test(`${p} laadt zonder fouten, met testbanner en noindex`, async ({ page }) => {
+    const w = watch(page);
+    const res = await page.goto(p);
+    expect(res?.status()).toBe(200);
+    expect(res?.headers()['x-robots-tag']).toBe(NOINDEX);
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', NOINDEX);
+    await expect(page.getByTestId('testbanner')).toContainText('Testversie: er wordt nog niets verkocht');
+    // Analytics and Google Tag Manager stay off, even though ANALYTICS_MODE and TRACKING_MODE say "live" on this server.
+    await expect(page.locator('#gtm-loader, #consent-default')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Cookie-instellingen' })).toHaveCount(0);
+    // No horizontal scrolling (also on mobile).
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+    await page.waitForLoadState('networkidle');
+    expect(w.problems).toEqual([]);
+    expect(w.external).toEqual([]);
+    expect(w.posts).toEqual([]);
+  });
+}
+
+test('wachtlijst en contactformulier zijn vervangen door een korte tekst', async ({ page }) => {
+  for (const p of ['/', '/zone-2', '/cadeau']) {
+    await page.goto(p);
+    await expect(page.getByTestId('wachtlijst-binnenkort').first()).toHaveText('De wachtlijst opent binnenkort.');
+    await expect(page.getByRole('button', { name: 'Inschrijven' })).toHaveCount(0);
+    await expect(page.locator('input[type="email"]')).toHaveCount(0);
+  }
+  await page.goto('/wedstrijden');
+  await expect(page.getByTestId('contact-binnenkort')).toHaveText('Contact opnemen kan binnenkort.');
+  await expect(page.getByRole('button', { name: 'Neem contact op' })).toHaveCount(0);
+  await expect(page.locator('form')).toHaveCount(0);
+});
+
+test('editor: GPX in de browser, sjabloonverhaal zonder server, "Bestellen kan binnenkort"', async ({ page }) => {
+  const w = watch(page);
+  await page.goto('/maak');
+  await page.getByTestId('bestand').setInputFiles('tests/fixtures/loop-10k.gpx');
+  await expect(page.getByTestId('poster-preview')).toContainText('50:00');
+  await expect(page.getByTestId('prijs')).toHaveText('€ 39');
+  await expect(page.getByText('voorlopige prijs')).toBeVisible();
+  await page.getByRole('group', { name: 'Lijst' }).getByRole('button', { name: 'Zwart hout' }).click();
+  await expect(page.getByTestId('prijs')).toHaveText('€ 89');
+
+  await page.getByRole('button', { name: 'Stel een verhaal voor' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'standaardverhaal' })).toBeVisible();
+  await expect(page.locator('#story')).not.toHaveValue('');
+
+  const order = page.getByRole('button', { name: 'Bestellen kan binnenkort' });
+  await expect(order).toBeDisabled();
+  await expect(page.getByTestId('etalage-uitleg')).toContainText('bestellen nog niet');
+  await expect(page.getByRole('button', { name: 'Bestellen', exact: true })).toHaveCount(0);
+
+  await page.waitForLoadState('networkidle');
+  expect(w.posts).toEqual([]); // nothing sent to the server: no story request, no file
+  expect(w.external).toEqual([]);
+  expect(w.problems).toEqual([]);
+});
+
+test('rechtstreekse POST-verzoeken worden geweigerd', async ({ request }) => {
+  const posts: [string, Record<string, string>, string][] = [
+    ['/api/webhooks/mollie', { 'content-type': 'application/x-www-form-urlencoded' }, 'id=tr_abc123'],
+    ['/api/webhooks/gelato', { 'content-type': 'application/json' }, '{"orderId":"x"}'],
+    ['/api/verhaal', { 'content-type': 'application/json' }, '{}'],
+    ['/api/a', { 'content-type': 'text/plain' }, '/'],
+    ['/dev/betaling/kies', { 'content-type': 'application/x-www-form-urlencoded' }, 'id=tr_mock_x&keuze=paid'],
+    // Server actions (order, payment, waiting list, contact, admin) are POSTs with a Next-Action header to any page.
+    ['/', { 'next-action': '7f00000000000000000000000000000000000000aa', 'content-type': 'text/plain;charset=UTF-8' }, '[{}]'],
+    ['/maak', { 'next-action': '7f00000000000000000000000000000000000000bb', 'content-type': 'text/plain;charset=UTF-8' }, '[{}]'],
+    ['/bestellen', { 'next-action': '7f00000000000000000000000000000000000000cc', 'content-type': 'text/plain;charset=UTF-8' }, '[{}]'],
+    ['/wedstrijden', { 'next-action': '7f00000000000000000000000000000000000000dd', 'content-type': 'multipart/form-data; boundary=x' }, '--x--'],
+    ['/zone-2', { 'next-action': '7f00000000000000000000000000000000000000ee', 'content-type': 'multipart/form-data; boundary=x' }, '--x--'],
+    ['/bestelling/TP-2026-00001', { 'next-action': '7f00000000000000000000000000000000000000ff', 'content-type': 'multipart/form-data; boundary=x' }, '--x--'],
+  ];
+  for (const [url, headers, data] of posts) {
+    const res = await request.post(url, { headers, data, maxRedirects: 0 });
+    expect(res.status(), `POST ${url}`).toBe(404);
+    expect(res.headers()['x-robots-tag']).toBe(NOINDEX);
+  }
+});
+
+test('/beheer, /dev, bestelpagina\'s, wachtlijstlinks en de sitemap geven 404', async ({ request }) => {
+  for (const url of [
+    '/beheer',
+    '/beheer/login',
+    '/beheer/bestellingen',
+    '/beheer/bestellingen/export',
+    '/dev/betaling',
+    '/dev/betaling?id=tr_mock_x',
+    '/bestellen',
+    '/bestelling/TP-2026-00001?t=abc',
+    '/wachtlijst/bevestig?token=abc',
+    '/wachtlijst/afmelden?token=abc',
+    '/api/bestanden/x',
+    '/sitemap.xml',
+  ]) {
+    const res = await request.get(url, { maxRedirects: 0 });
+    expect(res.status(), url).toBe(404);
+    expect(res.headers()['x-robots-tag']).toBe(NOINDEX);
+  }
+});
+
+test('robots.txt staat crawlen toe, zonder sitemap; elk bestand heeft X-Robots-Tag', async ({ request, page }) => {
+  const robots = await request.get('/robots.txt');
+  expect(robots.status()).toBe(200);
+  const txt = await robots.text();
+  expect(txt).toMatch(/Allow: \/\s*$/m);
+  expect(txt).not.toMatch(/Disallow/);
+  expect(txt).not.toMatch(/Sitemap/i);
+  expect(robots.headers()['x-robots-tag']).toBe(NOINDEX);
+
+  await page.goto('/');
+  const script = await page.locator('script[src*="/_next/static/"]').first().getAttribute('src');
+  const css = await page.locator('link[rel="stylesheet"][href*="/_next/static/"]').first().getAttribute('href');
+  for (const url of ['/opengraph-image', '/icon.svg', '/apple-icon.png', '/logo/taper-icoon-geel.svg', '/fonts/Inter-400.ttf', script!, css!]) {
+    const res = await request.get(url);
+    expect(res.status(), url).toBe(200);
+    expect(res.headers()['x-robots-tag'], url).toBe(NOINDEX);
+  }
+});
+
+test('er wordt niets geschreven: de alleen-lezen datamap blijft leeg', async ({ page }) => {
+  // After visiting everything once more, the data folder must still be empty: no database, no app-secret, no outbox.
+  for (const p of PAGES) await page.goto(p);
+  expect(fs.readdirSync(DATA_DIR)).toEqual([]);
+  expect((fs.statSync(DATA_DIR).mode & 0o222) === 0).toBe(true); // still without write permission
+});
