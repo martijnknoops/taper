@@ -121,3 +121,58 @@
 
 **Open**
 - Juridische teksten laten nakijken; `TODO`'s invullen. Alle stappen van fase 8 staan in `docs/lancering.md`.
+
+## Fase 9: Instellingen in het beheer, prijzen via agents, tracking – klaar (12 december 2026)
+
+Opdracht: `docs/opdrachten/fase-9-instellingen-en-tracking.md`.
+
+**Klaar: deel A (instellingen en prijzen)**
+- **Beheer → Instellingen** (`/beheer/instellingen`) met alleen twee schakelaars:
+  - **Bestelstop** aan/uit met een tekst voor bezoekers. Ontwerpen blijft werken; bestellen en (opnieuw) betalen niet, ook
+    niet met een rechtstreeks verzoek naar de server. Lopende betalingen en webhooks werken gewoon door.
+  - **Melding op de site** aan/uit, max. 200 tekens, optionele link (alleen `https://` of intern), onder de testbanner op
+    alle publieke pagina's.
+- Alleen voor beheerders (controle op de server bij elke actie), validatie met Zod, elke wijziging in de nieuwe tabel
+  `settings_events` en zichtbaar op de pagina (wie, wat, oud, nieuw, wanneer). Een wijziging is meteen zichtbaar op de site.
+- Niet via deze pagina: bedragen, `*_MODE`-schakelaars, sleutels, de GTM-ID en scripts.
+- **Prijzen via een agent:** `docs/prijzen-aanpassen.md` (eigen branch `prijzen/<datum>`, alleen `lib/pricing.ts` en de
+  opgesomde teksten en tests, tabel oud/nieuw, `npm test` + bestelstroom-test, commit "Prijzen: ...", Martijn pusht).
+- `tests/pricing-limits.test.ts` bewaakt de grenzen; een tikfout zoals € 4,90 in plaats van € 49 doet de test falen
+  (gecontroleerd). De open prijzen (verzending Nederland, cadeauverpakking, digitale versie) blijven `TODO`.
+
+**Klaar: deel B (tracking met Google Tag Manager en toestemming)**
+- GTM laadt alleen met `TRACKING_MODE=live` én een geldige `NEXT_PUBLIC_GTM_ID`, standaard uit, en nooit op `/beheer`,
+  `/dev` of de API.
+- Consent Mode v2: in een script vóór GTM staan `ad_storage`, `ad_user_data`, `ad_personalization` en `analytics_storage`
+  op `denied`, `security_storage` op `granted`, `wait_for_update` 500 ms.
+- De cookiebanner, GA4, Google Ads en de Meta-pixel stel je in GTM in (niet in de code). Footerlink
+  "Cookie-instellingen" opent de banner opnieuw (`Cookiebot.renew()` of `CookieFirst.openPanel()`, volgens
+  `NEXT_PUBLIC_CMP`); zonder CMP is de link er niet.
+- dataLayer-events in GA4-e-commerceformaat: `view_item`, `begin_checkout`, `add_shipping_info`, `add_payment_info`,
+  `purchase` (alleen als de database "betaald" zegt, max. één keer per bestelling, ook na herladen), `sign_up`,
+  `generate_lead`. Nooit e-mail, naam, adres, telefoon, route, verhaal, boodschap of bestelcode.
+- De geheime code van de bestelpagina staat niet meer in de adresbalk: hij gaat naar een cookie voor alleen die pagina,
+  zodat Google en Meta hem nooit via de paginalink zien. Links in mails blijven werken.
+- Concepten van cookiebeleid en privacybeleid bijgewerkt (GTM, GA4, Google Ads, Meta-pixel, CMP; termijnen `TODO`).
+- `.env.example`: `TRACKING_MODE`, `NEXT_PUBLIC_GTM_ID`, `NEXT_PUBLIC_CMP`. Beheer → Systeem toont de trackingmodus.
+- Nieuwe databasemigratie `0001_fase9_instellingen` (lokaal automatisch; op Supabase pas met jouw toestemming).
+
+**Getest**
+- Vitest: 117 tests (was 78), o.a. validatie van de instellingen (link `javascript:`, `http:`, `//`, te lange tekst),
+  logging oud/nieuw, bestelstop weigert nieuwe bestellingen en betalingen maar niet de webhook van een lopende betaling,
+  prijsgrenzen, bestelling van vóór een prijswijziging blijft betaald met het oude bedrag, dataLayer-bedragen in euro,
+  geen persoonsgegevens (bestelling vol gevoelige velden), `purchase` precies één keer (ook gelijktijdig), niet bij
+  wachtend/mislukt/verlopen, tracking-variabelen en GTM-ID-controle.
+- Playwright: 119 tests groen (19 bewust overgeslagen op mobiel), op twee servers (tracking uit en aan), o.a.:
+  - bestelstop blokkeert bestellen (ook een herhaald rechtstreeks POST-verzoek) en toont de tekst; melding verschijnt onder
+    de testbanner en verdwijnt; zonder login geen toegang (ook niet met een nagemaakt opslagverzoek);
+  - zonder GTM-ID / met `TRACKING_MODE=off`: geen enkele aanvraag naar googletagmanager.com;
+  - met test-ID (aanvragen naar Google onderschept): consent-standaard vóór GTM, vier signalen `denied`; geen GTM op
+    `/beheer` en `/dev`; `purchase` precies één keer na een betaalde nepbetaling, ook na herladen en via de maillink; geen
+    `purchase` bij mislukt, verlopen of wachtend; volledige trechter in de juiste volgorde; footerlink alleen met CMP.
+
+**Open (voor jou)**
+- CMP kiezen en instellen, GTM-container met CMP-template, GA4, Google Ads-conversie en Meta-pixel (met
+  toestemmingsvoorwaarden), testen met Tag Assistant, en de drie variabelen in Vercel zetten. Zie `docs/lancering.md`, punt 9.
+- Cookie- en privacybeleid laten nakijken; bewaartermijnen en vestigingen invullen.
+- Migratie `0001` op Supabase uitvoeren (`npm run db:migrate:remote`), samen met de rest van fase 8.

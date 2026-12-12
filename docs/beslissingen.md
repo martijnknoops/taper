@@ -223,3 +223,66 @@ Waarom: een testversie op een Vercel-domein hoort niet in Google.
 **2026-12-10: Een `SHOP_MODE`-wijziging vraagt een nieuwe deploy.**
 Statische pagina's (en dus de testbanner) worden bij de build bepaald. Op Vercel gebeurt dat sowieso bij een wijziging van
 de omgevingsvariabelen + redeploy.
+
+## Fase 9: Instellingen in het beheer, prijzen via agents, tracking via Google Tag Manager
+
+**2026-12-12: Instellingen (bestelstop, melding) in de database; publieke pagina's lezen ze bij elk verzoek.**
+Waarom: een wijziging moet binnen enkele seconden zichtbaar zijn. Eén kleine databasevraag per pagina is eenvoudiger en
+betrouwbaarder dan een cache die na het opslaan geleegd moet worden (`revalidatePath` gebeurt wel, voor de browsercache).
+Gevolg: de publieke pagina's worden niet meer vooraf als statische pagina gebouwd.
+Alternatief: Next.js "Cache Components" met `'use cache'` + `updateTag('instellingen')` na het opslaan. Sneller bij veel
+bezoek, maar een grotere omschakeling van het project.
+
+**2026-12-12: De bestelstop wordt gecontroleerd in `createOrder()` en `startPayment()` zelf, niet alleen in het formulier.**
+Waarom: zo werkt de stop ook bij een rechtstreekse aanroep van de server-actie. Ook "opnieuw betalen" is geblokkeerd
+(dat maakt een nieuwe betaling). De Mollie-webhook roept geen van beide aan: betalingen die al lopen, worden gewoon verwerkt.
+
+**2026-12-12: De link bij de melding mag alleen `https://...` of een interne link (`/...`) zijn; de tekst is gewone tekst.**
+Waarom: geen `javascript:`, `http:` of `//andere-site`, en geen HTML. Zo kan de instellingenpagina nooit scripts op de site zetten.
+
+**2026-12-12: Prijsgrenzentest in `tests/pricing-limits.test.ts` (zoals gevraagd), Vitest zoekt nu ook in `tests/*.test.ts`.**
+Extra grens die niet in de opdracht stond: meerprijs zijdeglans tussen € 0 en € 50 (dezelfde soort tikfout-bewaking).
+
+**2026-12-12: GTM met de klassieke laadcode (die `gtm.start` in de dataLayer zet), in de layout van de publieke site.**
+Waarom: dat is de code die het "Install"-scherm van een GTM-container geeft en waar de trigger "All Pages" op steunt.
+Het helpcentrum (support.google.com/tagmanager/answer/14847097) toont sinds kort ook een kortere variant; vergelijk in fase 8
+met de code in je eigen container. De consent-standaard staat in een apart script dat vóór de laadcode staat en als eerste
+in de dataLayer komt. Omdat het alleen in de layout van de publieke site staat, laadt GTM nooit op `/beheer`, `/dev` of de API.
+
+**2026-12-12: De toegangscode van de bestelpagina gaat van de URL naar een cookie (alleen voor die ene bestelpagina).**
+Waarom: Google Analytics en de Meta-pixel lezen de volledige paginalink. Met `?t=...` in de adresbalk zou de geheime code
+bij Google en Meta terechtkomen. `proxy.ts` zet de code bij de eerste aanvraag in een httpOnly-cookie
+(`taper_bestelling_<nummer>`, 30 dagen, alleen geldig op `/bestelling/<nummer>`) en stuurt door naar de link zonder code.
+Dit is een noodzakelijke cookie (geen toestemming nodig); vermeld in het cookiebeleid. Links in mails blijven werken.
+Alternatief: GTM zo instellen dat het de parameter wegfiltert. Foutgevoelig, want het moet in elke tag goed staan.
+
+**2026-12-12: De nep-betaalpagina stuurt terug met een gewone doorverwijzing (303) in plaats van een server-actie.**
+Waarom: zo komt de bezoeker, net als bij de echte Mollie, met een volledige paginalading terug op de bedankpagina. Alleen
+dan laadt GTM en kan het `purchase`-event getest worden.
+
+**2026-12-12: `purchase`: `value` = som van de posters (zonder verzending), `shipping` apart, bedragen uit de bestelling.**
+Waarom: zo definieert GA4 `value`. Het event wordt alleen gemaakt als de status in de database betaald (of verder) is en
+`orders.purchase_tracked_at` nog leeg is (atomair, dus ook bij twee gelijktijdige verzoeken maar één keer). In de browser
+controleert `pushEvent()` ook of hetzelfde bestelnummer al in de dataLayer staat. Staat tracking uit, dan wordt niets
+gemarkeerd. Geen extra opslag in de browser (geen localStorage).
+
+**2026-12-12: Momenten van de dataLayer-events.**
+`view_item` bij het openen van de editor (standaardkeuze), `begin_checkout` bij het openen van het bestelformulier,
+`add_shipping_info` zodra e-mail en adres ingevuld zijn, `add_payment_info` vlak voor de doorverwijzing naar de betaalpagina
+(we wachten maximaal 0,8 seconde op GTM), `sign_up` na de klik op "Ja, schrijf me in", `generate_lead` na een geslaagd
+contactformulier. Wie de bevestigingspagina van de wachtlijst herlaadt, kan een tweede `sign_up` geven (bewust geen opslag
+in de browser hiervoor).
+
+**2026-12-12: Een ongeldige `TRACKING_MODE`, `NEXT_PUBLIC_GTM_ID` of `NEXT_PUBLIC_CMP` laat de site niet crashen.**
+Tracking blijft dan uit, met een waarschuwing op beheer → Systeem. De container-ID moet de vorm `GTM-XXXXXXX` hebben,
+omdat ze in een script terechtkomt.
+
+**2026-12-12: Tweede testserver voor de tracking-tests (poort 3101, `.data/e2e-tracking`, bouwmap `.next/e2e-tracking`).**
+Waarom: "tracking uit" en "tracking aan" moeten allebei echt getest worden, en een omgevingsvariabele geldt per server.
+Next.js laat maar één `next dev` per bouwmap toe; daarom zet `next.config.ts` alleen voor die testserver een andere bouwmap
+(`TAPER_NEXT_DIST_DIR`). `tsconfig.json` kent die map al, zodat Next het bestand niet herschrijft.
+
+**2026-12-12: Testbrowser in de dev container: Chromium headless shell 153 (Playwright-build 1243) van cdn.playwright.dev.**
+Waarom: de browser die bij Playwright 1.65 hoort, wordt doorgestuurd naar storage.googleapis.com, en dat blokkeert de
+firewall. De oudere build van Playwright's eigen CDN werkt met alle tests. Op je Mac verandert er niets
+(`npx playwright install chromium`).

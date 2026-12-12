@@ -1,6 +1,6 @@
 # Lanceringschecklist (fase 8)
 
-Stand van zaken op 10 december 2026, na fase 1 tot en met 7. Elke stap hieronder vraagt toestemming of handelingen van
+Stand van zaken op 12 december 2026, na fase 1 tot en met 7 en fase 9. Elke stap hieronder vraagt toestemming of handelingen van
 Martijn (sleutels, geld, de buitenwereld). Claude Code leest of wijzigt `.env.local` en de Vercel-instellingen niet.
 
 Legende: ✅ klaar · 🟡 voorbereid in de code, wacht op Martijn · ⛔ nog te doen
@@ -23,7 +23,7 @@ Legende: ✅ klaar · 🟡 voorbereid in de code, wacht op Martijn · ⛔ nog te
 |---|---|---|
 | Project in regio EU | ⛔ | |
 | `DATABASE_URL` (transaction pooler), `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` | ⛔ | Zelf in `.env.local` en Vercel zetten. |
-| Migraties op de echte database | 🟡 | `npm run db:migrate:remote` (vraagt bevestiging). Alleen met toestemming. |
+| Migraties op de echte database | 🟡 | `npm run db:migrate:remote` (vraagt bevestiging). Alleen met toestemming. Fase 9 voegde migratie `0001_fase9_instellingen` toe (tabellen `settings`, `settings_events`, kolom `orders.purchase_tracked_at`). |
 | Privé bucket `printbestanden` | ⛔ | Naam instelbaar via `SUPABASE_STORAGE_BUCKET`. |
 | Beheerdersaccount aanmaken in Supabase Auth + `ADMIN_EMAILS` | ⛔ | Magic links werken alleen voor bestaande accounts. Redirect-URL `https://<domein>/beheer/auth/callback` toelaten. |
 | `APP_SECRET` (min. 32 willekeurige tekens) | ⛔ | Voor ondertekende links en anonieme tellers. |
@@ -85,7 +85,19 @@ Legende: ✅ klaar · 🟡 voorbereid in de code, wacht op Martijn · ⛔ nog te
 | `ANALYTICS_MODE=live` (optioneel) | ⛔ | Eigen telling zonder cookies. |
 | Eén echte bestelling van begin tot eind | ⛔ | |
 
-## Wat al klaar en getest is (fase 1–7)
+## 9. Tracking en cookiebanner (fase 9, doe je zelf)
+
+| Punt | Status | Toelichting |
+|---|---|---|
+| Cookiebanner (CMP) kiezen en account aanmaken: Cookiebot of CookieFirst | ⛔ | Banner in het Nederlands (later ook Frans), met "Alles weigeren" naast "Alles aanvaarden" op de eerste laag. |
+| GTM-container aanmaken | ⛔ | Consent-instellingen aanzetten. |
+| In GTM: CMP-template, GA4, Google Ads-conversie en Meta-pixel, telkens met toestemmingsvoorwaarden | ⛔ | De site levert de events `view_item`, `begin_checkout`, `add_shipping_info`, `add_payment_info`, `purchase` (GA4-e-commerce), `sign_up` en `generate_lead`. De Meta-pixel heeft geen consent mode: laat hem alleen vuren met toestemming voor marketing. |
+| Paginaweergaven bij navigatie binnen de site | ⛔ | De site wisselt van pagina zonder volledige herlading: gebruik in GTM ook de trigger "Geschiedeniswijziging" (of de standaardmeting van GA4). |
+| Testen met Tag Assistant | ⛔ | Controleer: vóór toestemming staan de vier signalen op "denied", na "Alles aanvaarden" op "granted". |
+| `NEXT_PUBLIC_GTM_ID`, `NEXT_PUBLIC_CMP`, `TRACKING_MODE=live` in Vercel | ⛔ | Daarna opnieuw deployen (`NEXT_PUBLIC_`-variabelen worden bij de build ingelezen). |
+| Cookiebeleid en privacybeleid laten nakijken | 🟡 | Concepten bijgewerkt met GTM, GA4, Google Ads, Meta-pixel en de CMP; bewaartermijnen en vestigingen zijn `TODO`. |
+
+## Wat al klaar en getest is (fase 1–7 en 9)
 
 - Website, wachtlijst met dubbele opt-in, contactformulier.
 - Editor met GPX/FIT in de browser, privacyzone, AI-verhaal met cijfercontrole.
@@ -93,3 +105,6 @@ Legende: ✅ klaar · 🟡 voorbereid in de code, wacht op Martijn · ⛔ nog te
 - Beheer met login, bestellingen, tijdlijn, acties, exports.
 - Vector-printbestand en Gelato-dry-run; niets naar de drukker zonder betaling.
 - Juridische concepten, foutpagina's, sitemap, robots, Open Graph-afbeelding, analytics zonder cookies (uit).
+- Beheer → Instellingen: bestelstop en melding op de site, met logboek (fase 9).
+- Prijswijzigingen via een agent volgens `docs/prijzen-aanpassen.md`, bewaakt door `tests/pricing-limits.test.ts` (fase 9).
+- Google Tag Manager met Consent Mode v2 (standaard uit), dataLayer-events zonder persoonsgegevens, `purchase` max. één keer (fase 9).
