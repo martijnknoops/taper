@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: 'Privacybeleid (concept)' };
 
 export default function PrivacyPage() {
   return (
-    <LegalPage title="Privacybeleid" updated="10 december 2026">
+    <LegalPage title="Privacybeleid" updated="12 december 2026">
       <p>We verzamelen zo weinig mogelijk gegevens en gebruiken ze alleen om je poster te maken, te versturen en je te informeren als je dat wil.</p>
 
       <H>1. Verantwoordelijke</H>
@@ -43,6 +43,14 @@ export default function PrivacyPage() {
           <strong>Bezoekstatistiek:</strong> als die aanstaat, tellen we per dag hoeveel keer een pagina bekeken werd. Zonder cookies, zonder
           IP-adres en zonder bezoekers-id.
         </li>
+        <li>
+          <strong>Meten en adverteren (alleen met je toestemming):</strong> als je in de cookiebanner toestemming geeft, meten we via Google
+          Tag Manager hoe bezoekers de site gebruiken (Google Analytics) en of onze advertenties werken (Google Ads, Meta). Daarvoor sturen we
+          alleen gebeurtenissen zoals &ldquo;editor geopend&rdquo; of &ldquo;bestelling betaald&rdquo;, met het gekozen formaat, de prijs en het
+          bestelnummer. <strong>Nooit</strong> je naam, e-mail, adres, telefoon, route, verhaal of cadeauboodschap. Zonder toestemming zetten
+          deze diensten geen cookies. Rechtsgrond: je toestemming, die je altijd kan intrekken via &ldquo;Cookie-instellingen&rdquo; onderaan
+          elke pagina. <Todo>laten nakijken of Google Ads- en Meta-conversies met deze opzet toegelaten zijn</Todo>
+        </li>
       </ul>
 
       <H>4. Met wie we gegevens delen</H>
@@ -53,6 +61,13 @@ export default function PrivacyPage() {
         <li>Resend (verzenden van e-mails) <Todo>vestiging en doorgifte buiten de EU nakijken</Todo></li>
         <li>Supabase (database en opslag, regio EU) en Vercel (hosting) <Todo>verwerkersovereenkomsten afsluiten en regio&apos;s bevestigen</Todo></li>
         <li>Anthropic (AI-verhaalvoorstel; alleen de cijfers en je notitie) <Todo>vestiging en doorgifte buiten de EU nakijken</Todo></li>
+        <li>
+          Alleen met je toestemming voor cookies: Google (Google Tag Manager, Google Analytics 4 en Google Ads) en Meta (Meta-pixel), voor
+          statistiek en het meten van advertenties. <Todo>vestiging, doel per dienst en doorgifte buiten de EU nakijken</Todo>
+        </li>
+        <li>
+          De aanbieder van onze cookiebanner, die je keuze bewaart en bewijst. <Todo>naam en vestiging van de gekozen cookiebanner (Cookiebot of CookieFirst)</Todo>
+        </li>
       </ul>
       <p>We verkopen je gegevens nooit en gebruiken ze niet voor reclame van anderen.</p>
 
@@ -66,6 +81,12 @@ export default function PrivacyPage() {
           Contactaanvragen: <Todo>termijn</Todo>
         </li>
         <li>Printbestanden: <Todo>termijn na levering</Todo>. Onze drukker wist printbestanden volgens eigen zeggen binnen 14 dagen na het drukken.</li>
+        <li>
+          Gegevens in Google Analytics, Google Ads en Meta: <Todo>bewaartermijn per dienst (instelling in elk account)</Todo>
+        </li>
+        <li>
+          Je cookiekeuze: <Todo>bewaartermijn van de toestemming in de cookiebanner</Todo>
+        </li>
       </ul>
 
       <H>6. Je rechten</H>
@@ -77,7 +98,7 @@ export default function PrivacyPage() {
 
       <H>7. Cookies</H>
       <p>
-        We gebruiken geen tracking- of advertentiecookies. Meer uitleg in ons <Link href="/cookies">cookiebeleid</Link>.
+        Cookies voor statistiek en advertenties zetten we alleen met je toestemming. Meer uitleg in ons <Link href="/cookies">cookiebeleid</Link>.
       </p>
     </LegalPage>
   );

@@ -1,16 +1,28 @@
 import type { Metadata } from 'next';
-import { H, LegalPage } from '@/components/legal/Legal';
+import { H, LegalPage, Todo } from '@/components/legal/Legal';
 
 export const metadata: Metadata = { title: 'Cookiebeleid (concept)' };
 
 export default function CookiesPage() {
   return (
-    <LegalPage title="Cookiebeleid" updated="10 december 2026">
+    <LegalPage title="Cookiebeleid" updated="12 december 2026">
       <p>
-        Kort: <strong>als bezoeker of klant zet taper.be geen cookies</strong>. Daarom vragen we ook geen toestemming met een cookiebanner.
+        Kort: <strong>zonder je toestemming zet taper.be alleen cookies die nodig zijn om de site te laten werken</strong>. Cookies voor
+        statistiek en advertenties komen er pas als je daar in de cookiebanner &ldquo;ja&rdquo; op zegt. Weigeren is even makkelijk als
+        aanvaarden, en je kan je keuze altijd aanpassen via &ldquo;Cookie-instellingen&rdquo; onderaan elke pagina.
       </p>
-      <H>Wat we wel gebruiken</H>
+
+      <H>Altijd (noodzakelijk, zonder toestemming)</H>
       <ul className="m-0 pl-5">
+        <li>
+          <strong>Je bestelling bekijken:</strong> open je de pagina van je bestelling (na het betalen of via de link in onze mail), dan
+          bewaren we de toegangscode in een cookie die alleen naar die ene pagina gaat (<code>taper_bestelling_…</code>, 30 dagen). Zo staat
+          de code niet in de adresbalk of je browsergeschiedenis.
+        </li>
+        <li>
+          <strong>Je keuze in de cookiebanner:</strong> de cookiebanner bewaart of je toestemming gaf, zodat we het je niet bij elke pagina
+          opnieuw vragen. <Todo>naam en bewaartermijn van de cookie van de gekozen cookiebanner</Todo>
+        </li>
         <li>
           <strong>Je ontwerp in je browser:</strong> tussen de editor en het bestelformulier bewaren we je ontwerp tijdelijk in het geheugen
           van je browsertabblad (sessionStorage). Dat is geen cookie, wordt niet naar ons verstuurd tot je bestelt, en verdwijnt als je het
@@ -20,10 +32,41 @@ export default function CookiesPage() {
           <strong>Inloggen in het beheer:</strong> alleen de beheerder van Taper krijgt bij het inloggen een noodzakelijke sessiecookie.
         </li>
         <li>
-          <strong>Bezoekstatistiek:</strong> zonder cookies; we tellen alleen per dag hoeveel keer een pagina bekeken werd. Staat &ldquo;Do Not
-          Track&rdquo; of &ldquo;Global Privacy Control&rdquo; aan in je browser, dan tellen we je bezoek niet.
+          <strong>Eigen bezoekstatistiek:</strong> zonder cookies; we tellen alleen per dag hoeveel keer een pagina bekeken werd. Staat
+          &ldquo;Do Not Track&rdquo; of &ldquo;Global Privacy Control&rdquo; aan in je browser, dan tellen we je bezoek niet.
         </li>
       </ul>
+
+      <H>Alleen met je toestemming</H>
+      <p>
+        We gebruiken Google Tag Manager om de onderstaande diensten te laden. Zolang je geen toestemming gaf, staan de Google-diensten in
+        de &ldquo;toestemmingsmodus&rdquo; op <em>geweigerd</em> en zetten ze geen cookies, en wordt de Meta-pixel niet geladen. We sturen
+        hen nooit je naam, e-mail, adres, telefoon, route, verhaal of cadeauboodschap.
+      </p>
+      <ul className="m-0 pl-5">
+        <li>
+          <strong>Google Tag Manager</strong> (Google): laadt de andere diensten volgens je keuze. Zet zelf geen cookies.{' '}
+          <Todo>vestiging en doorgifte buiten de EU nakijken</Todo>
+        </li>
+        <li>
+          <strong>Google Analytics 4</strong> (Google), statistiek: hoe bezoekers de site gebruiken. <Todo>namen van de cookies en bewaartermijn</Todo>
+        </li>
+        <li>
+          <strong>Google Ads</strong> (Google), advertenties: meten of een advertentie tot een bestelling leidde en remarketing.{' '}
+          <Todo>namen van de cookies en bewaartermijn</Todo>
+        </li>
+        <li>
+          <strong>Meta-pixel</strong> (Meta, Facebook en Instagram), advertenties: meten en remarketing.{' '}
+          <Todo>namen van de cookies en bewaartermijn</Todo>
+        </li>
+        <li>
+          <strong>Cookiebanner</strong>: vraagt en bewaart je toestemming. <Todo>naam en vestiging van de gekozen aanbieder (Cookiebot of CookieFirst)</Todo>
+        </li>
+      </ul>
+      <p>
+        <Todo>volledige cookielijst uit de scan van de cookiebanner overnemen zodra die ingesteld is</Todo>
+      </p>
+
       <H>Betalen</H>
       <p>Op de betaalpagina van Mollie gelden de cookies en het privacybeleid van Mollie.</p>
     </LegalPage>
