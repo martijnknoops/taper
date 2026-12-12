@@ -1,4 +1,5 @@
 import { after } from 'next/server';
+import { etalageNotFound, isEtalage } from '@/lib/site-mode';
 import { processMolliePayment } from '@/lib/orders/payments';
 import { runAfterPaid } from '@/lib/orders/pipeline';
 
@@ -9,6 +10,7 @@ import { runAfterPaid } from '@/lib/orders/pipeline';
  * Docs: https://docs.mollie.com/reference/webhooks
  */
 export async function POST(req: Request) {
+  if (isEtalage()) return etalageNotFound();
   let id = '';
   try {
     const form = await req.formData();

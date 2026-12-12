@@ -1,6 +1,7 @@
 'use server';
 
 import { redirect } from 'next/navigation';
+import { assertWinkel } from '@/lib/site-mode';
 import { checkoutSchema } from '@/lib/orders/validation';
 import { PaymentStartError, createOrder, findOrderForCustomer, startPayment } from '@/lib/orders/checkout';
 import { rateLimit } from '@/lib/security/rate-limit';
@@ -10,6 +11,7 @@ import { OrderStopError } from '@/lib/settings/service';
 export type CheckoutResult = { ok: true; checkoutUrl: string } | { ok: false; message: string; errors?: Record<string, string>; orderStop?: boolean };
 
 export async function createOrderAction(input: unknown): Promise<CheckoutResult> {
+  assertWinkel();
   const parsed = checkoutSchema.safeParse(input);
   if (!parsed.success) {
     const errors: Record<string, string> = {};
@@ -38,6 +40,7 @@ export async function createOrderAction(input: unknown): Promise<CheckoutResult>
 
 /** "Opnieuw betalen" from the order page or the payment-failed mail. */
 export async function retryPaymentAction(form: FormData): Promise<void> {
+  assertWinkel();
   const order = await findOrderForCustomer(String(form.get('number') ?? ''), String(form.get('token') ?? ''));
   if (!order) redirect('/');
   let url: string;

@@ -5,6 +5,7 @@ import { payments as paymentProvider } from '@/lib/integrations/payments';
 import { priceBreakdown } from '@/lib/pricing';
 import { randomToken } from '@/lib/security/tokens';
 import { assertOrdersOpen } from '@/lib/settings/service';
+import { assertWinkel } from '@/lib/site-mode';
 import { siteUrl } from '@/lib/email/send';
 import { logEvent, nextOrderNumber } from './service';
 import { transition } from './transition';
@@ -16,6 +17,7 @@ import type { CheckoutData } from './validation';
  * never taken from the browser. Refused while the order stop is on (OrderStopError).
  */
 export async function createOrder(data: CheckoutData): Promise<Order> {
+  assertWinkel();
   await assertOrdersOpen();
   const db = await getDb();
   const shipping = data.isGift && data.shipping ? data.shipping : data.billing;
@@ -62,6 +64,7 @@ export class PaymentStartError extends Error {}
  * Docs: https://docs.mollie.com/reference/create-payment
  */
 export async function startPayment(orderId: string, actorLabel = 'klant'): Promise<{ checkoutUrl: string }> {
+  assertWinkel();
   await assertOrdersOpen();
   const db = await getDb();
   const [order] = await db.select().from(orders).where(eq(orders.id, orderId));

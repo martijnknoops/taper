@@ -18,6 +18,7 @@ import { purchaseEvent } from '@/lib/tracking/datalayer';
 import { claimPurchaseEvent } from '@/lib/tracking/service';
 import { cookies } from 'next/headers';
 import { orderCookieName } from '@/lib/orders/access';
+import { isEtalage } from '@/lib/site-mode';
 
 export const metadata: Metadata = { title: 'Je bestelling', robots: { index: false } };
 export const dynamic = 'force-dynamic';
@@ -33,6 +34,7 @@ export default async function BestellingPage({
   params: Promise<{ nummer: string }>;
   searchParams: Promise<{ t?: string; fout?: string }>;
 }) {
+  if (isEtalage()) notFound();
   const { nummer } = await params;
   const { t, fout } = await searchParams;
   // The access code normally arrives in a cookie: proxy.ts moves it out of the URL (?t=...) so it never reaches

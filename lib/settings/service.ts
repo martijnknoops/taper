@@ -1,4 +1,5 @@
 import { desc, eq } from 'drizzle-orm';
+import { assertWinkel } from '@/lib/site-mode';
 import { getDb } from '@/db/client';
 import { settings, settingsEvents, type SettingsEvent } from '@/db/schema';
 import { SETTING_DEFAULTS, SETTING_SCHEMAS, orderStopMessage, type SettingKey, type SiteSettings } from './schema';
@@ -32,6 +33,7 @@ export type SaveResult = { ok: true; changed: boolean } | { ok: false; errors: R
  * The caller MUST have checked admin access (assertAdmin) first; `actor` is "beheer:<email>".
  */
 export async function saveSetting<K extends SettingKey>(key: K, input: unknown, actor: string): Promise<SaveResult> {
+  assertWinkel();
   const parsed = SETTING_SCHEMAS[key].safeParse(input);
   if (!parsed.success) {
     const errors: Record<string, string> = {};

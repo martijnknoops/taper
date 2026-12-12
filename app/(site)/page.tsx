@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { Poster } from '@/components/poster/Poster';
-import { WaitlistForm } from '@/components/site/WaitlistForm';
+import { Waitlist } from '@/components/site/Waitlist';
 import { PriceTable } from '@/components/site/PriceTable';
 import { demoPosterConfig } from '@/lib/poster/demo-config';
 
@@ -119,7 +119,7 @@ export default function HomePage() {
             <h2>Prijzen</h2>
             <PriceTable />
           </div>
-          <WaitlistForm source="home" />
+          <Waitlist source="home" />
         </div>
       </section>
     </>

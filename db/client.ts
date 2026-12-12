@@ -79,6 +79,8 @@ function createPglite(): DbState {
 let pending: Promise<DbState> | undefined;
 
 async function state(): Promise<DbState> {
+  // Showcase (SITE_MODE=etalage): never open a database, not even a local one (phase 10).
+  if (env().modes.site === 'etalage') throw new Error('Geen database in de etalagemodus (SITE_MODE=etalage).');
   if (g.__taperDb) return g.__taperDb;
   if (!pending) {
     pending = (async () => {

@@ -3,10 +3,13 @@ import { CheckoutForm } from '@/components/checkout/CheckoutForm';
 import { OrderStopNotice } from '@/components/site/SiteNotice';
 import { publicSettings } from '@/lib/settings/public';
 import { orderStopMessage } from '@/lib/settings/schema';
+import { notFound } from 'next/navigation';
+import { isEtalage } from '@/lib/site-mode';
 
 export const metadata: Metadata = { title: 'Bestellen', robots: { index: false } };
 
 export default async function BestellenPage() {
+  if (isEtalage()) notFound();
   const { bestelstop } = await publicSettings();
   if (bestelstop.enabled)
     return (

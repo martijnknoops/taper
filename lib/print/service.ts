@@ -1,4 +1,5 @@
 import { and, desc, eq, isNotNull } from 'drizzle-orm';
+import { assertWinkel } from '@/lib/site-mode';
 import { getDb } from '@/db/client';
 import { orderItems, orders, payments, printJobs, type Order } from '@/db/schema';
 import { env } from '@/lib/env';
@@ -219,6 +220,7 @@ async function applyPrinterStatus(order: Order, target: OrderStatus | null, trac
 
 /** Gelato webhook: we only use it as a trigger and always fetch the real status ourselves. */
 export async function handlePrinterWebhook(externalId: string): Promise<'onbekend' | 'verwerkt'> {
+  assertWinkel();
   if (!/^[A-Za-z0-9_-]{1,100}$/.test(externalId)) return 'onbekend';
   const db = await getDb();
   const [job] = await db.select().from(printJobs).where(eq(printJobs.externalId, externalId)).limit(1);

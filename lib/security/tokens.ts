@@ -16,6 +16,11 @@ function secret(): Buffer {
     g.__taperSecret = Buffer.from(fromEnv, 'utf8');
     return g.__taperSecret;
   }
+  if (env().modes.site === 'etalage') {
+    // Showcase: never touch the disk. A per-process secret is enough (nothing is signed that must survive a restart).
+    g.__taperSecret = randomBytes(32);
+    return g.__taperSecret;
+  }
   const file = path.join(env().dataDir, 'app-secret');
   try {
     g.__taperSecret = fs.readFileSync(file);

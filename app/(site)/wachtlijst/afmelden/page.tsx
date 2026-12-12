@@ -1,3 +1,5 @@
+import { isEtalage } from '@/lib/site-mode';
+import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
@@ -12,6 +14,7 @@ async function unsubscribeAction(form: FormData) {
 }
 
 export default async function AfmeldenPage({ searchParams }: { searchParams: Promise<{ token?: string; resultaat?: string }> }) {
+  if (isEtalage()) notFound();
   const { token, resultaat } = await searchParams;
   return (
     <section className="band">

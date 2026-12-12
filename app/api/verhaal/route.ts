@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { etalageNotFound, isEtalage } from '@/lib/site-mode';
 import { env } from '@/lib/env';
 import { rateLimit } from '@/lib/security/rate-limit';
 import { clientIp } from '@/lib/security/request';
@@ -10,6 +11,7 @@ import { templateStory } from '@/lib/story/template';
  * Receives ONLY computed facts, never the route or the file.
  */
 export async function POST(req: Request) {
+  if (isEtalage()) return etalageNotFound();
   let body: unknown;
   try {
     body = await req.json();

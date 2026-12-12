@@ -21,8 +21,12 @@ type Source = { kind: 'demo' } | { kind: 'file'; full: RoutePoint[]; facts: Rout
 
 const DEMO = demoPosterConfig('half');
 
-/** `orderStop`: the visitor text while the order stop is on (null = ordering open). Designing keeps working. */
-export function Editor({ orderStop = null }: { orderStop?: string | null }) {
+/**
+ * `orderStop`: the visitor text while the order stop is on (null = ordering open). Designing keeps working.
+ * `etalage`: showcase (SITE_MODE=etalage): everything stays in the browser, the story comes from the template without
+ * any server call, and ordering is not possible yet.
+ */
+export function Editor({ orderStop = null, etalage = false }: { orderStop?: string | null; etalage?: boolean }) {
   const router = useRouter();
   const [source, setSource] = useState<Source>({ kind: 'demo' });
   const [trimM, setTrimM] = useState<number>(DEFAULT_TRIM_M);
@@ -108,6 +112,13 @@ export function Editor({ orderStop = null }: { orderStop?: string | null }) {
   };
 
   const suggestStory = async () => {
+    if (etalage) {
+      // Showcase: no server call at all, only the template story from the computed facts.
+      setTexts((x) => ({ ...x, story: templateStory(facts, tone) }));
+      setStorySource('sjabloon');
+      setAiNotice('Dit is het standaardverhaal op basis van je cijfers. Pas gerust aan.');
+      return;
+    }
     setAiBusy(true);
     setAiNotice(null);
     try {
@@ -136,7 +147,7 @@ export function Editor({ orderStop = null }: { orderStop?: string | null }) {
 
   const physical = product.format !== 'digitaal';
   const priceCents = physical ? unitPriceCents({ format: product.format as Format, paper: product.paper, frame: product.frame }) : PRICES.digital;
-  const canOrder = !orderStop && source.kind === 'file' && physical && priceCents !== null && !route.error;
+  const canOrder = !etalage && !orderStop && source.kind === 'file' && physical && priceCents !== null && !route.error;
 
   // dataLayer: editor opened, with the poster as chosen at that moment (only product and price, never route or texts).
   const viewed = useRef(false);
@@ -254,11 +265,13 @@ export function Editor({ orderStop = null }: { orderStop?: string | null }) {
               </h2>
               <div className="lab mb-2">Toon</div>
               <Chips label="Toon" value={tone} onChange={changeTone} items={[{ v: 'nuchter', label: 'Nuchter' }, { v: 'trots', label: 'Trots' }, { v: 'kort', label: 'Kort' }]} />
-              <div className="fld mt-3.5">
-                <label htmlFor="note">Iets wat we moeten weten? (optioneel)</label>
-                <input id="note" maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Bv. eerste marathon, in de regen" />
-                <small>Alleen je cijfers en deze notitie worden gebruikt om een voorstel te schrijven, nooit je route.</small>
-              </div>
+              {!etalage && (
+                <div className="fld mt-3.5">
+                  <label htmlFor="note">Iets wat we moeten weten? (optioneel)</label>
+                  <input id="note" maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Bv. eerste marathon, in de regen" />
+                  <small>Alleen je cijfers en deze notitie worden gebruikt om een voorstel te schrijven, nooit je route.</small>
+                </div>
+              )}
               <button className="btn btn-alt btn-sm mb-3.5" type="button" onClick={suggestStory} disabled={aiBusy}>
                 {aiBusy ? 'Even denken…' : 'Stel een verhaal voor'}
               </button>
@@ -396,13 +409,22 @@ export function Editor({ orderStop = null }: { orderStop?: string | null }) {
                 <b className="whitespace-nowrap font-titel text-4xl leading-none" data-testid="prijs">
                   {priceCents === null ? 'Prijs volgt' : formatEuro(priceCents)}
                 </b>
-                <small className="muted block text-[13px]">{physical ? 'incl. btw, levering in België inbegrepen' : 'digitale versie om zelf te printen'}</small>
+                <small className="muted block text-[13px]">
+                  {etalage ? 'voorlopige prijs, ' : ''}
+                  {physical ? 'incl. btw, levering in België inbegrepen' : 'digitale versie om zelf te printen'}
+                </small>
               </div>
               <div className="grid justify-items-end gap-1">
                 <button className="btn" type="button" onClick={order} disabled={!canOrder}>
-                  Bestellen
+                  {etalage ? 'Bestellen kan binnenkort' : 'Bestellen'}
                 </button>
-                {source.kind === 'demo' && <small className="muted text-[13px]">Upload eerst je eigen route.</small>}
+                {etalage ? (
+                  <small className="muted max-w-[32ch] text-right text-[13px]" data-testid="etalage-uitleg">
+                    Dit is een testversie: ontwerpen kan al, bestellen nog niet.
+                  </small>
+                ) : (
+                  source.kind === 'demo' && <small className="muted text-[13px]">Upload eerst je eigen route.</small>
+                )}
               </div>
             </div>
           </div>

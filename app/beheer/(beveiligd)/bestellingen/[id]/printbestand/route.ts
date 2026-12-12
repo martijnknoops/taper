@@ -1,9 +1,11 @@
 import { NotAuthorizedError, assertAdmin } from '@/lib/admin/auth';
+import { etalageNotFound, isEtalage } from '@/lib/site-mode';
 import { getOrder } from '@/lib/orders/service';
 import { storage } from '@/lib/integrations/storage';
 
 /** Download the current print file (admins only). */
 export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> }) {
+  if (isEtalage()) return etalageNotFound();
   try {
     await assertAdmin();
   } catch (e) {

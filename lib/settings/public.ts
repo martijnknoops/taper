@@ -1,5 +1,6 @@
 import { connection } from 'next/server';
 import { readSettings } from './service';
+import { isEtalage } from '@/lib/site-mode';
 import { SETTING_DEFAULTS, type SiteSettings } from './schema';
 
 /**
@@ -11,6 +12,8 @@ import { SETTING_DEFAULTS, type SiteSettings } from './schema';
  * guarded separately by assertOrdersOpen() inside createOrder()/startPayment().
  */
 export async function publicSettings(): Promise<SiteSettings> {
+  // Showcase: no database; the defaults (no order stop, no notice) let the pages be built statically.
+  if (isEtalage()) return { bestelstop: { ...SETTING_DEFAULTS.bestelstop }, melding: { ...SETTING_DEFAULTS.melding } };
   await connection();
   try {
     return await readSettings();

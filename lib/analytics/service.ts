@@ -1,4 +1,5 @@
 import { desc, gte, sql } from 'drizzle-orm';
+import { assertWinkel } from '@/lib/site-mode';
 import { getDb } from '@/db/client';
 import { pageViews } from '@/db/schema';
 import { env } from '@/lib/env';
@@ -21,6 +22,7 @@ export function normalisePath(raw: string): string | null {
 }
 
 export async function recordPageView(raw: string): Promise<boolean> {
+  assertWinkel();
   if (!analyticsEnabled()) return false;
   const path = normalisePath(raw);
   if (!path) return false;

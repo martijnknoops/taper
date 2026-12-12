@@ -1,4 +1,5 @@
 import { desc, eq } from 'drizzle-orm';
+import { assertWinkel } from '@/lib/site-mode';
 import { getDb } from '@/db/client';
 import { orders, payments } from '@/db/schema';
 import { payments as paymentProvider } from '@/lib/integrations/payments';
@@ -15,6 +16,7 @@ export type WebhookOutcome = 'onbekend' | 'afwijking' | 'verwerkt' | 'ongewijzig
  * Docs: https://docs.mollie.com/reference/webhooks , https://docs.mollie.com/docs/handling-payment-status
  */
 export async function processMolliePayment(molliePaymentId: string): Promise<{ outcome: WebhookOutcome; orderId?: string }> {
+  assertWinkel();
   if (!/^tr_[A-Za-z0-9_]{1,64}$/.test(molliePaymentId)) return { outcome: 'onbekend' };
   const db = await getDb();
   const [ours] = await db.select().from(payments).where(eq(payments.molliePaymentId, molliePaymentId));

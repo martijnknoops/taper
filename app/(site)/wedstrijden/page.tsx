@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { ContactForm } from '@/components/site/ContactForm';
+import { Contact } from '@/components/site/Contact';
 
 export const metadata: Metadata = { title: 'Wedstrijden en clubs', description: 'Een officiële finisherposter voor jouw loop, fietstocht of triatlon.' };
 
@@ -15,7 +15,7 @@ export default function WedstrijdenPage() {
           </p>
           <p className="muted">Dit bouwen we later uit. Wil je erbij zijn, laat dan iets weten.</p>
         </div>
-        <ContactForm />
+        <Contact />
       </div>
     </section>
   );

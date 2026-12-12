@@ -1,4 +1,5 @@
 import type { ReactElement } from 'react';
+import { assertWinkel } from '@/lib/site-mode';
 import { render, toPlainText } from '@react-email/render';
 import { eq } from 'drizzle-orm';
 import { getDb } from '@/db/client';
@@ -38,6 +39,7 @@ export type SendResult = { status: 'verzonden' | 'mock' | 'fout' | 'overgeslagen
  * Docs: https://react.email/docs/utilities/render
  */
 export async function sendEmail(input: SendInput): Promise<SendResult> {
+  assertWinkel();
   const db = await getDb();
   const html = await render(input.element);
   const text = toPlainText(html);

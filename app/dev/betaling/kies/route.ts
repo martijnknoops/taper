@@ -1,4 +1,5 @@
 import { env } from '@/lib/env';
+import { etalageNotFound, isEtalage } from '@/lib/site-mode';
 import { getMockPaymentRow, setMockPaymentStatus } from '@/lib/integrations/payments/mock';
 
 /**
@@ -8,6 +9,7 @@ import { getMockPaymentRow, setMockPaymentStatus } from '@/lib/integrations/paym
  * Only exists while payments run in mock mode (no Mollie key).
  */
 export async function POST(req: Request) {
+  if (isEtalage()) return etalageNotFound();
   if (env().modes.payments !== 'mock') return new Response('Niet gevonden', { status: 404 });
   const origin = req.headers.get('origin');
   if (origin && new URL(origin).host !== new URL(req.url).host) return new Response('Verboden', { status: 403 });

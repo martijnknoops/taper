@@ -1,4 +1,5 @@
 import { createElement } from 'react';
+import { assertWinkel } from '@/lib/site-mode';
 import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { getDb } from '@/db/client';
@@ -25,6 +26,7 @@ const RESEND_AFTER_MS = 10 * 60 * 1000;
  * Sends a confirmation mail unless one was sent in the last 10 minutes or the address is already confirmed.
  */
 export async function subscribe(emailRaw: string, sourceRaw: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  assertWinkel();
   const parsed = subscribeSchema.safeParse({ email: emailRaw, source: sourceRaw });
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? 'Ongeldige invoer.' };
   const { email, source } = parsed.data;
@@ -77,6 +79,7 @@ export async function subscribe(emailRaw: string, sourceRaw: string): Promise<{ 
 }
 
 export async function findByConfirmToken(token: string) {
+  assertWinkel();
   if (!token || token.length > 100) return null;
   const db = await getDb();
   const [row] = await db.select().from(waitlist).where(eq(waitlist.confirmToken, token));
@@ -84,6 +87,7 @@ export async function findByConfirmToken(token: string) {
 }
 
 export async function confirm(token: string): Promise<'bevestigd' | 'al_bevestigd' | 'ongeldig'> {
+  assertWinkel();
   const row = await findByConfirmToken(token);
   if (!row || row.unsubscribedAt) return 'ongeldig';
   if (row.confirmedAt) return 'al_bevestigd';
@@ -93,6 +97,7 @@ export async function confirm(token: string): Promise<'bevestigd' | 'al_bevestig
 }
 
 export async function unsubscribe(token: string): Promise<'afgemeld' | 'ongeldig'> {
+  assertWinkel();
   if (!token || token.length > 100) return 'ongeldig';
   const db = await getDb();
   const [row] = await db.select().from(waitlist).where(eq(waitlist.unsubscribeToken, token));

@@ -18,6 +18,7 @@ import { latestPayment } from '@/lib/orders/checkout';
 import { rateLimit } from '@/lib/security/rate-limit';
 import { clientIp } from '@/lib/security/request';
 import { siteUrl } from '@/lib/email/send';
+import { assertWinkel } from '@/lib/site-mode';
 import { saveSetting } from '@/lib/settings/service';
 import { SETTING_LABELS, type SettingKey } from '@/lib/settings/schema';
 
@@ -38,16 +39,19 @@ const done = (id: string, ok: string): ActionState => {
 // ---------- login ----------
 
 export async function devLoginAction() {
+  assertWinkel();
   await createDevSession(); // throws unless dev login is allowed
   redirect('/beheer/bestellingen');
 }
 
 export async function logoutAction() {
+  assertWinkel();
   await authProvider().signOut();
   redirect('/beheer/login');
 }
 
 export async function magicLinkAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  assertWinkel();
   const email = String(form.get('email') ?? '').trim().toLowerCase();
   const generic: ActionState = { ok: 'Als dit adres toegang heeft, krijg je zo een mail met een inloglink.' };
   if (!(await rateLimit('beheer-login', await clientIp(), 5, 900)).ok) return { error: 'Te veel pogingen. Probeer het over een kwartier opnieuw.' };

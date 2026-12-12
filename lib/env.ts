@@ -27,6 +27,8 @@ const emailList = z.preprocess(
 const schema = z.object({
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
   SHOP_MODE: z.preprocess(emptyToUndefined, z.enum(['test', 'live']).default('test')),
+  /** winkel = full shop (default); etalage = public showcase without keys: nothing sold, stored or sent (phase 10). */
+  SITE_MODE: z.preprocess((v) => (typeof v === 'string' ? emptyToUndefined(v.trim().toLowerCase()) : v), z.enum(['winkel', 'etalage']).default('winkel')),
   NEXT_PUBLIC_SITE_URL: z.preprocess(emptyToUndefined, z.url().default('http://localhost:3000')),
   ADMIN_EMAILS: emailList,
   ADMIN_NOTIFY_EMAIL: z.preprocess(emptyToUndefined, z.email().optional()),
@@ -75,6 +77,7 @@ export type AuthMode = 'mock' | 'live';
 export type StorageMode = 'mock' | 'live';
 export type DatabaseMode = 'pglite' | 'postgres';
 export type Cmp = 'cookiebot' | 'cookiefirst';
+export type SiteMode = 'winkel' | 'etalage';
 
 /** GTM container ids look like GTM-AB12CDE. Strict, because the id ends up inside an inline script. */
 export const GTM_ID_PATTERN = /^GTM-[A-Z0-9]{4,12}$/;
@@ -82,6 +85,8 @@ export const GTM_ID_PATTERN = /^GTM-[A-Z0-9]{4,12}$/;
 export interface Env extends RawEnv {
   /** Effective modes after applying the "no key = mock" rule. Use these, never the raw *_MODE. */
   modes: {
+    /** etalage: the shop, database, mails, analytics and tracking are all off, whatever the other variables say. */
+    site: SiteMode;
     shop: 'test' | 'live';
     payments: PaymentsMode;
     email: EmailMode;
@@ -139,15 +144,17 @@ export function parseEnv(input: Record<string, string | undefined>): Env {
   const storage: StorageMode = raw.NEXT_PUBLIC_SUPABASE_URL && raw.SUPABASE_SERVICE_ROLE_KEY ? 'live' : 'mock';
   const database: DatabaseMode = raw.DATABASE_URL ? 'postgres' : 'pglite';
 
-  // SHOP_MODE=live only makes sense when real payments are possible.
-  const shop = raw.SHOP_MODE === 'live' && payments === 'live' ? 'live' : 'test';
+  const site: SiteMode = raw.SITE_MODE;
+  // SHOP_MODE=live only makes sense when real payments are possible, and never in the showcase.
+  const shop = raw.SHOP_MODE === 'live' && payments === 'live' && site === 'winkel' ? 'live' : 'test';
+  if (site === 'etalage' && raw.SHOP_MODE === 'live') warnings.push('SITE_MODE=etalage: SHOP_MODE=live wordt genegeerd, er wordt niets verkocht.');
   if (raw.SHOP_MODE === 'live' && payments !== 'live') warnings.push('SHOP_MODE=live maar betalingen zijn niet live: testbanner blijft staan.');
 
   const gtmId = raw.NEXT_PUBLIC_GTM_ID && GTM_ID_PATTERN.test(raw.NEXT_PUBLIC_GTM_ID) ? raw.NEXT_PUBLIC_GTM_ID : null;
   if (raw.NEXT_PUBLIC_GTM_ID && !gtmId) warnings.push('NEXT_PUBLIC_GTM_ID heeft niet de vorm GTM-XXXXXXX: tracking blijft uit.');
   if (input.TRACKING_MODE && !['off', 'live', ''].includes(input.TRACKING_MODE.trim()))
     warnings.push('TRACKING_MODE is niet off of live: tracking blijft uit.');
-  const tracking = raw.TRACKING_MODE === 'live' && gtmId ? 'live' : 'off';
+  const tracking = raw.TRACKING_MODE === 'live' && gtmId && site === 'winkel' ? 'live' : 'off';
   if (raw.TRACKING_MODE === 'live' && !gtmId) warnings.push('TRACKING_MODE=live maar NEXT_PUBLIC_GTM_ID ontbreekt of is ongeldig: geen Google Tag Manager.');
   const cmpRaw = raw.NEXT_PUBLIC_CMP?.trim().toLowerCase();
   const cmp: Cmp | null = cmpRaw === 'cookiebot' || cmpRaw === 'cookiefirst' ? cmpRaw : null;
@@ -155,7 +162,7 @@ export function parseEnv(input: Record<string, string | undefined>): Env {
 
   return {
     ...raw,
-    modes: { shop, payments, email, print, ai, auth, storage, database, analytics: raw.ANALYTICS_MODE, tracking },
+    modes: { site, shop, payments, email, print, ai, auth, storage, database, analytics: site === 'etalage' ? 'off' : raw.ANALYTICS_MODE, tracking },
     gtmId,
     cmp,
     dataDir: path.resolve(process.cwd(), raw.TAPER_DATA_DIR),

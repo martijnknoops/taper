@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Poster } from '@/components/poster/Poster';
-import { WaitlistForm } from '@/components/site/WaitlistForm';
+import { Waitlist } from '@/components/site/Waitlist';
 import { demoPosterConfig } from '@/lib/poster/demo-config';
 import { PRICES, formatEuro } from '@/lib/pricing';
 
@@ -81,7 +81,7 @@ export default function Zone2Page() {
       </section>
       <section className="band bg-card" id="wachtlijst">
         <div className="wrap">
-          <WaitlistForm
+          <Waitlist
             source="zone-2"
             title="De eerste sokken-drop"
             text="De Zone 2-sokken komen als beperkte pre-order: je bestelt vooraf, en we laten precies zoveel paar maken als er besteld zijn. Wie op de lijst staat, hoort het als eerste."

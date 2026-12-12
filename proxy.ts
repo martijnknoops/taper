@@ -1,6 +1,9 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
 import { ORDER_COOKIE_MAX_AGE, isOrderNumber, orderCookieName } from '@/lib/orders/access';
+import { env } from '@/lib/env';
+import { indexingAllowed } from '@/lib/seo';
+import { isBlockedInEtalage, isEtalage } from '@/lib/site-mode';
 
 /**
  * Proxy (formerly "middleware").
@@ -8,12 +11,30 @@ import { ORDER_COOKIE_MAX_AGE, isOrderNumber, orderCookieName } from '@/lib/orde
  *   in /beheer checks that on the server.
  * - /bestelling/<number>?t=...: moves the customer's access code from the URL into an httpOnly cookie for that page only,
  *   then redirects to the clean URL. So the code never reaches browser history, referrers or analytics tags (phase 9).
+ * - Showcase (SITE_MODE=etalage, phase 10): shop, order, waiting list, admin, dev and API paths are a 404, and so is
+ *   every server action request. The routes themselves refuse as well (lib/site-mode.ts).
+ * - /sitemap.xml is a 404 while search engines may not index the site (lib/seo.ts).
  * Docs: node_modules/next/dist/docs/app/api-reference/file-conventions/proxy.md
  *       https://supabase.com/docs/guides/auth/server-side/creating-a-client?framework=nextjs
  */
 export async function proxy(request: NextRequest) {
-  if (request.nextUrl.pathname.startsWith('/bestelling/')) return orderAccess(request);
-  return refreshSupabaseSession(request);
+  const e = env();
+  const path = request.nextUrl.pathname;
+  if (path === '/sitemap.xml' && !indexingAllowed(e)) return notFound(request);
+  if (isEtalage(e)) {
+    if (request.headers.has('next-action')) return new NextResponse('Niet gevonden', { status: 404 });
+    if (isBlockedInEtalage(path)) return notFound(request);
+    return NextResponse.next();
+  }
+  if (path.startsWith('/bestelling/')) return orderAccess(request);
+  if (path.startsWith('/beheer')) return refreshSupabaseSession(request);
+  return NextResponse.next();
+}
+
+/** Renders the normal 404 page (with status 404) by rewriting to a path that does not exist. */
+function notFound(request: NextRequest) {
+  if (request.method !== 'GET' && request.method !== 'HEAD') return new NextResponse('Niet gevonden', { status: 404 });
+  return NextResponse.rewrite(new URL('/__niet-gevonden', request.url));
 }
 
 function orderAccess(request: NextRequest) {
@@ -61,4 +82,5 @@ async function refreshSupabaseSession(request: NextRequest) {
   return response;
 }
 
-export const config = { matcher: ['/beheer/:path*', '/bestelling/:path*'] };
+// Everything except build assets and files from public/ (fonts, logos, posters).
+export const config = { matcher: ['/((?!_next/static|_next/image|fonts/|logo/|favicon.ico).*)'] };

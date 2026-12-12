@@ -1,4 +1,5 @@
 import { env } from '@/lib/env';
+import { etalageNotFound, isEtalage } from '@/lib/site-mode';
 import { safeEqual } from '@/lib/security/tokens';
 import { handlePrinterWebhook } from '@/lib/print/service';
 
@@ -11,6 +12,7 @@ import { handlePrinterWebhook } from '@/lib/print/service';
  * Never retried by us; always 200 unless the token is wrong.
  */
 export async function POST(req: Request) {
+  if (isEtalage()) return etalageNotFound();
   const e = env();
   const secret = e.GELATO_WEBHOOK_SECRET;
   if (e.modes.print !== 'mock' || secret) {

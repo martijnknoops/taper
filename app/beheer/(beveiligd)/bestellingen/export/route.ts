@@ -1,9 +1,11 @@
 import { NotAuthorizedError, assertAdmin } from '@/lib/admin/auth';
+import { etalageNotFound, isEtalage } from '@/lib/site-mode';
 import { csvResponse, toCsv } from '@/lib/admin/csv';
 import { listOrders } from '@/lib/admin/queries';
 import { STATUS_LABELS } from '@/lib/orders/status';
 
 export async function GET(req: Request) {
+  if (isEtalage()) return etalageNotFound();
   try {
     await assertAdmin();
   } catch (e) {

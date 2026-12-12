@@ -11,6 +11,7 @@ export default async function SystemPage() {
   const e = env();
   const views = e.modes.analytics === 'live' ? await recentPageViews(30) : [];
   const rows: [string, string, string, boolean][] = [
+    ['Site (winkel of etalage)', 'SITE_MODE', e.modes.site, true],
     ['Winkel', 'SHOP_MODE', e.modes.shop, true],
     ['Betalingen (Mollie)', 'PAYMENTS_MODE', e.modes.payments, !!e.MOLLIE_API_KEY],
     ['Mails (Resend)', 'EMAIL_MODE', e.modes.email, !!e.RESEND_API_KEY],

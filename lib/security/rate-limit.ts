@@ -1,4 +1,5 @@
 import { sql } from 'drizzle-orm';
+import { assertWinkel } from '@/lib/site-mode';
 import { getDb } from '@/db/client';
 import { rateLimits } from '@/db/schema';
 import { hashKey } from './tokens';
@@ -8,6 +9,7 @@ import { hashKey } from './tokens';
  * `subject` is e.g. an IP address; only a salted hash is stored.
  */
 export async function rateLimit(bucket: string, subject: string, max: number, windowSeconds: number): Promise<{ ok: boolean; remaining: number }> {
+  assertWinkel();
   const db = await getDb();
   const now = Date.now();
   const windowStart = new Date(Math.floor(now / (windowSeconds * 1000)) * windowSeconds * 1000);

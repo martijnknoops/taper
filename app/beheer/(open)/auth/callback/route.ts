@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { etalageNotFound, isEtalage } from '@/lib/site-mode';
 import { env } from '@/lib/env';
 import { supabaseServer } from '@/lib/integrations/auth/live';
 
@@ -8,6 +9,7 @@ import { supabaseServer } from '@/lib/integrations/auth/live';
  * Access is still checked on every /beheer page (ADMIN_EMAILS).
  */
 export async function GET(req: Request) {
+  if (isEtalage()) return etalageNotFound();
   const e = env();
   const url = new URL(req.url);
   const code = url.searchParams.get('code');

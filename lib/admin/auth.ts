@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation';
 import { env } from '@/lib/env';
 import { authProvider } from '@/lib/integrations/auth';
+import { isEtalage } from '@/lib/site-mode';
 
 /**
  * Access control for /beheer. Checked on the SERVER for every page, server action and route handler.
@@ -8,6 +9,7 @@ import { authProvider } from '@/lib/integrations/auth';
  * - mock: only the signed dev-login cookie, which only exists locally without Supabase keys (see devLoginAllowed()).
  */
 export async function currentAdmin(): Promise<string | null> {
+  if (isEtalage()) return null; // no admin area in the showcase
   const provider = authProvider();
   const email = await provider.currentEmail();
   if (!email) return null;

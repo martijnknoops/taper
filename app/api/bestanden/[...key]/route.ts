@@ -1,8 +1,10 @@
 import { env } from '@/lib/env';
+import { etalageNotFound, isEtalage } from '@/lib/site-mode';
 import { mockStorageProvider, verifyMockFileSignature } from '@/lib/integrations/storage/mock';
 
 /** Mock storage only: serves a file from .data/files/ when the signed link is valid and not expired. */
 export async function GET(req: Request, ctx: { params: Promise<{ key: string[] }> }) {
+  if (isEtalage()) return etalageNotFound();
   if (env().modes.storage !== 'mock') return new Response('Niet gevonden', { status: 404 });
   const key = (await ctx.params).key.join('/');
   const url = new URL(req.url);

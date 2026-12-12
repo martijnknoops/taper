@@ -1,4 +1,5 @@
 import { createElement } from 'react';
+import { assertWinkel } from '@/lib/site-mode';
 import { z } from 'zod';
 import { getDb } from '@/db/client';
 import { contactRequests } from '@/db/schema';
@@ -17,6 +18,7 @@ export type ContactInput = z.input<typeof contactSchema>;
 
 /** Stores the request and notifies Taper internally. Never sends an automatic reply to the sender. */
 export async function submitContact(input: ContactInput): Promise<{ ok: true } | { ok: false; errors: Record<string, string> }> {
+  assertWinkel();
   const parsed = contactSchema.safeParse(input);
   if (!parsed.success) {
     const errors: Record<string, string> = {};
