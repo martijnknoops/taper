@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Poster } from '@/components/poster/Poster';
 import { demoPosterConfig } from '@/lib/poster/demo-config';
@@ -14,6 +14,8 @@ import { templateStory } from '@/lib/story/template';
 import { MAX_STORY_LENGTH } from '@/lib/story/check';
 import { saveDesign } from './design-storage';
 import { OrderStopNotice } from '@/components/site/SiteNotice';
+import { pushEvent } from '@/lib/tracking/client';
+import { viewItemEvent } from '@/lib/tracking/datalayer';
 
 type Source = { kind: 'demo' } | { kind: 'file'; full: RoutePoint[]; facts: RouteFacts };
 
@@ -135,6 +137,14 @@ export function Editor({ orderStop = null }: { orderStop?: string | null }) {
   const physical = product.format !== 'digitaal';
   const priceCents = physical ? unitPriceCents({ format: product.format as Format, paper: product.paper, frame: product.frame }) : PRICES.digital;
   const canOrder = !orderStop && source.kind === 'file' && physical && priceCents !== null && !route.error;
+
+  // dataLayer: editor opened, with the poster as chosen at that moment (only product and price, never route or texts).
+  const viewed = useRef(false);
+  useEffect(() => {
+    if (viewed.current || !physical || priceCents === null) return;
+    viewed.current = true;
+    pushEvent(viewItemEvent({ format: product.format as Format, paper: product.paper, frame: product.frame }, priceCents));
+  }, [physical, priceCents, product]);
 
   const order = () => {
     if (!canOrder) return;

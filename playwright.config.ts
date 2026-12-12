@@ -23,6 +23,8 @@ function chromiumPath(): string | undefined {
 }
 
 const PORT = 3100;
+/** Second server for phase 9: Google Tag Manager on (test container id; requests to Google are blocked in the tests). */
+const TRACKING_PORT = 3101;
 const executablePath = process.platform === 'linux' ? chromiumPath() : undefined;
 const launchOptions = executablePath ? { executablePath } : {};
 
@@ -36,19 +38,42 @@ export default defineConfig({
   reporter: [['list']],
   use: { baseURL: `http://localhost:${PORT}`, trace: 'retain-on-failure', locale: 'nl-BE', launchOptions },
   projects: [
-    { name: 'desktop', use: { ...devices['Desktop Chrome'], launchOptions } },
-    { name: 'mobiel', use: { ...devices['Pixel 7'], launchOptions } },
+    { name: 'desktop', testIgnore: /tracking\.spec\.ts/, use: { ...devices['Desktop Chrome'], launchOptions } },
+    { name: 'mobiel', testIgnore: /tracking\.spec\.ts/, use: { ...devices['Pixel 7'], launchOptions } },
+    { name: 'tracking', testMatch: /tracking\.spec\.ts/, use: { ...devices['Desktop Chrome'], launchOptions, baseURL: `http://localhost:${TRACKING_PORT}` } },
   ],
-  webServer: {
-    command: `npx tsx scripts/e2e-prepare.ts && npx next dev -p ${PORT}`,
-    url: `http://localhost:${PORT}`,
-    timeout: 180_000,
-    reuseExistingServer: false,
-    env: {
-      TAPER_DATA_DIR: '.data/e2e',
-      NEXT_PUBLIC_SITE_URL: `http://localhost:${PORT}`,
-      ADMIN_NOTIFY_EMAIL: 'intern@taper.test',
-      ADMIN_EMAILS: 'beheer@taper.test',
+  webServer: [
+    {
+      command: `npx tsx scripts/e2e-prepare.ts && npx next dev -p ${PORT}`,
+      url: `http://localhost:${PORT}`,
+      timeout: 180_000,
+      reuseExistingServer: false,
+      env: {
+        TAPER_DATA_DIR: '.data/e2e',
+        NEXT_PUBLIC_SITE_URL: `http://localhost:${PORT}`,
+        ADMIN_NOTIFY_EMAIL: 'intern@taper.test',
+        ADMIN_EMAILS: 'beheer@taper.test',
+        TRACKING_MODE: 'off',
+        NEXT_PUBLIC_GTM_ID: '',
+        NEXT_PUBLIC_CMP: '',
+      },
     },
-  },
+    {
+      // Own data dir (PGlite is single-process) and own build folder (one `next dev` per folder).
+      command: `npx tsx scripts/e2e-prepare.ts && npx next dev -p ${TRACKING_PORT}`,
+      url: `http://localhost:${TRACKING_PORT}`,
+      timeout: 180_000,
+      reuseExistingServer: false,
+      env: {
+        TAPER_DATA_DIR: '.data/e2e-tracking',
+        TAPER_NEXT_DIST_DIR: '.next/e2e-tracking',
+        NEXT_PUBLIC_SITE_URL: `http://localhost:${TRACKING_PORT}`,
+        ADMIN_NOTIFY_EMAIL: 'intern@taper.test',
+        ADMIN_EMAILS: 'beheer@taper.test',
+        TRACKING_MODE: 'live',
+        NEXT_PUBLIC_GTM_ID: 'GTM-TEST123',
+        NEXT_PUBLIC_CMP: 'cookiebot',
+      },
+    },
+  ],
 });

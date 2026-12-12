@@ -1,35 +1,15 @@
 import type { Metadata } from 'next';
-import { notFound, redirect } from 'next/navigation';
+import { notFound } from 'next/navigation';
 import { env } from '@/lib/env';
-import { getMockPaymentRow, setMockPaymentStatus } from '@/lib/integrations/payments/mock';
+import { getMockPaymentRow } from '@/lib/integrations/payments/mock';
 
 export const metadata: Metadata = { title: 'Nep-betaalpagina', robots: { index: false } };
 export const dynamic = 'force-dynamic';
 
 /**
  * Fake Mollie checkout. Only exists while payments run in mock mode (no Mollie key).
- * Like the real Mollie: sets the payment status, calls our webhook with only the id, then sends the customer back.
+ * The choice is posted to ./kies (route handler), which answers with a redirect like the real Mollie.
  */
-async function decide(form: FormData) {
-  'use server';
-  if (env().modes.payments !== 'mock') notFound();
-  const id = String(form.get('id') ?? '');
-  const choice = String(form.get('keuze') ?? '');
-  const row = await getMockPaymentRow(id);
-  if (!row) notFound();
-  if (choice === 'paid' || choice === 'failed' || choice === 'expired' || choice === 'canceled') {
-    await setMockPaymentStatus(id, choice);
-    if (row.webhookUrl) {
-      try {
-        await fetch(row.webhookUrl, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ id }) });
-      } catch (e) {
-        console.error('[nep-mollie] webhook niet bereikbaar', e instanceof Error ? e.message : e);
-      }
-    }
-  }
-  redirect(row.redirectUrl);
-}
-
 export default async function NepBetaling({ searchParams }: { searchParams: Promise<{ id?: string }> }) {
   if (env().modes.payments !== 'mock') notFound();
   const { id } = await searchParams;
@@ -45,7 +25,7 @@ export default async function NepBetaling({ searchParams }: { searchParams: Prom
           <br />
           Bedrag: <strong>€ {row.amountValue.replace('.', ',')}</strong> · status nu: {row.status}
         </p>
-        <form action={decide} className="mt-6 flex flex-wrap gap-3">
+        <form action="/dev/betaling/kies" method="post" className="mt-6 flex flex-wrap gap-3">
           <input type="hidden" name="id" value={row.id} />
           <button className="btn" name="keuze" value="paid">
             Betaald

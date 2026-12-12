@@ -2,6 +2,8 @@
 
 import { useActionState } from 'react';
 import { contactAction, type FormState } from '@/app/actions/public';
+import { PushEvent } from '@/components/tracking/PushEvent';
+import { generateLeadEvent } from '@/lib/tracking/datalayer';
 
 export function ContactForm() {
   const [state, action, pending] = useActionState<FormState, FormData>(contactAction, { status: 'idle' });
@@ -10,6 +12,7 @@ export function ContactForm() {
       <div className="blk" role="status">
         <h3 className="mb-2">Bedankt</h3>
         <p className="m-0">{state.message}</p>
+        {state.message && <PushEvent event={generateLeadEvent()} />}
       </div>
     );
   const err = (k: string) => state.errors?.[k];

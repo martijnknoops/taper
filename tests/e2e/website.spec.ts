@@ -77,7 +77,7 @@ test('contactformulier voor wedstrijden: interne mail, geen automatisch antwoord
   await page.getByLabel('E-mailadres').fill(email);
   await page.getByLabel('Bericht').fill('Graag meer info.');
   await page.getByRole('button', { name: 'Neem contact op' }).click();
-  await expect(page.getByRole('status')).toContainText('goed aangekomen');
+  await expect(page.getByRole('status').filter({ hasText: 'goed aangekomen' })).toBeVisible();
   const mail = await waitForMail((m) => m.type === 'contact_intern' && m.text.includes(email));
   expect(mail.to).toBe('intern@taper.test');
   expect(outbox().some((m) => m.to === email)).toBe(false);

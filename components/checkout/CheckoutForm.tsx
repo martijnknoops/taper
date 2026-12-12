@@ -1,12 +1,14 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState, useTransition } from 'react';
+import { useEffect, useRef, useState, useTransition } from 'react';
 import { Poster } from '@/components/poster/Poster';
 import { loadDesign, type StoredDesign } from '@/components/editor/design-storage';
 import { createOrderAction } from '@/app/actions/checkout';
 import { STYLE_INFO } from '@/lib/poster/render';
-import { FORMATS, FRAMES, PAPERS, PRICES, formatEuro, priceBreakdown, type Country } from '@/lib/pricing';
+import { FORMATS, FRAMES, PAPERS, PRICES, formatEuro, priceBreakdown, unitPriceCents, type Country } from '@/lib/pricing';
+import { pushEvent } from '@/lib/tracking/client';
+import { addPaymentInfoEvent, addShippingInfoEvent, beginCheckoutEvent } from '@/lib/tracking/datalayer';
 
 type Addr = { name: string; street: string; postalCode: string; city: string; country: Country };
 const emptyAddr: Addr = { name: '', street: '', postalCode: '', city: '', country: 'BE' };
@@ -27,6 +29,22 @@ export function CheckoutForm() {
   // sessionStorage only exists in the browser, so the design is read after mounting.
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => setDesign(loadDesign()), []);
+
+  // dataLayer (only product and price; never the details typed in this form).
+  const tracked = useRef({ checkout: false, shipping: false });
+  const orderable = design && !design.config.route.demo ? design : null;
+  const unitCents = orderable ? unitPriceCents(orderable.product) : 0;
+  useEffect(() => {
+    if (!orderable || tracked.current.checkout) return;
+    tracked.current.checkout = true;
+    pushEvent(beginCheckoutEvent(orderable.product, unitCents));
+  }, [orderable, unitCents]);
+  const detailsFilled = !!(email.trim() && billing.name.trim() && billing.street.trim() && billing.postalCode.trim() && billing.city.trim());
+  useEffect(() => {
+    if (!orderable || !detailsFilled || tracked.current.shipping) return;
+    tracked.current.shipping = true;
+    pushEvent(addShippingInfoEvent(orderable.product, unitCents));
+  }, [orderable, detailsFilled, unitCents]);
 
   if (design === undefined) return <div className="band"><div className="wrap">Even laden…</div></div>;
   if (design === null || design.config.route.demo)
@@ -51,7 +69,8 @@ export function CheckoutForm() {
     start(async () => {
       const res = await createOrderAction({ design, email, phone, billing, isGift, shipping: isGift ? shipping : undefined, giftMessage, giftWrap: false, acceptTerms });
       if (res.ok) {
-        window.location.assign(res.checkoutUrl);
+        const url = res.checkoutUrl;
+        pushEvent(addPaymentInfoEvent(design.product, unitCents), () => window.location.assign(url));
         return;
       }
       setErrors(res.errors ?? {});

@@ -45,7 +45,8 @@ export async function retryPaymentAction(form: FormData): Promise<void> {
     url = (await startPayment(order.id)).checkoutUrl;
   } catch (e) {
     const reason = e instanceof OrderStopError ? 'bestelstop' : '1';
-    redirect(`/bestelling/${order.number}?t=${encodeURIComponent(order.accessToken)}&fout=${reason}`);
+    // The access cookie was set when the customer opened the order page, so the code does not need to be in the URL again.
+    redirect(`/bestelling/${order.number}?fout=${reason}`);
   }
   redirect(url);
 }

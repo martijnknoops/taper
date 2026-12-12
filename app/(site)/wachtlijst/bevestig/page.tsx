@@ -2,6 +2,8 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { confirm, findByConfirmToken } from '@/lib/waitlist/service';
+import { PushEvent } from '@/components/tracking/PushEvent';
+import { signUpEvent } from '@/lib/tracking/datalayer';
 
 export const metadata: Metadata = { title: 'Inschrijving bevestigen', robots: { index: false } };
 
@@ -22,6 +24,7 @@ export default async function BevestigPage({ searchParams }: { searchParams: Pro
     return (
       <Box title="Je staat op de lijst">
         <p>Bedankt. Je hoort het als eerste als er nieuws is over de Zone 2-collectie en de sokken-drop.</p>
+        {resultaat === 'bevestigd' && <PushEvent event={signUpEvent()} />}
         <Link className="btn" href="/">
           Naar de homepage
         </Link>

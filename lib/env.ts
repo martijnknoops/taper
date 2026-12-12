@@ -58,6 +58,11 @@ const schema = z.object({
   AI_MAX_REQUESTS_PER_HOUR: z.preprocess(emptyToUndefined, z.coerce.number().int().min(1).max(100).default(10)),
 
   ANALYTICS_MODE: z.preprocess(emptyToUndefined, z.enum(['off', 'live']).default('off')),
+
+  // Google Tag Manager + consent (phase 9). Invalid values never crash the site: tracking simply stays off.
+  TRACKING_MODE: z.preprocess(emptyToUndefined, z.enum(['off', 'live']).catch('off').default('off')),
+  NEXT_PUBLIC_GTM_ID: optionalString,
+  NEXT_PUBLIC_CMP: optionalString,
 });
 
 export type RawEnv = z.infer<typeof schema>;
@@ -69,6 +74,10 @@ export type AiMode = 'mock' | 'live';
 export type AuthMode = 'mock' | 'live';
 export type StorageMode = 'mock' | 'live';
 export type DatabaseMode = 'pglite' | 'postgres';
+export type Cmp = 'cookiebot' | 'cookiefirst';
+
+/** GTM container ids look like GTM-AB12CDE. Strict, because the id ends up inside an inline script. */
+export const GTM_ID_PATTERN = /^GTM-[A-Z0-9]{4,12}$/;
 
 export interface Env extends RawEnv {
   /** Effective modes after applying the "no key = mock" rule. Use these, never the raw *_MODE. */
@@ -82,7 +91,13 @@ export interface Env extends RawEnv {
     storage: StorageMode;
     database: DatabaseMode;
     analytics: 'off' | 'live';
+    /** Google Tag Manager: only `live` with TRACKING_MODE=live AND a valid NEXT_PUBLIC_GTM_ID. */
+    tracking: 'off' | 'live';
   };
+  /** Validated GTM container id (GTM-XXXXXXX) or null. */
+  gtmId: string | null;
+  /** Consent management platform loaded via GTM, for the "Cookie-instellingen" footer link. */
+  cmp: Cmp | null;
   dataDir: string;
   /** Human-readable warnings, e.g. "PAYMENTS_MODE=live maar MOLLIE_API_KEY ontbreekt". Never contain values. */
   warnings: string[];
@@ -128,9 +143,21 @@ export function parseEnv(input: Record<string, string | undefined>): Env {
   const shop = raw.SHOP_MODE === 'live' && payments === 'live' ? 'live' : 'test';
   if (raw.SHOP_MODE === 'live' && payments !== 'live') warnings.push('SHOP_MODE=live maar betalingen zijn niet live: testbanner blijft staan.');
 
+  const gtmId = raw.NEXT_PUBLIC_GTM_ID && GTM_ID_PATTERN.test(raw.NEXT_PUBLIC_GTM_ID) ? raw.NEXT_PUBLIC_GTM_ID : null;
+  if (raw.NEXT_PUBLIC_GTM_ID && !gtmId) warnings.push('NEXT_PUBLIC_GTM_ID heeft niet de vorm GTM-XXXXXXX: tracking blijft uit.');
+  if (input.TRACKING_MODE && !['off', 'live', ''].includes(input.TRACKING_MODE.trim()))
+    warnings.push('TRACKING_MODE is niet off of live: tracking blijft uit.');
+  const tracking = raw.TRACKING_MODE === 'live' && gtmId ? 'live' : 'off';
+  if (raw.TRACKING_MODE === 'live' && !gtmId) warnings.push('TRACKING_MODE=live maar NEXT_PUBLIC_GTM_ID ontbreekt of is ongeldig: geen Google Tag Manager.');
+  const cmpRaw = raw.NEXT_PUBLIC_CMP?.trim().toLowerCase();
+  const cmp: Cmp | null = cmpRaw === 'cookiebot' || cmpRaw === 'cookiefirst' ? cmpRaw : null;
+  if (cmpRaw && !cmp) warnings.push('NEXT_PUBLIC_CMP is niet cookiebot of cookiefirst: geen link "Cookie-instellingen".');
+
   return {
     ...raw,
-    modes: { shop, payments, email, print, ai, auth, storage, database, analytics: raw.ANALYTICS_MODE },
+    modes: { shop, payments, email, print, ai, auth, storage, database, analytics: raw.ANALYTICS_MODE, tracking },
+    gtmId,
+    cmp,
     dataDir: path.resolve(process.cwd(), raw.TAPER_DATA_DIR),
     warnings,
   };

@@ -6,7 +6,7 @@ export function SiteNotice({ notice }: { notice: NoticeSetting }) {
   if (!notice.enabled || !notice.text) return null;
   const external = notice.link.startsWith('https://');
   return (
-    <div role="status" data-testid="melding" className="bg-geel px-4 py-[7px] text-center text-sm font-semibold text-inkt-vast">
+    <div role="note" data-testid="melding" className="bg-geel px-4 py-[7px] text-center text-sm font-semibold text-inkt-vast">
       {notice.text}
       {notice.link &&
         (external ? (

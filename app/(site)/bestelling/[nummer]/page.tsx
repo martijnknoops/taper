@@ -13,6 +13,11 @@ import { formatEuro } from '@/lib/pricing';
 import { OrderStopNotice } from '@/components/site/SiteNotice';
 import { publicSettings } from '@/lib/settings/public';
 import { orderStopMessage } from '@/lib/settings/schema';
+import { PushEvent } from '@/components/tracking/PushEvent';
+import { purchaseEvent } from '@/lib/tracking/datalayer';
+import { claimPurchaseEvent } from '@/lib/tracking/service';
+import { cookies } from 'next/headers';
+import { orderCookieName } from '@/lib/orders/access';
 
 export const metadata: Metadata = { title: 'Je bestelling', robots: { index: false } };
 export const dynamic = 'force-dynamic';
@@ -30,12 +35,17 @@ export default async function BestellingPage({
 }) {
   const { nummer } = await params;
   const { t, fout } = await searchParams;
-  const order = await findOrderForCustomer(nummer, t ?? '');
+  // The access code normally arrives in a cookie: proxy.ts moves it out of the URL (?t=...) so it never reaches
+  // browser history, referrers or analytics tags.
+  const token = t ?? (await cookies()).get(orderCookieName(nummer))?.value ?? '';
+  const order = await findOrderForCustomer(nummer, token);
   if (!order) notFound();
   const db = await getDb();
   const [item] = await db.select().from(orderItems).where(eq(orderItems.orderId, order.id));
   const s = order.status;
   const { bestelstop } = await publicSettings();
+  // `purchase` for the dataLayer: only when the database says paid, and at most once per order.
+  const purchase = isPaidStatus(s) ? await claimPurchaseEvent(order.id) : null;
 
   return (
     <section className="band">
@@ -60,6 +70,7 @@ export default async function BestellingPage({
                   poster onderweg is, krijg je de track-en-trace-link.
                 </p>
                 <p className="muted">Status: {STATUS_LABELS[s]}</p>
+                {purchase && <PushEvent event={purchaseEvent(purchase)} />}
                 {order.trackingUrl && (
                   <a className="btn" href={order.trackingUrl} rel="noopener noreferrer" target="_blank">
                     Volg je pakket

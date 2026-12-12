@@ -20,6 +20,7 @@ export default async function SystemPage() {
     ['Bestandsopslag (Supabase)', '–', e.modes.storage, !!e.SUPABASE_SERVICE_ROLE_KEY],
     ['Database', 'DATABASE_URL', e.modes.database, !!e.DATABASE_URL],
     ['Analytics', 'ANALYTICS_MODE', e.modes.analytics, true],
+    [`Tracking (Google Tag Manager${e.cmp ? `, ${e.cmp}` : ''})`, 'TRACKING_MODE', e.modes.tracking, !!e.gtmId],
   ];
   return (
     <div className="mx-auto max-w-[900px]">
