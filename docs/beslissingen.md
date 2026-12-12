@@ -286,3 +286,39 @@ Next.js laat maar één `next dev` per bouwmap toe; daarom zet `next.config.ts` 
 Waarom: de browser die bij Playwright 1.65 hoort, wordt doorgestuurd naar storage.googleapis.com, en dat blokkeert de
 firewall. De oudere build van Playwright's eigen CDN werkt met alle tests. Op je Mac verandert er niets
 (`npx playwright install chromium`).
+
+## Fase 10: Etalagemodus
+
+**2026-12-12: De etalage is op drie lagen afgeschermd.**
+1. `proxy.ts` geeft 404 op `/bestellen`, `/bestelling`, `/wachtlijst`, `/beheer`, `/dev` en `/api`, en op elk verzoek
+   met een `Next-Action`-header (alle server-acties). 2. Elke server-actie, API-route en dienst die iets schrijft of
+   verstuurt, roept eerst `assertWinkel()` aan (`lib/site-mode.ts`), en de layouts van `/beheer` en `/dev` geven 404.
+3. `db/client.ts` weigert in de etalage elke database, en het sleutelbestand `app-secret` wordt niet aangemaakt.
+Waarom drie lagen: als er later een nieuwe pagina of actie bijkomt, vangt minstens één laag ze op.
+
+**2026-12-12: Een onbekende waarde voor `SITE_MODE` laat de site niet starten.**
+Waarom: een tikfout zoals `etalag` mag nooit stilletjes de winkel openzetten (met nepbetalingen op een publieke site).
+Hoofdletters en spaties worden wel aanvaard (`Etalage` = `etalage`).
+
+**2026-12-12: In de etalage staan `SHOP_MODE`, analytics en tracking geforceerd uit.**
+Ook met `SHOP_MODE=live`, `ANALYTICS_MODE=live` of `TRACKING_MODE=live` blijft de testbanner staan en laadt er geen
+teller of Google Tag Manager. Zo kan een vergeten variabele in Vercel niets openzetten.
+
+**2026-12-12: Niet indexeren met `noindex` in plaats van robots.txt (geldt altijd zolang `SHOP_MODE` niet `live` is).**
+Bron: https://developers.google.com/search/docs/crawling-indexing/block-indexing. Google moet een pagina kunnen ophalen om
+de `noindex` te zien; een `Disallow: /` verbergt die en dan kan de link toch in Google verschijnen. Daarom: robots.txt
+`Allow: /` zonder sitemap, `X-Robots-Tag: noindex, nofollow` op elke respons (ook afbeeldingen, lettertypes en
+JavaScript, via `next.config.ts`), `<meta name="robots" content="noindex, nofollow">` in de root-layout en `/sitemap.xml`
+geeft 404. Dit vervangt de beslissing van fase 7 ("robots.txt blokkeert alles"). De header wordt bij de build bepaald:
+een wijziging van `SHOP_MODE` of `SITE_MODE` vraagt een nieuwe deploy (dat was al zo).
+
+**2026-12-12: In de etalage worden de formulieren vervangen door een korte tekst, via kleine serveronderdelen**
+(`components/site/Waitlist.tsx`, `components/site/Contact.tsx`). De formulieren zelf zijn ongewijzigd.
+
+**2026-12-12: De publieke pagina's worden in de etalage weer als statische pagina's gebouwd.**
+Waarom: de instellingen (bestelstop, melding) komen uit de database, en die is er in de etalage niet; dan gelden de
+standaardwaarden en hoeft niets per bezoek opgebouwd te worden. Snel en goedkoop op Vercel Hobby.
+
+**2026-12-12: Derde testserver: productiebuild in etalagemodus (poort 3102, `.data/e2e-etalage` zonder schrijfrechten,
+bouwmap `.next/e2e-etalage`).** Op die server staan `ANALYTICS_MODE` en `TRACKING_MODE` bewust op `live`, om te bewijzen
+dat de etalage ze negeert. De bouw duurt ongeveer een minuut extra per testrun.

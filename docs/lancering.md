@@ -1,9 +1,47 @@
 # Lanceringschecklist (fase 8)
 
-Stand van zaken op 12 december 2026, na fase 1 tot en met 7 en fase 9. Elke stap hieronder vraagt toestemming of handelingen van
+Stand van zaken op 12 december 2026, na fase 1 tot en met 7, fase 9 en fase 10. Elke stap hieronder vraagt toestemming of handelingen van
 Martijn (sleutels, geld, de buitenwereld). Claude Code leest of wijzigt `.env.local` en de Vercel-instellingen niet.
 
 Legende: ✅ klaar · 🟡 voorbereid in de code, wacht op Martijn · ⛔ nog te doen
+
+## Etalage op taper.be (fase 10)
+
+Wil je taper.be al publiek tonen vóór de winkel klaar is, dan kan dat **zonder enige sleutel** in de etalagemodus.
+Bezoekers zien alle pagina's en kunnen de editor gebruiken (alles in hun browser). Er wordt niets verkocht, niets
+opgeslagen en niets verstuurd, en zoekmachines nemen de site niet op.
+
+**Omgevingsvariabelen in Vercel** (Project → Settings → Environment Variables, voor Production):
+
+```
+SITE_MODE=etalage
+SHOP_MODE=test
+NEXT_PUBLIC_SITE_URL=https://taper.be
+```
+
+**Alle andere variabelen blijven leeg.** `npm run build` slaagt met alleen deze drie (gecontroleerd op 12 december 2026,
+ook met een datamap zonder schrijfrechten).
+
+| Punt | Status | Toelichting |
+|---|---|---|
+| Vercel-project (Hobby) koppelen aan GitHub | ⛔ | Doe je zelf; Claude Code heeft geen toegang tot Vercel. |
+| De drie variabelen hierboven zetten en deployen | ⛔ | Een wijziging van een variabele vraagt een nieuwe deploy. |
+| Domein `taper.be` koppelen | ⛔ | Kost geld (registratie); doe je zelf. |
+| Controle na de deploy | ⛔ | Open `https://taper.be/robots.txt` (moet `Allow: /` tonen), `https://taper.be/sitemap.xml` (404), `https://taper.be/beheer` (404). In de browser (ontwikkelaarstools → Netwerk) heeft elke respons `X-Robots-Tag: noindex, nofollow`. |
+
+Wat de etalage doet:
+- Testbanner "Testversie: er wordt nog niets verkocht" op elke pagina.
+- Editor werkt volledig; het verhaal komt uit het sjabloon (geen AI, geen serveraanroep). De knop toont
+  "Bestellen kan binnenkort".
+- Wachtlijst en contactformulier zijn vervangen door "De wachtlijst opent binnenkort." en "Contact opnemen kan binnenkort."
+  (geen e-mailadres, tot je er een bevestigt).
+- `/bestellen`, `/bestelling/...`, `/wachtlijst/...`, `/beheer`, `/dev` en alle `/api`-routes (ook de webhooks) geven 404,
+  en elke server-actie wordt geweigerd, ook bij een rechtstreeks verzoek.
+- De database wordt nooit geopend en er wordt niets op schijf geschreven. Analytics en Google Tag Manager blijven uit,
+  wat `ANALYTICS_MODE` en `TRACKING_MODE` ook zeggen.
+
+**Later naar de echte winkel:** zet `SITE_MODE=winkel` (of laat het leeg) en volg de stappen hieronder (Supabase, Mollie,
+...). Zoekmachines laten de site pas toe als `SHOP_MODE=live` met echte betalingen.
 
 ## 0. Vooraf (Martijn)
 
@@ -81,7 +119,7 @@ Legende: ✅ klaar · 🟡 voorbereid in de code, wacht op Martijn · ⛔ nog te
 | Punt | Status | Toelichting |
 |---|---|---|
 | Mollie-bedrijfsverificatie afgerond, live sleutel, `PAYMENTS_MODE=live` | ⛔ | |
-| `SHOP_MODE=live` | ⛔ | Zet de testbanner uit en laat zoekmachines toe (robots). Werkt alleen als betalingen ook live zijn. |
+| `SHOP_MODE=live` | ⛔ | Zet de testbanner uit en laat zoekmachines toe (geen `noindex` meer, sitemap aan). Werkt alleen als betalingen live zijn én `SITE_MODE=winkel`. |
 | `ANALYTICS_MODE=live` (optioneel) | ⛔ | Eigen telling zonder cookies. |
 | Eén echte bestelling van begin tot eind | ⛔ | |
 
@@ -108,3 +146,4 @@ Legende: ✅ klaar · 🟡 voorbereid in de code, wacht op Martijn · ⛔ nog te
 - Beheer → Instellingen: bestelstop en melding op de site, met logboek (fase 9).
 - Prijswijzigingen via een agent volgens `docs/prijzen-aanpassen.md`, bewaakt door `tests/pricing-limits.test.ts` (fase 9).
 - Google Tag Manager met Consent Mode v2 (standaard uit), dataLayer-events zonder persoonsgegevens, `purchase` max. één keer (fase 9).
+- Etalagemodus (`SITE_MODE=etalage`) om de site zonder sleutels publiek te zetten, met `noindex` overal (fase 10).

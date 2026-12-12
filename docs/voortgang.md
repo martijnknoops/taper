@@ -176,3 +176,43 @@ Opdracht: `docs/opdrachten/fase-9-instellingen-en-tracking.md`.
   toestemmingsvoorwaarden), testen met Tag Assistant, en de drie variabelen in Vercel zetten. Zie `docs/lancering.md`, punt 9.
 - Cookie- en privacybeleid laten nakijken; bewaartermijnen en vestigingen invullen.
 - Migratie `0001` op Supabase uitvoeren (`npm run db:migrate:remote`), samen met de rest van fase 8.
+
+## Fase 10: Etalagemodus – klaar (12 december 2026)
+
+Opdracht: `docs/opdrachten/fase-10-etalage.md`.
+
+**Klaar**
+- Nieuwe schakelaar `SITE_MODE`: `winkel` (standaard, alles zoals voorheen) of `etalage`. Gecontroleerd in `lib/env.ts`,
+  zichtbaar in beheer → Systeem, in `.env.example`. Een onbekende waarde laat de site niet starten.
+- **In de etalage:**
+  - alle publieke pagina's werken, met de testbanner;
+  - de editor werkt volledig in de browser; het verhaal komt uit het sjabloon zonder serveraanroep; de prijs staat er
+    als "voorlopige prijs"; de knop toont "Bestellen kan binnenkort" (niet klikbaar, met uitleg);
+  - wachtlijst en contactformulier zijn vervangen door "De wachtlijst opent binnenkort." / "Contact opnemen kan
+    binnenkort." (geen e-mailadres);
+  - bestellen, betalen, webhooks, wachtlijst, contact, beheer en `/dev` geven 404 of weigeren, ook bij een rechtstreeks
+    verzoek;
+  - de database wordt nooit geopend, er wordt niets op schijf geschreven; analytics en GTM blijven uit.
+- **Niet indexeren** (altijd zolang `SHOP_MODE` niet `live` is, ook in de gewone testversie): robots.txt laat crawlen
+  toe zonder sitemap, `X-Robots-Tag: noindex, nofollow` op elke respons, de meta-tag in elke pagina, `/sitemap.xml` 404.
+  Bij `SHOP_MODE=live` (en `SITE_MODE=winkel`) het oude live-gedrag.
+- `docs/lancering.md`: nieuwe sectie "Etalage op taper.be" met de drie variabelen voor Vercel. `npm run build` slaagt
+  met alleen die drie, ook met een datamap zonder schrijfrechten (er werd niets in geschreven).
+
+**Getest**
+- Vitest: 149 tests (was 117), o.a. `SITE_MODE`-validatie, alle bestel-, betaal-, wachtlijst-, contact- en beheeracties
+  en de webhooks weigeren in de etalage (nog vóór ze cookies of headers lezen), de database gaat niet open, geen
+  sleutelbestand, en de noindex-regel voor elke combinatie van `SITE_MODE` en `SHOP_MODE`.
+- Playwright op een **productiebuild** (`next build` + `next start`) met `SITE_MODE=etalage`, zonder sleutels en met
+  een alleen-lezen datamap, op desktop en mobiel: 34 tests groen. Alle 11 publieke pagina's laden zonder fouten, zonder
+  horizontaal scrollen en zonder aanvraag naar buiten; editor met GPX, sjabloonverhaal zonder serververzoek en "Bestellen
+  kan binnenkort"; 11 rechtstreekse POST-verzoeken (webhooks, API, server-acties) geven 404; `/beheer`, `/dev`,
+  `/bestellen`, `/bestelling`, wachtlijstlinks en `/sitemap.xml` geven 404; `X-Robots-Tag` op pagina's, 404's, robots.txt,
+  Open Graph-afbeelding, iconen, lettertypes, JavaScript en CSS; meta-tag aanwezig; robots.txt `Allow: /`; de datamap
+  blijft leeg.
+- De bestaande suite (`SITE_MODE=winkel`) blijft groen: in totaal 153 Playwright-tests groen (19 bewust overgeslagen op
+  mobiel). Eén bestaande bestellingstest op mobiel faalde één keer onder zware belasting (drie servers + build tegelijk)
+  en slaagde bij elke herhaling, ook in de laatste volledige run.
+
+**Open (voor jou)**
+- Vercel-project koppelen, de drie variabelen zetten, deployen en het domein koppelen (zie `docs/lancering.md`).
