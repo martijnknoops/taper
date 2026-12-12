@@ -21,7 +21,14 @@
       "WebFetch(domain:docs.claude.com)",
       "WebFetch(domain:platform.claude.com)",
       "WebFetch(domain:www.npmjs.com)",
-      "WebFetch(domain:github.com)"
+      "WebFetch(domain:github.com)",
+      "WebFetch(domain:developers.google.com)",
+      "WebFetch(domain:support.google.com)",
+      "WebFetch(domain:www.cookiebot.com)",
+      "WebFetch(domain:support.cookiebot.com)",
+      "WebFetch(domain:cookiefirst.com)",
+      "WebFetch(domain:support.cookiefirst.com)",
+      "WebFetch(domain:developers.facebook.com)"
     ],
     "ask": [
       "Bash(git push *)",

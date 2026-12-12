@@ -112,7 +112,14 @@ for domain in \
     "fonts.googleapis.com" \
     "fonts.gstatic.com" \
     "cdn.playwright.dev" \
-    "playwright.download.prss.microsoft.com"; do
+    "playwright.download.prss.microsoft.com" \
+    "developers.google.com" \
+    "support.google.com" \
+    "www.cookiebot.com" \
+    "support.cookiebot.com" \
+    "cookiefirst.com" \
+    "support.cookiefirst.com" \
+    "developers.facebook.com"; do
     ips=$(dig +noall +answer A "$domain" | awk '$4 == "A" {print $5}' || true)
     if [ -z "$ips" ]; then
         echo "WARNING: could not resolve $domain (skipped)"
