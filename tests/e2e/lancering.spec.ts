@@ -37,15 +37,18 @@ test('404-pagina in de huisstijl', async ({ page }) => {
   await expect(page.getByRole('link', { name: 'Naar de homepage', exact: true })).toBeVisible();
 });
 
-test('sitemap, robots (testversie niet indexeren) en Open Graph-afbeelding', async ({ request }) => {
-  const sitemap = await (await request.get('/sitemap.xml')).text();
-  expect(sitemap).toContain('<loc>http://localhost:3100/maak</loc>');
-  expect(sitemap).not.toContain('/beheer');
+test('testversie niet indexeren: noindex overal, robots.txt laat crawlen toe, geen sitemap; Open Graph-afbeelding', async ({ request, page }) => {
+  const res = await page.goto('/');
+  expect(res?.headers()['x-robots-tag']).toBe('noindex, nofollow');
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex, nofollow');
+  expect((await request.get('/sitemap.xml')).status()).toBe(404);
   const robots = await (await request.get('/robots.txt')).text();
-  expect(robots).toMatch(/Disallow: \/\s*$/m);
+  expect(robots).toMatch(/Allow: \/\s*$/m);
+  expect(robots).not.toMatch(/Disallow|Sitemap/);
   const og = await request.get('/opengraph-image');
   expect(og.status()).toBe(200);
   expect(og.headers()['content-type']).toBe('image/png');
+  expect(og.headers()['x-robots-tag']).toBe('noindex, nofollow');
 });
 
 test('analytics staat uit: de teller doet niets en zet geen cookie', async ({ request }) => {

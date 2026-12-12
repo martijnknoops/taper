@@ -1,4 +1,9 @@
 import type { NextConfig } from 'next';
+import { parseEnv } from './lib/env';
+import { NOINDEX, indexingAllowed } from './lib/seo';
+
+// Evaluated at build time (and at `next start`). A change of SHOP_MODE/SITE_MODE needs a new deploy, like the other modes.
+const indexable = indexingAllowed(parseEnv(process.env));
 
 // Docs: node_modules/next/dist/docs/app/api-reference/config/next-config-js (bundled with next@16.5)
 const nextConfig: NextConfig = {
@@ -16,6 +21,9 @@ const nextConfig: NextConfig = {
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
           { key: 'X-Frame-Options', value: 'DENY' },
           { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
+          // Not live yet: every response (pages, images, Open Graph image, files) says "do not index".
+          // Docs: https://developers.google.com/search/docs/crawling-indexing/block-indexing
+          ...(indexable ? [] : [{ key: 'X-Robots-Tag', value: NOINDEX }]),
         ],
       },
     ];

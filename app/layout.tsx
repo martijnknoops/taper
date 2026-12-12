@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import localFont from 'next/font/local';
 import { env } from '@/lib/env';
 import { TestBanner } from '@/components/site/TestBanner';
+import { indexingAllowed } from '@/lib/seo';
 import './globals.css';
 
 // Self-hosted fonts (no request to Google from the visitor's browser).
@@ -33,6 +34,8 @@ export const metadata: Metadata = {
   description:
     'Taper maakt van je eigen route een poster, met je cijfers en een kort verhaal over jouw race of rit. Collectie Zone 2. Rust is ook training.',
   openGraph: { type: 'website', locale: 'nl_BE', siteName: 'Taper' },
+  // <meta name="robots" content="noindex, nofollow"> until the shop is live (lib/seo.ts).
+  ...(indexingAllowed(env()) ? {} : { robots: { index: false, follow: false } }),
 };
 
 export const viewport: Viewport = { themeColor: '#ffd400' };
