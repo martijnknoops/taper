@@ -75,7 +75,7 @@ export default function ExportPage() {
               {p.name}
             </h2>
             <p className="muted mt-2">{p.where}</p>
-            <ol className="mt-3 grid gap-1 pl-6">
+            <ol className="mt-3 grid list-decimal gap-1 pl-6">
               {p.steps.map((s) => (
                 <li key={s}>{s}</li>
               ))}
@@ -94,7 +94,7 @@ export default function ExportPage() {
         </p>
 
         <h2 className="mt-10 text-[26px]">Goed om te weten</h2>
-        <ul className="mt-3 grid gap-2 pl-6">
+        <ul className="mt-3 grid list-disc gap-2 pl-6">
           <li>Kies een activiteit met GPS. Een loop op de loopband of een rit op de rollen heeft geen route om te tekenen.</li>
           <li>
             Je bestand blijft op je toestel. Taper leest het <strong>in je browser</strong>; het wordt nooit naar ons verstuurd of bewaard.

@@ -23,7 +23,8 @@ describe('prijzen (briefing punt 5)', () => {
     expect(() => toMollieAmount(10.5)).toThrow();
   });
   it('euro in het Nederlands', () => {
-    expect(formatEuro(3900)).toBe('€ 39');
-    expect(formatEuro(4450)).toBe('€ 44,50');
+    // Non-breaking space: "€" and the amount stay on one line (phase 12).
+    expect(formatEuro(3900)).toBe('€\u00a039');
+    expect(formatEuro(4450)).toBe('€\u00a044,50');
   });
 });

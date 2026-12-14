@@ -41,10 +41,12 @@ export default defineConfig({
   reporter: [['list']],
   use: { baseURL: `http://localhost:${PORT}`, trace: 'retain-on-failure', locale: 'nl-BE', launchOptions },
   projects: [
-    { name: 'desktop', testIgnore: /(tracking|etalage)\.spec\.ts/, use: { ...devices['Desktop Chrome'], launchOptions } },
-    { name: 'mobiel', testIgnore: /(tracking|etalage)\.spec\.ts/, use: { ...devices['Pixel 7'], launchOptions } },
+    { name: 'desktop', testIgnore: /(tracking|etalage|layout)\.spec\.ts/, use: { ...devices['Desktop Chrome'], launchOptions } },
+    { name: 'mobiel', testIgnore: /(tracking|etalage|layout)\.spec\.ts/, use: { ...devices['Pixel 7'], launchOptions } },
     { name: 'etalage-desktop', testMatch: /(etalage|zone3-routes)\.spec\.ts/, use: { ...devices['Desktop Chrome'], launchOptions, baseURL: `http://localhost:${ETALAGE_PORT}` } },
     { name: 'etalage-mobiel', testMatch: /(etalage|zone3-routes)\.spec\.ts/, use: { ...devices['Pixel 7'], launchOptions, baseURL: `http://localhost:${ETALAGE_PORT}` } },
+    // Phase 12: layout audit on 10 viewports in light and dark mode, plus screenshots (tests/e2e/layout.spec.ts).
+    { name: 'layout', testMatch: /layout\.spec\.ts/, use: { ...devices['Desktop Chrome'], launchOptions } },
     { name: 'tracking', testMatch: /tracking\.spec\.ts/, use: { ...devices['Desktop Chrome'], launchOptions, baseURL: `http://localhost:${TRACKING_PORT}` } },
   ],
   webServer: [

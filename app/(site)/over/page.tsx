@@ -17,7 +17,7 @@ export default function OverPage() {
         <div>
           <h1>Over mij</h1>
           <p className="slogan mt-2 text-2xl">Klein, Belgisch en met zorg gemaakt.</p>
-          <figure className="mt-8 max-w-[360px]">
+          <figure className="mt-8 max-w-[240px] md:max-w-[360px]">
             <div
               className="grid aspect-[4/5] w-full place-items-center rounded-2xl border-[1.5px] border-dashed border-muted bg-muur p-6 text-center"
               data-testid="foto-plaats"
@@ -68,7 +68,7 @@ export default function OverPage() {
           </div>
 
           <h2 className="mt-8 text-[26px]">Wat je van mij mag verwachten</h2>
-          <ul className="mt-3 grid gap-2 pl-6">
+          <ul className="mt-3 grid list-disc gap-2 pl-6">
             <li>Taper is geen posterfabriek. Ik bekijk de eerste bestellingen zelf voor ze naar de drukker gaan.</li>
             <li>Loopt er iets mis met je poster, dan los ik het op. Bij een drukfout of beschadiging krijg je een nieuwe.</li>
             <li>Je route-bestand blijft op je toestel: Taper leest het in je browser.</li>

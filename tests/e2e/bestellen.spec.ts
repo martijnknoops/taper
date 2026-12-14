@@ -51,7 +51,7 @@ test('betaald: bedankpagina toont betaald uit de database en er komt één beves
   expect(mail.subject).toMatch(/TP-\d{4}-\d{5}/);
   expect(mail.text).toContain('Test Ontvanger');
   expect(mail.text).toContain('Proficiat!');
-  expect(mail.html).toContain('€ 89');
+  expect(mail.html).toMatch(/€(\u00a0|&nbsp;| )89/);
   await waitForMail((m) => m.type === 'intern_nieuwe_bestelling' && m.subject === mail.subject.replace('Bedankt voor je bestelling', 'Nieuwe betaalde bestelling'));
 });
 

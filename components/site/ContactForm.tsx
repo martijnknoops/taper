@@ -29,7 +29,7 @@ export function ContactForm() {
   );
   return (
     <form action={action} className="blk grid max-w-[560px] gap-1" noValidate>
-      <div aria-hidden="true" style={{ position: 'absolute', left: '-9999px' }}>
+      <div aria-hidden="true" data-layout-ignore style={{ position: 'absolute', left: '-9999px' }}>
         <label>
           Website <input name="website" tabIndex={-1} autoComplete="off" />
         </label>

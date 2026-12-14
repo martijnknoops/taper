@@ -208,6 +208,8 @@ test('pagina Zone 3, menu en startpagina', async ({ page }) => {
   test.skip(!ZONE3_ENABLED, 'Zone 3 is geparkeerd (lib/features.ts)');
   await page.goto('/');
   await expect(page.getByTestId('collecties').getByRole('link')).toHaveCount(2);
+  const menu = page.getByRole('button', { name: 'Menu' });
+  if (await menu.isVisible()) await menu.click();
   await page.getByRole('navigation', { name: 'Hoofdmenu' }).getByRole('link', { name: 'Zone 3' }).click();
   await expect(page).toHaveURL(/\/zone-3$/);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Zone 3');
@@ -264,6 +266,9 @@ test.describe('Zone 3 geparkeerd', () => {
     await page.goto('/');
     await expect(page.locator('a[href*="zone-3"]')).toHaveCount(0);
     await expect(page.getByTestId('collecties')).toHaveCount(0);
+    // Below 1024 px the main menu sits behind the "Menu" button (phase 12).
+    const menu = page.getByRole('button', { name: 'Menu' });
+    if (await menu.isVisible()) await menu.click();
     await expect(page.getByRole('navigation', { name: 'Hoofdmenu' }).getByRole('link', { name: 'Zone 2' })).toBeVisible();
   });
 

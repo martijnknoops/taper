@@ -38,7 +38,8 @@ export const metadata: Metadata = {
   ...(indexingAllowed(env()) ? {} : { robots: { index: false, follow: false } }),
 };
 
-export const viewport: Viewport = { themeColor: '#ffd400' };
+// viewport-fit=cover + env(safe-area-inset-*) in the CSS: nothing hides behind the notch or home bar on iPhones (phase 12).
+export const viewport: Viewport = { themeColor: '#ffd400', viewportFit: 'cover' };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   const shopLive = env().modes.shop === 'live';

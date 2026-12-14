@@ -127,12 +127,13 @@ export function priceBreakdown(p: ProductChoice, country: Country = 'BE', quanti
 }
 
 /** "€ 39" or "€ 39,50" (Dutch notation). */
+/** Non-breaking space between € and the amount, so "€ 5" never splits over two lines (phase 12). */
 export function formatEuro(cents: number): string {
   if (!Number.isInteger(cents)) throw new Error('Bedragen zijn altijd gehele eurocenten');
   const euros = Math.floor(Math.abs(cents) / 100);
   const rest = Math.abs(cents) % 100;
   const sign = cents < 0 ? '-' : '';
-  return `${sign}€ ${euros.toLocaleString('nl-BE')}${rest ? ',' + String(rest).padStart(2, '0') : ''}`;
+  return `${sign}€\u00a0${euros.toLocaleString('nl-BE')}${rest ? ',' + String(rest).padStart(2, '0') : ''}`;
 }
 
 /** Mollie wants a string with exactly two decimals, e.g. "39.00". Docs: https://docs.mollie.com/reference/create-payment */

@@ -113,6 +113,7 @@ export function Editor({ orderStop = null, etalage = false }: { orderStop?: stri
   const [aiBusy, setAiBusy] = useState(false);
   const [aiNotice, setAiNotice] = useState<string | null>(null);
   const [over, setOver] = useState(false);
+  const previewRef = useRef<HTMLDivElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
 
   // /maak?collectie=zone3 (from the Zone 3 page) starts in Zone 3. Read after mounting: the page itself stays static.
@@ -348,7 +349,7 @@ export function Editor({ orderStop = null, etalage = false }: { orderStop?: stri
         <div className="mt-7 grid items-start gap-[clamp(20px,3vw,48px)] lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
           <div className="lg:sticky lg:top-[84px]">
             <div className="grid place-items-center rounded-2xl bg-muur p-[clamp(18px,3.6vw,48px)]">
-              <div className={orientation === 'liggend' ? 'w-[min(100%,640px)]' : 'w-[min(100%,500px)]'} data-testid="poster-preview" data-orientation={orientation} data-collection={collection}>
+              <div ref={previewRef} className={orientation === 'liggend' ? 'w-[min(100%,640px)]' : 'w-[min(100%,500px)]'} data-testid="poster-preview" data-orientation={orientation} data-collection={collection}>
                 <Poster config={config} format={physical ? (product.format as Format) : '30x40'} frame={physical ? product.frame : 'geen'} label={`Voorbeeld van je poster: ${texts.title}`} />
               </div>
             </div>
@@ -438,8 +439,8 @@ export function Editor({ orderStop = null, etalage = false }: { orderStop?: stri
                 </span>
                 <small className="muted text-[13px]">{routeMode === 'meer' ? 'De bestanden worden' : 'Het bestand wordt'} alleen in je browser gelezen en nooit verstuurd of bewaard.</small>
               </label>
-              <p className="mt-2 text-sm">
-                <Link href="/je-route-exporteren" data-testid="hoe-bestand">
+              <p className="m-0 mt-1 text-sm">
+                <Link href="/je-route-exporteren" data-testid="hoe-bestand" className="inline-flex min-h-11 items-center">
                   Hoe krijg ik mijn bestand?
                 </Link>
               </p>
@@ -703,7 +704,7 @@ export function Editor({ orderStop = null, etalage = false }: { orderStop?: stri
             </section>
 
             {orderStop && <OrderStopNotice message={orderStop} />}
-            <div className="sticky bottom-0 flex flex-wrap items-center justify-between gap-4 rounded-[14px] border border-rule bg-card px-5 py-4 shadow-[0_-8px_24px_rgba(22,33,58,.06)]">
+            <div className="sticky bottom-[env(safe-area-inset-bottom)] flex flex-wrap items-center justify-between gap-4 rounded-[14px] border border-rule bg-card px-5 py-4 shadow-[0_-8px_24px_rgba(22,33,58,.06)]">
               <div>
                 <b className="whitespace-nowrap font-titel text-4xl leading-none" data-testid="prijs">
                   {priceCents === null ? 'Prijs volgt' : formatEuro(priceCents)}
@@ -713,6 +714,15 @@ export function Editor({ orderStop = null, etalage = false }: { orderStop?: stri
                     ? `${zone3On ? 'Zone 3' : 'Een poster'}${routeMode === 'meer' ? ' met meerdere routes' : ''}: ontwerpen kan al`
                     : (etalage ? 'voorlopige prijs, ' : '') + (physical ? 'incl. btw, levering in België inbegrepen' : 'digitale versie om zelf te printen')}
                 </small>
+                {/* Small screens: the poster scrolls out of view while you adjust it; one tap brings it back (phase 12). */}
+                <button
+                  type="button"
+                  className="btn btn-alt btn-sm mt-2 lg:hidden"
+                  data-testid="bekijk-poster"
+                  onClick={() => previewRef.current?.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })}
+                >
+                  Bekijk poster
+                </button>
               </div>
               <div className="grid justify-items-end gap-1">
                 {priceCents === null && physical ? (

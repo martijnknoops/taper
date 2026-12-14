@@ -31,7 +31,7 @@ export default function FormatenPage() {
         <div className="mt-10 grid gap-5 md:grid-cols-2">
           <div className="blk">
             <h2 className="text-[22px]">Formaat</h2>
-            <ul className="mt-3 grid gap-1 pl-5">
+            <ul className="mt-3 grid list-disc gap-1 pl-5">
               {Object.values(FORMATS).map((f) => (
                 <li key={f.label}>
                   {f.label} ({f.widthMm / 10} × {f.heightMm / 10} cm)
@@ -44,7 +44,7 @@ export default function FormatenPage() {
           </div>
           <div className="blk">
             <h2 className="text-[22px]">Papier</h2>
-            <ul className="mt-3 grid gap-1 pl-5">
+            <ul className="mt-3 grid list-disc gap-1 pl-5">
               <li>{PAPERS.mat.label}: zonder glans, rustig onder elk licht.</li>
               <li>
                 {PAPERS.zijdeglans.label}: met een lichte glans, {formatEuro(PRICES.zijdeglansSurcharge)} extra.
@@ -56,7 +56,7 @@ export default function FormatenPage() {
           </div>
           <div className="blk">
             <h2 className="text-[22px]">Lijsten</h2>
-            <ul className="mt-3 grid gap-1 pl-5">
+            <ul className="mt-3 grid list-disc gap-1 pl-5">
               {frames.map((f) => (
                 <li key={f} className="flex items-center gap-2">
                   <span className="sw" style={{ background: FRAMES[f].colour ?? undefined }} aria-hidden />
@@ -77,7 +77,7 @@ export default function FormatenPage() {
         </div>
 
         <h2 className="mt-10 text-[28px]">Wat je mag verwachten van de print</h2>
-        <ul className="mt-3 grid gap-2 pl-6 text-[17px]">
+        <ul className="mt-3 grid list-disc gap-2 pl-6 text-[17px]">
           <li>
             <strong>Scherp op elk formaat.</strong> Je poster gaat als vectorbestand naar de drukker: lijnen en letters worden niet wazig als
             ze groter worden.

@@ -4,7 +4,7 @@ import type { Cmp } from '@/lib/env';
 import { CookieSettingsLink } from './CookieSettingsLink';
 import { FOOTER_GROUPS } from './nav';
 
-const LINK = 'inline-flex min-h-[44px] items-center text-[#c3c9d4] no-underline hover:text-white md:min-h-0';
+const LINK = 'inline-flex min-h-11 items-center text-[#c3c9d4] no-underline hover:text-white lg:min-h-0';
 
 /** `cmp`: only set when GTM (and with it the cookie banner) is on; then the "Cookie-instellingen" link is shown. */
 export function Footer({ cmp = null }: { cmp?: Cmp | null }) {
@@ -18,7 +18,7 @@ export function Footer({ cmp = null }: { cmp?: Cmp | null }) {
           <p className="mt-3 text-[#c3c9d4]">Rust is ook training. Route-posters voor lopers, fietsers en zwemmers.</p>
         </div>
         {FOOTER_GROUPS.map((g) => (
-          <nav key={g.title} aria-label={g.title} className="grid content-start md:gap-2">
+          <nav key={g.title} aria-label={g.title} className="grid content-start lg:gap-2">
             <h2 className="mb-1 font-sans text-[13px] font-semibold uppercase tracking-[0.12em] text-white">{g.title}</h2>
             {g.links.map((l) => (
               <Link key={l.href} className={LINK} href={l.href}>
