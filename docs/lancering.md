@@ -33,9 +33,10 @@ Wat de etalage doet:
 - Testbanner "Testversie: er wordt nog niets verkocht" op elke pagina.
 - Editor werkt volledig; het verhaal komt uit het sjabloon (geen AI, geen serveraanroep). De knop toont
   "Bestellen kan binnenkort".
-- Wachtlijst en contactformulier zijn vervangen door "De wachtlijst opent binnenkort." en "Contact opnemen kan binnenkort."
-  (geen e-mailadres, tot je er een bevestigt).
-- `/bestellen`, `/bestelling/...`, `/wachtlijst/...`, `/beheer`, `/dev` en alle `/api`-routes (ook de webhooks) geven 404,
+- Het contactformulier is vervangen door "Contact opnemen kan binnenkort." (geen e-mailadres, tot je er een bevestigt).
+  De wachtlijst bestaat sinds fase 11 niet meer: `/wachtlijst` stuurt door naar de startpagina.
+- Zone 3 en meerdere routes werken in de editor; zolang hun prijs `TODO` is, staat er "Prijs volgt" zonder bestelknop.
+- `/bestellen`, `/bestelling/...`, `/beheer`, `/dev` en alle `/api`-routes (ook de webhooks) geven 404,
   en elke server-actie wordt geweigerd, ook bij een rechtstreeks verzoek.
 - De database wordt nooit geopend en er wordt niets op schijf geschreven. Analytics en Google Tag Manager blijven uit,
   wat `ANALYTICS_MODE` en `TRACKING_MODE` ook zeggen.
@@ -137,7 +138,8 @@ Wat de etalage doet:
 
 ## Wat al klaar en getest is (fase 1–7 en 9)
 
-- Website, wachtlijst met dubbele opt-in, contactformulier.
+- Website en contactformulier (de wachtlijst is in fase 11 verwijderd).
+- Zone 3 (hoogteprofiel in lijnen of ringen) en meerdere routes op één poster (fase 11); prijzen nog `TODO`.
 - Editor met GPX/FIT in de browser, privacyzone, AI-verhaal met cijfercontrole.
 - Bestellen, betalen (nep-Mollie), alle klantmails en interne mails.
 - Beheer met login, bestellingen, tijdlijn, acties, exports.

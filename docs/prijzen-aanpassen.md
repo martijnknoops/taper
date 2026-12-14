@@ -22,7 +22,12 @@ Nederland op € 6,95."_ De agent doet de rest en toont je een tabel met oud en 
    - posterprijzen (los en ingelijst): tussen € 10 en € 500;
    - verzendkosten en cadeauverpakking: tussen € 0 en € 50 (cadeauverpakking mag `null` zijn: nog niet te koop);
    - digitale versie: tussen € 1 en € 50, of `null` (nog niet te koop);
-   - meerprijs zijdeglans: tussen € 0 en € 50.
+   - meerprijs zijdeglans: tussen € 0 en € 50;
+   - Zone 3 (los en ingelijst, `PRICES.zone3`): zelfde grenzen als de posterprijzen (€ 10 tot € 500), of `null`;
+   - meerprijs meerdere routes (`PRICES.multiRouteSurcharge`): tussen € 0 en € 50, of `null`.
+
+   `null` betekent: nog niet te koop. De editor toont dan "Prijs volgt" zonder bestelknop, en de server weigert de
+   bestelling (`NotForSaleError`).
 
    Ligt een gevraagde prijs buiten die grenzen, stop dan en vraag Martijn eerst. De grenzen pas je alleen aan op
    uitdrukkelijke vraag van Martijn.
@@ -44,7 +49,19 @@ Deze blijven `TODO` tot Martijn ze kiest:
 
 - verzending naar Nederland (`PRICES.shipping.NL`, nu voorlopig `0` = inbegrepen);
 - cadeauverpakking (`PRICES.giftWrap`, nu `null`);
-- digitale versie (`PRICES.digital`, nu `null`).
+- digitale versie (`PRICES.digital`, nu `null`);
+- Zone 3, los en ingelijst, per formaat (`PRICES.zone3.poster` en `PRICES.zone3.framed`, nu `null`);
+- meerprijs voor meerdere routes op één poster (`PRICES.multiRouteSurcharge`, nu `null`).
+
+**Zodra Martijn een Zone 3-prijs of de meerprijs kiest**, moeten ook deze testregels mee, want die controleren nu dat
+de prijs nog open is:
+
+- `tests/unit/zone3.test.ts`: `expect(PRICES.zone3.poster['30x40']).toBeNull()` en de verwachting "Prijs volgt"
+  (de test wordt dan: de juiste prijs en een geslaagde bestelling);
+- `tests/unit/meerdere-routes.test.ts`: `expect(PRICES.multiRouteSurcharge).toBeNull()`;
+- `tests/e2e/zone3-routes.spec.ts`: `expectPriceToFollow(...)` op de plaatsen met Zone 3 of meerdere routes.
+
+Een poster met Zone 3 én meerdere routes kost dan de Zone 3-prijs plus de meerprijs (`priceBreakdown` toont beide regels).
 
 ## Waar prijzen voorkomen
 
@@ -54,7 +71,8 @@ of een prijsafspraak **letterlijk** en moeten bij een wijziging meegenomen worde
 | Plaats | Wat | Wanneer aanpassen |
 | --- | --- | --- |
 | `lib/pricing.ts` | alle bedragen | altijd |
-| `components/editor/Editor.tsx` | "incl. btw, levering in België inbegrepen" | als verzending naar België niet meer gratis is |
+| `components/editor/Editor.tsx` | "incl. btw, levering in België inbegrepen"; "Prijs volgt" bij `null` | als verzending naar België niet meer gratis is |
+| `components/site/PriceTable.tsx`, `app/(site)/zone-3/page.tsx` | Zone 3 en meerdere routes: "prijs volgt" of het bedrag | volgt automatisch |
 | `components/checkout/CheckoutForm.tsx`, `emails/OrderMails.tsx` | "inbegrepen" bij verzending als het bedrag 0 is | volgt automatisch |
 | `app/(site)/verzending-en-retour/page.tsx` | "België: inbegrepen in de prijs" + TODO Nederland | bij een verzendprijs (juridische tekst: Martijn beslist) |
 | `app/(site)/voorwaarden/page.tsx` | "België is inbegrepen" + TODO Nederland | idem |

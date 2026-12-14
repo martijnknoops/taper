@@ -498,7 +498,7 @@ function renderMultiMap(cfg: PosterConfig, pal: Palette, colour: (i: number) => 
           textEl(X(p), Y(p) + 6.5 * k, String(i + 1), BODY_BOLD, 18 * k, pal.paper, ' text-anchor="middle"'),
       );
     });
-  return out.join('');
+  return `<g data-multi="kaart" data-legs="${cfg.multi!.legs.length}">${out.join('')}</g>`;
 }
 
 /** Zone 2, stages in a grid: one small map per stage, each with its own scale, colour and label. */
@@ -528,7 +528,7 @@ function renderGrid(cfg: PosterConfig, pal: Palette, colour: (i: number) => stri
     out.push(textEl(cx + 26, cy + ch - labelH + 22, fitText(leg.name || `Etappe ${i + 1}`, BODY_BOLD, 22, cw - 26), BODY_BOLD, 22, pal.ink));
     out.push(textEl(cx, cy + ch - labelH + 52, fitText(value, BODY, 21, cw), BODY, 21, pal.ink, ' opacity="0.8"'));
   });
-  return out.join('');
+  return `<g data-multi="raster" data-legs="${cfg.multi!.legs.length}">${out.join('')}</g>`;
 }
 
 /** Small outline of the whole route (Zone 3 option), in the line colour or per leg. */

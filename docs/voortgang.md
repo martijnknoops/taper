@@ -216,3 +216,47 @@ Opdracht: `docs/opdrachten/fase-10-etalage.md`.
 
 **Open (voor jou)**
 - Vercel-project koppelen, de drie variabelen zetten, deployen en het domein koppelen (zie `docs/lancering.md`).
+
+## Fase 11: wachtlijst weg, Zone 3 en meerdere routes – klaar (14 december 2026)
+
+Opdracht: `docs/opdrachten/fase-11-zone3-meerdere-routes.md`. Branch: `fase-11-zone3-meerdere-routes` (niet op `main`).
+
+**Klaar**
+- **Wachtlijst en sokken verwijderd:** pagina's, formulier, mail, beheerpagina, export, `sign_up`-event, teksten in
+  footer, Zone 2, Cadeau, home en privacybeleid (concept). `/wachtlijst` en alles eronder geeft een 308 naar de
+  startpagina (zonder de oude code uit de link). Migratie `0002` wist de tabel en de wachtlijstmails; alleen lokaal
+  uitgevoerd. Het contactformulier is ongewijzigd.
+- **Zone 3:** het hoogteprofiel als kunst, in gestapelde lijnen (20 tot 80, standaard 40) of ringen; lichte of donkere
+  achtergrond; optioneel silhouet; versterking die alleen de tekening verandert. Melding bij een vlakke route; zonder
+  hoogtegegevens uitleg en een knop "Kies Zone 2" (ook de server weigert Zone 3 zonder hoogte). Nieuwe pagina `/zone-3`,
+  "Zone 3" in het menu en de footer, de twee collecties naast elkaar op de startpagina, `/zone-3` in de sitemap.
+- **Meerdere routes:** één of meerdere routes; onderdelen van één wedstrijd of etappes; tot 8 GPX- of FIT-bestanden;
+  een multisport-FIT wordt vanzelf gesplitst; per onderdeel naam, sport, volgorde (slepen, knoppen en pijltjestoetsen),
+  inkorten van begin of einde en verwijderen; wissels T1/T2 als de tijden het toelaten; elk onderdeel een eigen kleur;
+  etappes in Zone 2 op één kaart of in een raster. Het AI-verhaal krijgt de feiten per onderdeel en het totaal.
+- **Staand of liggend** voor elke poster; het printbestand volgt de keuze.
+- **Prijzen:** Zone 3 en de meerprijs voor meerdere routes zijn `null` (TODO). De editor toont "Prijs volgt" zonder
+  bestelknop, de bestelpagina weigert, de server weigert.
+- **Docs:** `docs/beslissingen.md` (FIT, Gelato liggend, puntengrens, kleuren, eerlijk schalen, wissels, totale tijd,
+  privacyzone, afwijking van de briefing), `docs/prijzen-aanpassen.md` (nieuwe grenzen, open prijzen, testregels die
+  mee moeten), `docs/lancering.md`.
+
+**Getest**
+- Vitest: 196 tests groen (was 149), o.a. wachtlijst-weg (zoektest, 308, migratie op PGlite), FIT-splitsing, namen,
+  volgorde, wissels, totalen, puntengrens en servervalidatie, privacyzone per kant, zwemafvlakking, Zone 3 (hoogte,
+  vlak, eerlijke schaal, versterking zonder invloed op de cijfers, 80 lijnen onder 150 ms), kleurcontrast, liggend
+  printbestand (PDF-afmetingen), geen overloop bij alle varianten, verhaalcontrole met meerdere routes, prijsgrenzen.
+- Playwright: nieuwe `tests/e2e/zone3-routes.spec.ts` (8 tests) op desktop, mobiel, etalage-desktop en etalage-mobiel:
+  triatlon als drie bestanden en als één FIT, wissels, toetsenbordvolgorde, etappes in raster en op één kaart, Zone 3 in
+  beide stijlen, vlakke route en zonder hoogte, staand en liggend, "Prijs volgt" zonder bestelknop, geen enkel verzoek
+  met (een stuk van) een ruw bestand, de pagina `/zone-3` en de startpagina. De 308 voor de wachtlijst zit in
+  `website.spec` en `etalage.spec`.
+- Volledige run op de eindstand: 183 Playwright-tests groen, 19 bewust overgeslagen (desktop, mobiel, tracking en de
+  etalagebuild). In een eerdere run viel de trackingserver één keer weg onder de belasting (7 tests zonder antwoord);
+  apart en in de laatste volledige run waren ze groen.
+- `npx next build` slaagt; typecheck en lint schoon.
+
+**Open (voor jou)**
+- Prijzen kiezen voor Zone 3 (30 × 40 en 50 × 70, los en ingelijst) en de meerprijs voor meerdere routes.
+- Bij Gelato navragen of een liggende poster een apart product is; de 16 sleutels `…-liggend` zijn `TODO`.
+- De branch pushen en de Vercel-preview bekijken.
