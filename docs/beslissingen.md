@@ -427,3 +427,40 @@ Ontwerpen kan, bestellen niet: "Prijs volgt" zonder bestelknop, en de server wei
 **2026-12-14: Afwijking van de briefing.**
 De briefing (`docs/briefing-taper-zone2.md`) noemt een wachtlijst met e-mailadressen en sokken als tweede product. Beide
 zijn op vraag van Martijn verwijderd (opdracht fase 11). De briefing zelf is niet aangepast.
+
+## Fase 11b: Zone 3 geparkeerd
+
+**2026-12-14: Zone 3 is geparkeerd: de code blijft, niets is zichtbaar of te gebruiken (besluit Martijn).**
+Waarom: Zone 3 met hoogtelijnen overtuigde niet ("het maakt het allemaal wat onduidelijk"). Een latere Zone 3 kan een
+andere vorm krijgen (bv. een stadskaart). Wat blijft: wachtlijst en sokken weg, meerdere routes in Zone 2 (onderdelen en
+etappes, één kaart en raster), staand en liggend.
+
+**2026-12-14: Eén schakelaar in de code: `ZONE3_ENABLED = false` in `lib/features.ts`.**
+Waarom geen omgevingsvariabele: het is een productkeuze, geen instelling per omgeving; een wijziging gaat via Git en
+review. Met de schakelaar uit:
+- `/zone-3` geeft 404 (zonder titel of beschrijving), en staat niet in het menu, de footer, de sitemap of op de startpagina;
+- de prijstabel vermeldt Zone 3 niet;
+- de editor toont geen keuze van collectie (sectie "2. Stijl"); `?collectie=zone3` wordt genegeerd en een opgeslagen
+  ontwerp met `collection: 'zone3'` wordt een gewoon Zone 2-ontwerp (`lib/poster/collection.ts`);
+- de server weigert een bestelling met `zone3` ("Deze collectie kan je niet bestellen."), ook als er ooit een prijs is.
+
+De Zone 3-code en -tests blijven. `tests/unit/zone3.test.ts` en `tests/unit/print-fase11.test.ts` zetten de schakelaar
+binnen de test aan (`vi.mock`), zodat ze niet verouderen. `tests/unit/zone3-geparkeerd.test.ts` en de Playwright-groep
+"Zone 3 geparkeerd" bewijzen dat met de schakelaar uit niets bereikbaar of zichtbaar is. De Zone 3-tests in Playwright
+lopen alleen met de schakelaar aan en worden nu overgeslagen.
+
+**Zone 3 later weer aanzetten:** zet `ZONE3_ENABLED` op `true` in `lib/features.ts`, kies de prijzen (zie
+`docs/prijzen-aanpassen.md`), draai alle tests (de Zone 3-tests in Playwright lopen dan weer mee, de tests voor de
+geparkeerde stand worden overgeslagen) en bekijk de preview. Wil je een andere vorm (bv. een stadskaart), dan vervang je
+de tekening in `lib/poster/render.ts` (`renderRidges` en `renderRings`) en de teksten op `app/(site)/zone-3/page.tsx`.
+
+**2026-12-14: Twee oudere Zone 2-onderdelen gebruiken dezelfde woorden en blijven staan.**
+De zoektest op "Zone 3", "zone-3", "zone3" en "hoogtelijn" vond twee dingen die al sinds fase 2 en 3 bestaan en niets met
+de Zone 3-collectie te maken hebben:
+- de grafiek met hartslagzones op `/zone-2` (Zone 1 tot 5), die uitlegt wat Zone 2 is (uit de briefing);
+- de kaartachtergrond "Hoogtelijnen" (contourlijnen) in de editor, een optie van Zone 2.
+
+Weghalen zou Zone 2 veranderen. De zoektest knipt precies die twee elementen uit en faalt als ze verdwijnen of als er
+ergens anders een vermelding opduikt. Script-inhoud (de gegevens van React voor de browser) en `<template>`-tags worden
+niet doorzocht, omdat een bezoeker die niet ziet. Alternatief: de kaartachtergrond hernoemen naar "Contourlijnen" (kan
+later, als Martijn dat wil).

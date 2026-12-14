@@ -260,3 +260,24 @@ Opdracht: `docs/opdrachten/fase-11-zone3-meerdere-routes.md`. Branch: `fase-11-z
 - Prijzen kiezen voor Zone 3 (30 × 40 en 50 × 70, los en ingelijst) en de meerprijs voor meerdere routes.
 - Bij Gelato navragen of een liggende poster een apart product is; de 16 sleutels `…-liggend` zijn `TODO`.
 - De branch pushen en de Vercel-preview bekijken.
+
+## Fase 11b: Zone 3 geparkeerd – klaar (14 december 2026)
+
+Opdracht: `docs/opdrachten/fase-11b-zone3-parkeren.md`. Zelfde branch: `fase-11-zone3-meerdere-routes`.
+
+**Klaar**
+- Schakelaar `ZONE3_ENABLED = false` in `lib/features.ts` (in code, geen omgevingsvariabele).
+- Met de schakelaar uit: `/zone-3` geeft 404; geen Zone 3 in menu, footer, sitemap, startpagina of prijstabel; de
+  editor toont geen keuze van collectie en valt altijd terug op Zone 2 (ook bij `?collectie=zone3` of een opgeslagen
+  Zone 3-ontwerp); de server weigert een bestelling met `zone3`.
+- Meerdere routes (onderdelen en etappes, één kaart en raster) en staand/liggend werken zoals in fase 11.
+- Docs: `docs/beslissingen.md` (besluit, schakelaar, hoe weer aanzetten, twee Zone 2-uitzonderingen in de zoektest),
+  `docs/prijzen-aanpassen.md` (Zone 3-prijzen pas relevant als Zone 3 terugkomt), `docs/lancering.md`.
+
+**Getest**
+- Vitest: 205 tests groen. Nieuw: `tests/unit/zone3-geparkeerd.test.ts` (server weigert Zone 3, ook met meerdere routes;
+  Zone 2 staand en liggend wordt aanvaard; terugval naar Zone 2 voor links en opgeslagen ontwerpen; geen menu-item of
+  sitemap-regel). De bestaande Zone 3-tests draaien met de schakelaar aan en slagen.
+- Playwright (desktop, mobiel, etalage-desktop, etalage-mobiel): `/zone-3` geeft 404; zoektest op de HTML van alle
+  publieke pagina's; geen links naar Zone 3; editor zonder collectiekeuze, ook via `?collectie=zone3`; meerdere routes en
+  staand/liggend werken nog. De Zone 3-tests worden overgeslagen zolang de schakelaar uit staat.
