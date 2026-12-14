@@ -13,7 +13,6 @@ import {
   generateLeadEvent,
   posterItem,
   purchaseEvent,
-  signUpEvent,
   viewItemEvent,
 } from '@/lib/tracking/datalayer';
 import { claimPurchaseEvent } from '@/lib/tracking/service';
@@ -117,8 +116,7 @@ describe('dataLayer-builders', () => {
     });
   });
 
-  it('sign_up en generate_lead zonder gegevens van de bezoeker', () => {
-    expect(signUpEvent()).toEqual({ event: 'sign_up', method: 'wachtlijst' });
+  it('generate_lead zonder gegevens van de bezoeker', () => {
     expect(generateLeadEvent()).toEqual({ event: 'generate_lead', lead_source: 'wedstrijden_en_clubs' });
   });
 });
@@ -177,7 +175,7 @@ describe('dataLayer: nooit persoonsgegevens', () => {
   });
 
   it('alle andere events bevatten evenmin persoonsgegevens', () => {
-    const all = [viewItemEvent(framed, 8900), beginCheckoutEvent(framed, 8900), addShippingInfoEvent(framed, 8900), addPaymentInfoEvent(framed, 8900), signUpEvent(), generateLeadEvent()];
+    const all = [viewItemEvent(framed, 8900), beginCheckoutEvent(framed, 8900), addShippingInfoEvent(framed, 8900), addPaymentInfoEvent(framed, 8900), generateLeadEvent()];
     for (const e of all) {
       const json = JSON.stringify(e);
       for (const s of SECRETS) expect(json).not.toContain(s);

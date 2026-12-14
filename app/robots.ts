@@ -15,7 +15,7 @@ export default function robots(): MetadataRoute.Robots {
   const base = e.NEXT_PUBLIC_SITE_URL.replace(/\/$/, '');
   if (!indexingAllowed(e)) return { rules: { userAgent: '*', allow: '/' } };
   return {
-    rules: { userAgent: '*', allow: '/', disallow: ['/beheer', '/dev', '/api', '/bestelling', '/bestellen', '/wachtlijst'] },
+    rules: { userAgent: '*', allow: '/', disallow: ['/beheer', '/dev', '/api', '/bestelling', '/bestellen'] },
     sitemap: `${base}/sitemap.xml`,
   };
 }

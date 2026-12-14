@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, gte, ilike, lt, or, sql, type SQL } from 'drizzle-orm';
 import { getDb } from '@/db/client';
-import { contactRequests, emailLog, orderEvents, orderItems, orders, payments, printJobs, waitlist } from '@/db/schema';
+import { contactRequests, emailLog, orderEvents, orderItems, orders, payments, printJobs } from '@/db/schema';
 import { isOrderStatus, type OrderStatus } from '@/lib/orders/status';
 
 export interface OrderFilter {
@@ -71,11 +71,6 @@ export async function getEmail(id: string) {
   const db = await getDb();
   const [row] = await db.select().from(emailLog).where(eq(emailLog.id, id));
   return row ?? null;
-}
-
-export async function listWaitlist() {
-  const db = await getDb();
-  return db.select().from(waitlist).orderBy(desc(waitlist.createdAt));
 }
 
 export async function listContacts() {

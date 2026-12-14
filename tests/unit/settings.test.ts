@@ -40,7 +40,7 @@ describe('instellingen: validatie', () => {
   it('link alleen https:// of intern', () => {
     const ok = (link: string) => noticeSchema.safeParse({ enabled: true, text: 'Nieuws', link }).success;
     expect(ok('https://taper.be/zone-2')).toBe(true);
-    expect(ok('/zone-2#wachtlijst')).toBe(true);
+    expect(ok('/zone-2#collectie')).toBe(true);
     expect(ok('')).toBe(true);
     expect(ok('http://taper.be')).toBe(false);
     expect(ok('javascript:alert(1)')).toBe(false);

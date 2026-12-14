@@ -1,6 +1,5 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { Waitlist } from '@/components/site/Waitlist';
 import { PRICES, formatEuro } from '@/lib/pricing';
 
 export const metadata: Metadata = { title: 'Cadeau', description: 'Geef iemand zijn race cadeau: een Taper-poster met route, cijfers en verhaal.' };
@@ -30,12 +29,10 @@ export default function CadeauPage() {
             <h3 className="mb-2.5 text-2xl">Zonder bestand: de cadeaubon</h3>
             <p>
               Met een cadeaubon maakt de sporter de poster zelf, met de eigen route en het eigen verhaal. De cadeaubon komt er binnenkort.
-              Laat je e-mailadres achter, dan hoor je het als eerste.
             </p>
             <p className="muted text-sm">
               Waarde: de prijs van de gekozen poster, bv. {formatEuro(PRICES.framed['30x40'])} voor 30 × 40 ingelijst.
             </p>
-            <Waitlist source="cadeau" compact text="Laat het me weten als de cadeaubon er is." />
           </div>
         </div>
         <div className="mt-6 grid gap-6 md:grid-cols-3">

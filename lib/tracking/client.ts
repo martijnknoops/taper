@@ -16,7 +16,7 @@ function dataLayer(): DataLayer | null {
 
 /** True when this exact one-time event is already in the dataLayer of this page (browser-side guard). */
 function alreadyPushed(dl: DataLayer, e: TrackingEvent): boolean {
-  if (e.event !== 'purchase' && e.event !== 'sign_up' && e.event !== 'generate_lead') return false;
+  if (e.event !== 'purchase' && e.event !== 'generate_lead') return false;
   return dl.some((x) => {
     if (x.event !== e.event) return false;
     if (e.event !== 'purchase') return true;

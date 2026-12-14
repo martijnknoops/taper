@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { linkFrom, outbox, uniqueEmail, waitForMail } from './helpers';
+import { outbox, uniqueEmail, waitForMail } from './helpers';
 
 const PAGES: [string, RegExp][] = [
   ['/', /Jouw race, aan de muur/],
@@ -42,31 +42,21 @@ test('geen verzonnen claims: geen reviews, sterren of klantenaantallen', async (
   for (const word of ['review', 'sterren', 'trustpilot', 'tevreden klanten', 'best verkocht']) expect(body).not.toContain(word);
 });
 
-test('wachtlijst: inschrijven, mail in de outbox, bevestigen via de link', async ({ page }) => {
-  const email = uniqueEmail('wachtlijst');
-  await page.goto('/zone-2');
-  const box = page.getByTestId('wachtlijst-zone-2');
-  await box.getByLabel('E-mailadres').fill(email);
-  await box.getByRole('button', { name: 'Inschrijven' }).click();
-  await expect(box.getByRole('status')).toContainText('check je mailbox');
-
-  const mail = await waitForMail((m) => m.to === email && m.type === 'wachtlijst_bevestiging');
-  expect(mail.text.toLowerCase()).toContain('afmelden');
-  const confirmUrl = linkFrom(mail.html, '/wachtlijst/bevestig?token=');
-  linkFrom(mail.html, '/wachtlijst/afmelden?token='); // afmeldlink staat in de mail
-
-  await page.goto(confirmUrl);
-  await expect(page.getByText(email)).toBeVisible();
-  await page.getByRole('button', { name: 'Ja, schrijf me in' }).click();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Je staat op de lijst');
-});
-
-test('wachtlijst: ongeldig adres geeft een foutmelding', async ({ page }) => {
-  await page.goto('/');
-  const box = page.getByTestId('wachtlijst-home');
-  await box.getByLabel('E-mailadres').fill('geen-adres');
-  await box.getByRole('button', { name: 'Inschrijven' }).click();
-  await expect(box.getByRole('alert')).toContainText('geldig e-mailadres');
+test('de wachtlijst bestaat niet meer: /wachtlijst en oude links sturen met 308 door naar de startpagina', async ({ page, request }) => {
+  for (const url of ['/wachtlijst', '/wachtlijst/bevestig?token=abc', '/wachtlijst/afmelden?token=abc']) {
+    const res = await request.get(url, { maxRedirects: 0 });
+    expect(res.status(), url).toBe(308);
+    expect(new URL(res.headers()['location']!, 'http://x').pathname + new URL(res.headers()['location']!, 'http://x').search).toBe('/');
+  }
+  await page.goto('/wachtlijst/bevestig?token=abc');
+  await expect(page).toHaveURL(/\/$/);
+  for (const p of ['/', '/zone-2', '/cadeau']) {
+    await page.goto(p);
+    await expect(page.getByRole('button', { name: 'Inschrijven' })).toHaveCount(0);
+    const body = (await page.locator('body').innerText()).toLowerCase();
+    expect(body).not.toContain('wachtlijst');
+    expect(body).not.toContain('sok');
+  }
 });
 
 test('contactformulier voor wedstrijden: interne mail, geen automatisch antwoord', async ({ page }) => {

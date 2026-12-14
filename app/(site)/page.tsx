@@ -1,6 +1,5 @@
 import Link from 'next/link';
 import { Poster } from '@/components/poster/Poster';
-import { Waitlist } from '@/components/site/Waitlist';
 import { PriceTable } from '@/components/site/PriceTable';
 import { demoPosterConfig } from '@/lib/poster/demo-config';
 
@@ -119,7 +118,13 @@ export default function HomePage() {
             <h2>Prijzen</h2>
             <PriceTable />
           </div>
-          <Waitlist source="home" />
+          <div className="blk">
+            <h3 className="mb-2 text-[26px]">Klaar om te beginnen?</h3>
+            <p className="muted">Upload je route en je ziet je poster meteen. Bestellen doe je pas als alles klopt.</p>
+            <Link className="btn mt-4" href="/maak">
+              Maak je poster
+            </Link>
+          </div>
         </div>
       </section>
     </>

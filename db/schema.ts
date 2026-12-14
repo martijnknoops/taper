@@ -124,7 +124,6 @@ export const emailLog = pgTable(
   {
     id: uuid('id').primaryKey().defaultRandom(),
     orderId: uuid('order_id').references(() => orders.id, { onDelete: 'set null' }),
-    waitlistId: uuid('waitlist_id').references(() => waitlist.id, { onDelete: 'set null' }),
     contactRequestId: uuid('contact_request_id').references(() => contactRequests.id, { onDelete: 'set null' }),
     type: text('type').notNull(),
     recipient: text('recipient').notNull(),
@@ -132,7 +131,7 @@ export const emailLog = pgTable(
     /** wachtrij | verzonden | mock | fout */
     status: text('status').notNull(),
     providerId: text('provider_id'),
-    /** One mail per (order|waitlist, type) unless an admin explicitly resends. */
+    /** One mail per (order, type) unless an admin explicitly resends. */
     idempotencyKey: text('idempotency_key').notNull(),
     error: text('error'),
     /** Rendered HTML + text, kept only in mock mode for the preview in /beheer. */
@@ -161,26 +160,6 @@ export const orderEvents = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index('order_events_order_idx').on(t.orderId, t.createdAt)],
-);
-
-export const waitlist = pgTable(
-  'waitlist',
-  {
-    id: uuid('id').primaryKey().defaultRandom(),
-    email: text('email').notNull(),
-    source: text('source').notNull(),
-    consentText: text('consent_text').notNull(),
-    confirmToken: text('confirm_token').notNull(),
-    unsubscribeToken: text('unsubscribe_token').notNull(),
-    confirmedAt: timestamp('confirmed_at', { withTimezone: true }),
-    unsubscribedAt: timestamp('unsubscribed_at', { withTimezone: true }),
-    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-  },
-  (t) => [
-    uniqueIndex('waitlist_email_idx').on(t.email),
-    uniqueIndex('waitlist_confirm_idx').on(t.confirmToken),
-    uniqueIndex('waitlist_unsub_idx').on(t.unsubscribeToken),
-  ],
 );
 
 export const contactRequests = pgTable('contact_requests', {
@@ -269,6 +248,5 @@ export type Payment = typeof payments.$inferSelect;
 export type PrintJob = typeof printJobs.$inferSelect;
 export type EmailLogRow = typeof emailLog.$inferSelect;
 export type OrderEvent = typeof orderEvents.$inferSelect;
-export type WaitlistRow = typeof waitlist.$inferSelect;
 export type ContactRequest = typeof contactRequests.$inferSelect;
 export type SettingsEvent = typeof settingsEvents.$inferSelect;

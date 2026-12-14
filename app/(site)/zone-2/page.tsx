@@ -1,7 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Poster } from '@/components/poster/Poster';
-import { Waitlist } from '@/components/site/Waitlist';
 import { demoPosterConfig } from '@/lib/poster/demo-config';
 import { PRICES, formatEuro } from '@/lib/pricing';
 
@@ -53,7 +52,7 @@ export default function Zone2Page() {
       <section className="band pt-0">
         <div className="wrap">
           <h2>De collectie</h2>
-          <div className="mt-7 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mt-7 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             <Product title="Poster 30 × 40" text={`${formatEuro(PRICES.poster['30x40'])}, ingelijst ${formatEuro(PRICES.framed['30x40'])}`}>
               <div className="w-[120px]">
                 <Poster config={mini1} />
@@ -70,22 +69,7 @@ export default function Zone2Page() {
                 <path d="M40 28v24M30 44l10 10 10-10" fill="none" stroke="#e6b800" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
             </Product>
-            <Product title="Zone 2-sokken" text="Binnenkort als beperkte pre-order. Zet je op de wachtlijst." soon href="#wachtlijst" cta="Wachtlijst">
-              <svg width="80" height="80" viewBox="0 0 80 80" aria-hidden="true">
-                <path d="M30 8h22v34l14 14c4 4 2 14-8 14H34c-6 0-10-4-10-10V8z" fill="none" stroke="currentColor" strokeWidth="3" strokeLinejoin="round" />
-                <path d="M30 18h22" stroke="#e6b800" strokeWidth="4" />
-              </svg>
-            </Product>
           </div>
-        </div>
-      </section>
-      <section className="band bg-card" id="wachtlijst">
-        <div className="wrap">
-          <Waitlist
-            source="zone-2"
-            title="De eerste sokken-drop"
-            text="De Zone 2-sokken komen als beperkte pre-order: je bestelt vooraf, en we laten precies zoveel paar maken als er besteld zijn. Wie op de lijst staat, hoort het als eerste."
-          />
         </div>
       </section>
     </>

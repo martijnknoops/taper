@@ -322,3 +322,26 @@ standaardwaarden en hoeft niets per bezoek opgebouwd te worden. Snel en goedkoop
 **2026-12-12: Derde testserver: productiebuild in etalagemodus (poort 3102, `.data/e2e-etalage` zonder schrijfrechten,
 bouwmap `.next/e2e-etalage`).** Op die server staan `ANALYTICS_MODE` en `TRACKING_MODE` bewust op `live`, om te bewijzen
 dat de etalage ze negeert. De bouw duurt ongeveer een minuut extra per testrun.
+
+## Fase 11: wachtlijst weg, Zone 3 en meerdere routes
+
+**2026-12-14: Werk op de branch `fase-11-zone3-meerdere-routes`, niet op `main`.**
+Waarom: een push naar `main` gaat sinds fase 10 meteen live. Martijn pusht de branch, bekijkt de Vercel-preview en voegt
+samen.
+
+**2026-12-14: De wachtlijst en de sokken zijn volledig verwijderd (besluit Martijn).**
+Pagina's, formulier, server-actie, service, mail en mailtype, beheerpagina en CSV-export, het `sign_up`-event, de
+vermeldingen in robots, privacybeleid (concept), footer, Zone 2, Cadeau en home. Op de home staat naast de prijzen nu een
+korte oproep "Klaar om te beginnen?" met een knop naar de editor. Een zoektest (`tests/unit/wachtlijst-weg.test.ts`) faalt
+zodra "wachtlijst", "waitlist", "sign_up" of "sok" weer opduikt in `app/`, `components/`, `lib/` of `emails/`.
+
+**2026-12-14: `/wachtlijst` en alles eronder geeft een 308 naar de startpagina, via `proxy.ts`.**
+Waarom niet via `redirects()` in `next.config.ts`: die neemt de querystring mee, en oude links bevatten een
+bevestigings- of afmeldcode (`?token=...`). Zo komt die code niet op de startpagina of in statistieken terecht. Werkt in
+winkel- en etalagemodus. Alternatief: een gewone 404 (maar er kunnen nog links in mails rondgaan).
+
+**2026-12-14: Migratie `0002_fase11_wachtlijst_weg` met de hand bijgestuurd.**
+`drizzle-kit generate` liet eerst de tabel vallen (`CASCADE`) en daarna de koppeling, die dan al weg is. De migratie wist nu
+eerst de mails die alleen bij de wachtlijst horen (type `wachtlijst_bevestiging`, of met alleen een wachtlijst-id), dan de
+kolom `email_log.waitlist_id`, dan de tabel. Getest op een lege PGlite-database met testrijen. Alleen lokaal uitgevoerd; op
+Supabase bestaat nog geen database.

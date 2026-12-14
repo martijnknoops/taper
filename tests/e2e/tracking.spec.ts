@@ -164,25 +164,14 @@ for (const [choice, status] of [
   });
 }
 
-test('wachtlijst bevestigd geeft sign_up, contactformulier geeft generate_lead', async ({ page }) => {
+test('contactformulier geeft generate_lead, zonder gegevens van de bezoeker', async ({ page }) => {
   await blockTrackers(page);
   await recordDataLayer(page);
-  const email = uniqueEmail('lijst');
-  await page.goto('/');
-  const form = page.getByTestId('wachtlijst-home');
-  await form.getByLabel('E-mailadres').fill(email);
-  await form.getByRole('button', { name: 'Inschrijven' }).click();
-  await expect(form.getByRole('status')).toBeVisible();
-  const mail = await waitForMail((m) => m.to === email, 10_000, TRACKING_OUTBOX);
-  await page.goto(linkFrom(mail.html, '/wachtlijst/bevestig'));
-  await page.getByRole('button', { name: 'Ja, schrijf me in' }).click();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Je staat op de lijst');
-  await expect.poll(async () => (await loggedEvents(page)).filter((e) => e.event === 'sign_up')).toEqual([{ event: 'sign_up', method: 'wachtlijst' }]);
-
+  const email = uniqueEmail('club');
   await page.goto('/wedstrijden');
   await page.getByLabel('Je naam').fill('Geheime Organisator');
   await page.getByLabel('Wedstrijd of club').fill('Testclub');
-  await page.getByLabel('E-mailadres').fill(uniqueEmail('club'));
+  await page.getByLabel('E-mailadres').fill(email);
   await page.getByRole('button', { name: 'Neem contact op' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'goed aangekomen' })).toBeVisible();
   await expect.poll(async () => (await loggedEvents(page)).filter((e) => e.event === 'generate_lead')).toEqual([{ event: 'generate_lead', lead_source: 'wedstrijden_en_clubs' }]);

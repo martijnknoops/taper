@@ -6,8 +6,8 @@ export const metadata: Metadata = { title: 'Privacybeleid (concept)' };
 
 export default function PrivacyPage() {
   return (
-    <LegalPage title="Privacybeleid" updated="12 december 2026">
-      <p>We verzamelen zo weinig mogelijk gegevens en gebruiken ze alleen om je poster te maken, te versturen en je te informeren als je dat wil.</p>
+    <LegalPage title="Privacybeleid" updated="14 december 2026">
+      <p>We verzamelen zo weinig mogelijk gegevens en gebruiken ze alleen om je poster te maken en te versturen.</p>
 
       <H>1. Verantwoordelijke</H>
       <CompanyDetails />
@@ -27,10 +27,6 @@ export default function PrivacyPage() {
         <li>
           <strong>Bestelling:</strong> naam, e-mail, factuur- en leveradres, optioneel telefoon, cadeauboodschap en je posterontwerp. Om je
           bestelling uit te voeren (uitvoering van de overeenkomst) en voor onze boekhouding (wettelijke plicht).
-        </li>
-        <li>
-          <strong>Wachtlijst:</strong> e-mail, waar je je inschreef, wanneer, en de toestemmingstekst. Alleen met je toestemming (dubbele
-          bevestiging); afmelden kan altijd via de link in elke mail.
         </li>
         <li>
           <strong>Contactformulier wedstrijden en clubs:</strong> naam, organisatie, e-mail en je bericht, om je te antwoorden.
@@ -76,7 +72,6 @@ export default function PrivacyPage() {
         <li>
           Bestellingen: <Todo>bewaartermijn, bv. zolang de boekhoudplicht duurt</Todo>
         </li>
-        <li>Wachtlijst: tot je je afmeldt; onbevestigde inschrijvingen <Todo>termijn</Todo></li>
         <li>
           Contactaanvragen: <Todo>termijn</Todo>
         </li>

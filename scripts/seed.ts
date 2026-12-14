@@ -1,11 +1,11 @@
 /**
- * Local test data: one order in every status, plus waitlist and contact requests.
+ * Local test data: one order in every status, plus contact requests.
  * ONLY for the local PGlite database. Empties the local tables first.
  * All names, addresses and routes are invented.
  */
 import { sql } from 'drizzle-orm';
 import { closeDb, getDb } from '@/db/client';
-import { contactRequests, orderEvents, orderItems, orders, payments, waitlist, type Address } from '@/db/schema';
+import { contactRequests, orderEvents, orderItems, orders, payments, type Address } from '@/db/schema';
 import { env } from '@/lib/env';
 import { nextOrderNumber } from '@/lib/orders/service';
 import { ORDER_STATUSES, PAID_STATUSES, type OrderStatus } from '@/lib/orders/status';
@@ -57,7 +57,7 @@ export async function seed() {
   if (env().modes.database !== 'pglite') throw new Error('De seed werkt alleen op de lokale PGlite-database.');
   const db = await getDb();
   await db.execute(
-    sql`TRUNCATE orders, order_items, payments, print_jobs, email_log, order_events, waitlist, contact_requests, order_counters, rate_limits, page_views, mock_payments RESTART IDENTITY CASCADE`,
+    sql`TRUNCATE orders, order_items, payments, print_jobs, email_log, order_events, contact_requests, order_counters, rate_limits, page_views, mock_payments RESTART IDENTITY CASCADE`,
   );
 
   const base = new Date('2026-11-02T09:00:00Z').getTime();
@@ -130,11 +130,6 @@ export async function seed() {
     }
   }
 
-  await db.insert(waitlist).values([
-    { email: 'wachtlijst1@voorbeeld.test', source: 'zone-2', consentText: 'seed', confirmToken: randomToken(), unsubscribeToken: randomToken(), confirmedAt: new Date(base) },
-    { email: 'wachtlijst2@voorbeeld.test', source: 'home', consentText: 'seed', confirmToken: randomToken(), unsubscribeToken: randomToken() },
-    { email: 'wachtlijst3@voorbeeld.test', source: 'footer', consentText: 'seed', confirmToken: randomToken(), unsubscribeToken: randomToken(), confirmedAt: new Date(base), unsubscribedAt: new Date(base + 86400000) },
-  ]);
   await db.insert(contactRequests).values({
     name: 'Testorganisator',
     organisation: 'Voorbeeldloop vzw',
@@ -149,7 +144,7 @@ export async function seed() {
 if (process.argv[1]?.endsWith('seed.ts')) {
   seed()
     .then(async (n) => {
-      console.log(`Seed klaar: ${n} testbestellingen (één per status), wachtlijst en contactaanvragen.`);
+      console.log(`Seed klaar: ${n} testbestellingen (één per status) en contactaanvragen.`);
       await closeDb();
     })
     .catch((e) => {
