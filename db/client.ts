@@ -63,6 +63,8 @@ async function createPostgres(url: string): Promise<DbState> {
 
 function createPglite(): DbState {
   const e = env();
+  // Vercel has no writable disk (phase 12): never fall back to a local database there.
+  if (e.platform.vercel) throw new Error('Geen database: DATABASE_URL ontbreekt (op Vercel is er geen lokale database).');
   const inMemory = process.env.TAPER_DB === 'memory';
   const dir = path.join(e.dataDir, 'pglite');
   if (!inMemory) {

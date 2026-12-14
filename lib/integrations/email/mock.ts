@@ -8,11 +8,23 @@ export function outboxDir(): string {
   return path.join(env().dataDir, 'outbox');
 }
 
-/** Mails never leave the machine: they are written to .data/outbox/ (and logged in email_log). */
+/**
+ * Local copies in .data/outbox/ (used by the end-to-end tests). Never on Vercel: there is no writable disk (phase 12).
+ */
+export function outboxFilesEnabled(): boolean {
+  return !env().platform.vercel;
+}
+
+/**
+ * Mails never leave the machine. The rendered mail (HTML + text) is always stored in the database (email_log, see
+ * lib/email/send.ts) and shown in /beheer → Uitgaande mails; that works on Vercel too. Locally a copy also goes to
+ * .data/outbox/.
+ */
 export const mockEmailProvider: EmailProvider = {
   mode: 'mock',
   async send(mail: OutgoingEmail) {
     const id = `mock_${Date.now()}_${randomBytes(4).toString('hex')}`;
+    if (!outboxFilesEnabled()) return { id };
     const dir = outboxDir();
     await fs.mkdir(dir, { recursive: true });
     const base = `${new Date().toISOString().replace(/[:.]/g, '-')}_${mail.type}_${id}`;

@@ -65,6 +65,16 @@ const schema = z.object({
   TRACKING_MODE: z.preprocess(emptyToUndefined, z.enum(['off', 'live']).catch('off').default('off')),
   NEXT_PUBLIC_GTM_ID: optionalString,
   NEXT_PUBLIC_CMP: optionalString,
+
+  // Vercel system variables (set by Vercel itself, never by hand). Docs:
+  // https://vercel.com/docs/environment-variables/system-environment-variables
+  // https://vercel.com/docs/deployment-protection/methods-to-bypass-deployment-protection/protection-bypass-automation
+  VERCEL: optionalString,
+  VERCEL_ENV: optionalString,
+  VERCEL_BRANCH_URL: optionalString,
+  /** Protection Bypass for Automation: added to our webhook URLs on previews only (lib/webhooks.ts). Never logged. */
+  VERCEL_AUTOMATION_BYPASS_SECRET: optionalString,
+  APP_SECRET: optionalString,
 });
 
 export type RawEnv = z.infer<typeof schema>;
@@ -104,6 +114,13 @@ export interface Env extends RawEnv {
   /** Consent management platform loaded via GTM, for the "Cookie-instellingen" footer link. */
   cmp: Cmp | null;
   dataDir: string;
+  /** Where the code runs (phase 12). `vercelEnv` is null outside Vercel. */
+  platform: { vercel: boolean; vercelEnv: 'production' | 'preview' | 'development' | null };
+  /**
+   * The fake Mollie checkout (/dev/betaling) may be used: payments in mock mode, shop mode, and never on a Vercel
+   * production deployment (taper.be). On a Vercel preview it is allowed, so the order flow can be tested without Mollie.
+   */
+  mockCheckoutAllowed: boolean;
   /** Human-readable warnings, e.g. "PAYMENTS_MODE=live maar MOLLIE_API_KEY ontbreekt". Never contain values. */
   warnings: string[];
 }
@@ -160,8 +177,28 @@ export function parseEnv(input: Record<string, string | undefined>): Env {
   const cmp: Cmp | null = cmpRaw === 'cookiebot' || cmpRaw === 'cookiefirst' ? cmpRaw : null;
   if (cmpRaw && !cmp) warnings.push('NEXT_PUBLIC_CMP is niet cookiebot of cookiefirst: geen link "Cookie-instellingen".');
 
+  // Platform (phase 12). On Vercel there is no writable disk: the database, files and the app secret must come from
+  // Supabase and the environment. In shop mode we warn here and the code refuses to fall back to .data/.
+  const vercel = !!raw.VERCEL;
+  const vercelEnv = raw.VERCEL_ENV === 'production' || raw.VERCEL_ENV === 'preview' || raw.VERCEL_ENV === 'development' ? raw.VERCEL_ENV : null;
+  if (vercel && site === 'winkel') {
+    if (database !== 'postgres') warnings.push('Op Vercel zonder DATABASE_URL: er is geen database (geen schijf voor PGlite).');
+    if (storage !== 'live') warnings.push('Op Vercel zonder Supabase Storage (NEXT_PUBLIC_SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY): printbestanden kunnen niet bewaard worden.');
+    if (!raw.APP_SECRET || raw.APP_SECRET.length < 32) warnings.push('Op Vercel zonder APP_SECRET (min. 32 tekens): ondertekende links werken niet.');
+  }
+  const mockCheckoutAllowed = payments === 'mock' && site === 'winkel' && vercelEnv !== 'production';
+  if (payments === 'mock' && site === 'winkel' && vercelEnv === 'production')
+    warnings.push('Productie op Vercel met nepbetalingen: bestellen is uitgeschakeld en /dev/betaling bestaat niet.');
+
+  // On a preview without an explicit site URL, use the branch URL Vercel provides (links in mails, webhooks).
+  const siteUrlFromVercel =
+    !input.NEXT_PUBLIC_SITE_URL?.trim() && vercelEnv === 'preview' && raw.VERCEL_BRANCH_URL ? `https://${raw.VERCEL_BRANCH_URL}` : null;
+
   return {
     ...raw,
+    ...(siteUrlFromVercel ? { NEXT_PUBLIC_SITE_URL: siteUrlFromVercel } : {}),
+    platform: { vercel, vercelEnv },
+    mockCheckoutAllowed,
     modes: { site, shop, payments, email, print, ai, auth, storage, database, analytics: site === 'etalage' ? 'off' : raw.ANALYTICS_MODE, tracking },
     gtmId,
     cmp,
@@ -188,5 +225,5 @@ export function resetEnvCache() {
 
 /** True when the dev login button may be shown: never in production, never with Supabase keys, never on Vercel. */
 export function devLoginAllowed(e: Env = env()): boolean {
-  return e.modes.auth === 'mock' && e.NODE_ENV !== 'production' && !process.env.VERCEL;
+  return e.modes.auth === 'mock' && e.NODE_ENV !== 'production' && !e.platform.vercel && !process.env.VERCEL;
 }

@@ -28,6 +28,7 @@ export async function createOrderAction(input: unknown): Promise<CheckoutResult>
   } catch (e) {
     if (e instanceof OrderStopError) return { ok: false, message: e.message, orderStop: true };
     if (e instanceof NotForSaleError) return { ok: false, message: e.message };
+    if (e instanceof PaymentStartError) return { ok: false, message: e.message };
     throw e;
   }
   try {

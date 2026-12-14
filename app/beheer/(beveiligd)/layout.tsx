@@ -9,6 +9,7 @@ const NAV = [
   ['/beheer/bestellingen', 'Bestellingen'],
   ['/beheer/mails', 'Uitgaande mails'],
   ['/beheer/contact', 'Contactaanvragen'],
+  ['/beheer/drukker', 'Drukker: productcodes'],
   ['/beheer/instellingen', 'Instellingen'],
   ['/beheer/systeem', 'Systeem'],
 ] as const;

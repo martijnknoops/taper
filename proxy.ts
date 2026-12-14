@@ -29,6 +29,8 @@ export async function proxy(request: NextRequest) {
     if (isBlockedInEtalage(path)) return notFound(request);
     return NextResponse.next();
   }
+  // Fake payments: never on a Vercel production deployment (lib/env.ts, mockCheckoutAllowed). The pages refuse too.
+  if ((path === '/dev' || path.startsWith('/dev/')) && !e.mockCheckoutAllowed) return notFound(request);
   if (path.startsWith('/bestelling/')) return orderAccess(request);
   if (path.startsWith('/beheer')) return refreshSupabaseSession(request);
   return NextResponse.next();

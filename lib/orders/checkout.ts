@@ -7,7 +7,8 @@ import { productFor } from '@/lib/poster/product';
 import { randomToken } from '@/lib/security/tokens';
 import { assertOrdersOpen } from '@/lib/settings/service';
 import { assertWinkel } from '@/lib/site-mode';
-import { siteUrl } from '@/lib/email/send';
+import { env } from '@/lib/env';
+import { webhookUrl } from '@/lib/webhooks';
 import { logEvent, nextOrderNumber } from './service';
 import { transition } from './transition';
 import { orderUrl } from './mail-data';
@@ -21,6 +22,7 @@ import type { CheckoutData } from './validation';
 export async function createOrder(data: CheckoutData): Promise<Order> {
   assertWinkel();
   await assertOrdersOpen();
+  assertPaymentsAvailable();
   const db = await getDb();
   const shipping = data.isGift && data.shipping ? data.shipping : data.billing;
   const price = priceBreakdown(productFor(data.design.product, data.design.config), shipping.country, 1);
@@ -60,6 +62,15 @@ export async function createOrder(data: CheckoutData): Promise<Order> {
 export class PaymentStartError extends Error {}
 
 /**
+ * Fake payments are only for local use and Vercel previews (lib/env.ts, mockCheckoutAllowed). On a production deployment
+ * without a working Mollie key nobody can order: better no shop than orders that can never be paid (phase 12).
+ */
+export function assertPaymentsAvailable(): void {
+  const e = env();
+  if (e.modes.payments === 'mock' && !e.mockCheckoutAllowed) throw new PaymentStartError('Bestellen kan nog niet: betalen is nog niet ingesteld.');
+}
+
+/**
  * Creates a new Mollie payment for the order and moves it to `wacht_op_betaling`.
  * Allowed from concept (first attempt) and from betaling_mislukt / verlopen ("opnieuw betalen").
  * Refused while the order stop is on (OrderStopError). Payments that already run at Mollie and their webhooks are not affected.
@@ -68,6 +79,7 @@ export class PaymentStartError extends Error {}
 export async function startPayment(orderId: string, actorLabel = 'klant'): Promise<{ checkoutUrl: string }> {
   assertWinkel();
   await assertOrdersOpen();
+  assertPaymentsAvailable();
   const db = await getDb();
   const [order] = await db.select().from(orders).where(eq(orders.id, orderId));
   if (!order) throw new PaymentStartError('Bestelling niet gevonden');
@@ -75,12 +87,11 @@ export async function startPayment(orderId: string, actorLabel = 'klant'): Promi
 
   const previous = await db.select().from(payments).where(eq(payments.orderId, orderId));
   const provider = paymentProvider();
-  const base = siteUrl();
   const p = await provider.createPayment({
     amountCents: order.totalCents,
     description: `Taper bestelling ${order.number}`,
     redirectUrl: orderUrl(order),
-    webhookUrl: `${base}/api/webhooks/mollie`,
+    webhookUrl: webhookUrl('/api/webhooks/mollie'),
     orderId: order.id,
     idempotencyKey: `${order.id}:poging:${previous.length + 1}`,
   });

@@ -7,11 +7,12 @@ export const metadata: Metadata = { title: 'Nep-betaalpagina', robots: { index: 
 export const dynamic = 'force-dynamic';
 
 /**
- * Fake Mollie checkout. Only exists while payments run in mock mode (no Mollie key).
+ * Fake Mollie checkout. Only exists while payments run in mock mode (no Mollie key), locally or on a Vercel preview;
+ * never on a Vercel production deployment (env().mockCheckoutAllowed).
  * The choice is posted to ./kies (route handler), which answers with a redirect like the real Mollie.
  */
 export default async function NepBetaling({ searchParams }: { searchParams: Promise<{ id?: string }> }) {
-  if (env().modes.payments !== 'mock') notFound();
+  if (!env().mockCheckoutAllowed) notFound();
   const { id } = await searchParams;
   const row = id ? await getMockPaymentRow(id) : null;
   if (!row) notFound();

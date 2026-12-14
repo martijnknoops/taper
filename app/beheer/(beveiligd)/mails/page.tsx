@@ -17,7 +17,12 @@ export default async function MailsPage({ searchParams }: { searchParams: Promis
   return (
     <div className="mx-auto max-w-[1300px]">
       <h1 className="text-[32px]">Uitgaande mails</h1>
-      {mock && <p className="concept-mark mt-4">Nepmodus: geen enkele mail is echt verstuurd. Ze staan in .data/outbox/ en hieronder met voorbeeldweergave.</p>}
+      {mock && (
+        <p className="concept-mark mt-4" data-testid="mails-nepmodus">
+          Nepmodus: geen enkele mail is echt verstuurd. Ze staan hieronder, met voorbeeldweergave (bewaard in de database, dus ook op
+          een Vercel-preview).
+        </p>
+      )}
       <form className="mt-4 flex flex-wrap items-end gap-3">
         <div className="fld m-0">
           <label htmlFor="type">Type</label>

@@ -21,6 +21,10 @@ function secret(): Buffer {
     g.__taperSecret = randomBytes(32);
     return g.__taperSecret;
   }
+  if (env().platform.vercel) {
+    // No disk on Vercel, and a secret per server instance would break signed links between instances (phase 12).
+    throw new Error('APP_SECRET ontbreekt of is korter dan 32 tekens.');
+  }
   const file = path.join(env().dataDir, 'app-secret');
   try {
     g.__taperSecret = fs.readFileSync(file);

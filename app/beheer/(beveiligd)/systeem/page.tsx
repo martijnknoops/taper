@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { requireAdmin } from '@/lib/admin/auth';
 import { env } from '@/lib/env';
 import { recentPageViews } from '@/lib/analytics/service';
+import { bypassApplies, webhookUrl, redactUrl } from '@/lib/webhooks';
 
 export const metadata: Metadata = { title: 'Beheer: systeem', robots: { index: false } };
 
@@ -48,6 +49,21 @@ export default async function SystemPage() {
           ))}
         </tbody>
       </table>
+      <div className="blk mt-5" data-testid="omgeving">
+        <h2 className="mb-2 text-lg">Omgeving en webhooks</h2>
+        <ul className="m-0 grid gap-1 pl-5" style={{ listStyle: 'disc' }}>
+          <li>Vercel: {e.platform.vercel ? `ja (${e.platform.vercelEnv ?? 'onbekend'})` : 'nee (lokaal)'}</li>
+          <li>Nep-betaalpagina /dev/betaling: {e.mockCheckoutAllowed ? 'beschikbaar' : 'niet beschikbaar'}</li>
+          <li>Bypass van Vercel in de webhook-URL: {bypassApplies(e) ? 'ja' : 'nee'}</li>
+          <li>
+            Webhook Mollie: <code className="break-all">{redactUrl(webhookUrl('/api/webhooks/mollie', e))}</code>
+          </li>
+          <li>
+            Webhook Gelato (zet je zelf in het Gelato-dashboard, met je eigen geheimen in plaats van ***):{' '}
+            <code className="break-all">{redactUrl(webhookUrl('/api/webhooks/gelato', e))}</code>
+          </li>
+        </ul>
+      </div>
       {e.warnings.length > 0 && (
         <div className="blk mt-5">
           <h2 className="mb-2 text-lg">Waarschuwingen</h2>
