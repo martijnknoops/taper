@@ -15,6 +15,13 @@
       "when": 1797101338740,
       "tag": "0001_fase9_instellingen",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797237011515,
+      "tag": "0002_fase11_wachtlijst_weg",
+      "breakpoints": true
     }
   ]
 }

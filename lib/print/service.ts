@@ -12,6 +12,7 @@ import { logEvent } from '@/lib/orders/service';
 import { canTransition, isPaidStatus, type Actor, type OrderStatus } from '@/lib/orders/status';
 import { transition } from '@/lib/orders/transition';
 import { renderPosterPdf } from './pdf';
+import { orientationOf } from '@/lib/poster/types';
 
 /**
  * Print file + printer. Rules (CLAUDE.md):
@@ -107,7 +108,7 @@ async function handleFailure(order: Order, action: string, call: PrintCall, jobI
 
 async function buildInput(order: Order, item: Awaited<ReturnType<typeof load>>['item']): Promise<PrintOrderInput> {
   if (!order.printFileKey) throw new PrintFlowError('Maak eerst het printbestand.');
-  const key = productKey(item.format, item.paper, item.frame);
+  const key = productKey(item.format, item.paper, item.frame, orientationOf(item.posterConfig));
   return {
     orderNumber: order.number,
     orderId: order.id,

@@ -9,7 +9,6 @@ import { emailProvider } from '@/lib/integrations/email';
 import { logEvent } from '@/lib/orders/service';
 
 export type EmailType =
-  | 'wachtlijst_bevestiging'
   | 'contact_intern'
   | 'bestelbevestiging'
   | 'betaling_mislukt'
@@ -25,7 +24,6 @@ export interface SendInput {
   /** One mail per key. Repeating a call with the same key never sends a second mail. */
   idempotencyKey: string;
   orderId?: string;
-  waitlistId?: string;
   contactRequestId?: string;
   /** Who triggered it, for the order timeline. */
   actor?: string;
@@ -49,7 +47,6 @@ export async function sendEmail(input: SendInput): Promise<SendResult> {
     .insert(emailLog)
     .values({
       orderId: input.orderId ?? null,
-      waitlistId: input.waitlistId ?? null,
       contactRequestId: input.contactRequestId ?? null,
       type: input.type,
       recipient: input.to,

@@ -4,20 +4,27 @@ import { RouteError, type RawPoint } from './types';
 
 export const DEFAULT_TRIM_M = 300;
 export const TRIM_OPTIONS = [0, 200, 300, 500, 1000] as const;
-const MAX_POINTS = 1500;
+export const MAX_POINTS = 1500;
+/**
+ * Elevation weight for the simplification of Zone 3 routes: 1 m of climb counts like 5 m sideways, so the
+ * elevation profile keeps its shape on straight roads (Zone 2 only needs the shape on the map: weight 0).
+ */
+export const ZONE3_ELEVATION_WEIGHT = 5;
 const R = 6371008.8;
 
 /**
- * Raw file points → local metres. x = east, y = south, relative to the first point.
- * Equirectangular projection around the start latitude: accurate enough for a poster.
+ * Raw file points → local metres. x = east, y = south, relative to `origin` (default: the first point).
+ * Several legs share one origin so they line up on one map; it is never stored.
+ * Equirectangular projection around the origin latitude: accurate enough for a poster.
  * Cumulative distance uses the haversine formula.
  */
-export function toLocal(raw: RawPoint[]): RoutePoint[] {
+export function toLocal(raw: RawPoint[], origin?: { lat: number; lon: number }): RoutePoint[] {
   const pts = raw.filter((p) => Number.isFinite(p.lat) && Number.isFinite(p.lon));
   if (pts.length < 10) throw new RouteError('In dit bestand vonden we geen route. Kies een bestand van een activiteit met GPS.');
-  const lat0 = (pts[0]!.lat * Math.PI) / 180;
-  const lon0 = pts[0]!.lon;
-  const la0 = pts[0]!.lat;
+  const o = origin ?? pts[0]!;
+  const lat0 = (o.lat * Math.PI) / 180;
+  const lon0 = o.lon;
+  const la0 = o.lat;
   const t0 = pts.find((p) => p.time !== null)?.time ?? null;
   const out: RoutePoint[] = [];
   let d = 0;
@@ -48,15 +55,25 @@ export function haversine(a: { lat: number; lon: number }, b: { lat: number; lon
 
 /** Privacy: drop everything within `trimM` metres (along the route) of the start and the end. */
 export function trimRoute(points: RoutePoint[], trimM: number): RoutePoint[] {
-  if (trimM <= 0) return points;
+  return trimEnds(points, trimM, trimM);
+}
+
+/** Privacy per side: `startM` metres at the start, `endM` metres at the end (multi-route posters trim per leg). */
+export function trimEnds(points: RoutePoint[], startM: number, endM: number): RoutePoint[] {
+  if (startM <= 0 && endM <= 0) return points;
+  const first = points[0]![3];
   const total = points[points.length - 1]![3];
-  const kept = points.filter((p) => p[3] >= trimM && p[3] <= total - trimM);
+  const kept = points.filter((p) => p[3] - first >= startM && p[3] <= total - endM);
   if (kept.length < 2) throw new RouteError('Na het inkorten van start en einde blijft er te weinig route over. Kies een kleinere privacyzone.');
   return kept;
 }
 
-/** Ramer–Douglas–Peucker on x/y, iterative. Keeps first and last point. */
-export function simplify(points: RoutePoint[], tolerance: number): RoutePoint[] {
+/**
+ * Ramer–Douglas–Peucker, iterative. Keeps first and last point.
+ * Works on x/y, plus elevation × `eleWeight` as a third dimension when that is > 0 (Zone 3).
+ */
+export function simplify(points: RoutePoint[], tolerance: number, eleWeight = 0): RoutePoint[] {
+  if (eleWeight > 0) return simplify3d(points, tolerance, eleWeight);
   if (points.length <= 2) return points;
   const keep = new Uint8Array(points.length);
   keep[0] = 1;
@@ -87,19 +104,93 @@ export function simplify(points: RoutePoint[], tolerance: number): RoutePoint[] 
   return points.filter((_, i) => keep[i]);
 }
 
-/** Simplify until at most MAX_POINTS remain, then round and move the origin to the bounding-box corner. */
-export function compact(points: RoutePoint[]): RoutePoint[] {
+function simplify3d(points: RoutePoint[], tolerance: number, w: number): RoutePoint[] {
+  if (points.length <= 2) return points;
+  // Fill missing elevations with the last known value, only for the distance computation.
+  let lastE = points.find((p) => p[2] !== null)?.[2] ?? 0;
+  const z = points.map((p) => (p[2] === null ? lastE : (lastE = p[2])) * w);
+  const keep = new Uint8Array(points.length);
+  keep[0] = 1;
+  keep[points.length - 1] = 1;
+  const stack: [number, number][] = [[0, points.length - 1]];
+  while (stack.length) {
+    const [s, e] = stack.pop()!;
+    const a = points[s]!;
+    const b = points[e]!;
+    const ux = b[0] - a[0];
+    const uy = b[1] - a[1];
+    const uz = z[e]! - z[s]!;
+    const len2 = ux * ux + uy * uy + uz * uz || 1;
+    let maxD = -1;
+    let idx = -1;
+    for (let i = s + 1; i < e; i++) {
+      const p = points[i]!;
+      const vx = p[0] - a[0];
+      const vy = p[1] - a[1];
+      const vz = z[i]! - z[s]!;
+      // |v × u| / |u|
+      const cx = vy * uz - vz * uy;
+      const cy = vz * ux - vx * uz;
+      const cz = vx * uy - vy * ux;
+      const dist = Math.sqrt((cx * cx + cy * cy + cz * cz) / len2);
+      if (dist > maxD) {
+        maxD = dist;
+        idx = i;
+      }
+    }
+    if (maxD > tolerance && idx > 0) {
+      keep[idx] = 1;
+      stack.push([s, idx], [idx, e]);
+    }
+  }
+  return points.filter((_, i) => keep[i]);
+}
+
+/** Simplify (growing tolerance) until at most `maxPoints` remain. Coordinates are not moved or rounded. */
+export function simplifyTo(points: RoutePoint[], maxPoints = MAX_POINTS, eleWeight = 0): RoutePoint[] {
   const total = points[points.length - 1]![3] - points[0]![3];
   let tol = Math.max(1, total / 20000);
-  let out = simplify(points, tol);
-  while (out.length > MAX_POINTS) {
+  let out = simplify(points, tol, eleWeight);
+  while (out.length > maxPoints) {
     tol *= 1.6;
-    out = simplify(points, tol);
+    out = simplify(points, tol, eleWeight);
   }
-  const minX = Math.min(...out.map((p) => p[0]));
-  const minY = Math.min(...out.map((p) => p[1]));
+  return out;
+}
+
+/** Rounds to 0.1 and moves the origin to the bounding-box corner of all points together. */
+export function normalise(points: RoutePoint[]): RoutePoint[] {
+  let minX = Infinity;
+  let minY = Infinity;
+  for (const p of points) {
+    if (p[0] < minX) minX = p[0];
+    if (p[1] < minY) minY = p[1];
+  }
   const r1 = (v: number) => Math.round(v * 10) / 10;
-  return out.map((p) => [r1(p[0] - minX), r1(p[1] - minY), p[2] === null ? null : r1(p[2]), r1(p[3]), p[4] === null ? null : r1(p[4])]);
+  return points.map((p) => [r1(p[0] - minX), r1(p[1] - minY), p[2] === null ? null : r1(p[2]), r1(p[3]), p[4] === null ? null : r1(p[4])]);
+}
+
+/** Simplify until at most MAX_POINTS remain, then round and move the origin to the bounding-box corner. */
+export function compact(points: RoutePoint[], maxPoints = MAX_POINTS, eleWeight = 0): RoutePoint[] {
+  return normalise(simplifyTo(points, maxPoints, eleWeight));
+}
+
+/** Moving average over x/y (not over elevation, distance or time). Used for swim legs: GPS in water zigzags. */
+export function smoothXY(points: RoutePoint[], window = 9): RoutePoint[] {
+  if (points.length <= 2 || window < 2) return points;
+  const h = Math.floor(window / 2);
+  return points.map((p, i) => {
+    if (i === 0 || i === points.length - 1) return p;
+    let sx = 0;
+    let sy = 0;
+    let c = 0;
+    for (let j = Math.max(0, i - h); j <= Math.min(points.length - 1, i + h); j++) {
+      sx += points[j]![0];
+      sy += points[j]![1];
+      c++;
+    }
+    return [sx / c, sy / c, p[2], p[3], p[4]];
+  });
 }
 
 export interface ProcessedRoute {
@@ -116,8 +207,8 @@ export function processRaw(raw: RawPoint[]): ProcessedRoute {
 }
 
 /** The only route data that ever leaves the browser: trimmed, simplified, no coordinates. */
-export function routeForPoster(full: RoutePoint[], trimM: number): RoutePoint[] {
-  return compact(trimRoute(full, trimM));
+export function routeForPoster(full: RoutePoint[], trimM: number, eleWeight = 0): RoutePoint[] {
+  return compact(trimRoute(full, trimM), MAX_POINTS, eleWeight);
 }
 
 function brusselsDate(ms: number): string {

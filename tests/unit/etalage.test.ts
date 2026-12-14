@@ -59,7 +59,7 @@ describe('niet indexeren', () => {
 });
 
 describe('afgeschermde paden in de etalage', () => {
-  it.each(['/bestellen', '/bestelling/TP-2026-00001', '/wachtlijst/bevestig', '/beheer', '/beheer/login', '/dev/betaling', '/api/webhooks/mollie', '/api/verhaal'])('%s', (p) => {
+  it.each(['/bestellen', '/bestelling/TP-2026-00001', '/beheer', '/beheer/login', '/dev/betaling', '/api/webhooks/mollie', '/api/verhaal'])('%s', (p) => {
     expect(isBlockedInEtalage(p)).toBe(true);
   });
   it.each(['/', '/maak', '/zone-2', '/cadeau', '/wedstrijden', '/over', '/vragen', '/cookies', '/bestellingen-info'])('%s blijft open', (p) => {
@@ -96,14 +96,9 @@ describe('etalage: alles weigert, niets wordt geopend of geschreven', () => {
     await expect(processMolliePayment('tr_abc')).rejects.toBeInstanceOf(EtalageError);
   });
 
-  it('wachtlijst- en contactacties weigeren', async () => {
-    const { subscribeAction, contactAction } = await import('@/app/actions/public');
-    await expect(subscribeAction({ status: 'idle' }, form({ email: 'a@voorbeeld.test', source: 'home' }))).rejects.toBeInstanceOf(EtalageError);
+  it('contactactie weigert', async () => {
+    const { contactAction } = await import('@/app/actions/public');
     await expect(contactAction({ status: 'idle' }, form({ name: 'A', organisation: 'B', email: 'a@voorbeeld.test' }))).rejects.toBeInstanceOf(EtalageError);
-    const waitlist = await import('@/lib/waitlist/service');
-    await expect(waitlist.subscribe('a@voorbeeld.test', 'home')).rejects.toBeInstanceOf(EtalageError);
-    await expect(waitlist.confirm('x')).rejects.toBeInstanceOf(EtalageError);
-    await expect(waitlist.unsubscribe('x')).rejects.toBeInstanceOf(EtalageError);
     const { submitContact } = await import('@/lib/contact/service');
     await expect(submitContact({ name: 'A', organisation: 'B', email: 'a@voorbeeld.test', message: '' })).rejects.toBeInstanceOf(EtalageError);
   });

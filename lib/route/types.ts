@@ -7,10 +7,20 @@ export interface RawPoint {
   time: number | null;
 }
 
+export type FileSport = 'run' | 'ride' | 'swim';
+
+/** One leg of a multisport file (e.g. the swim of a triathlon recorded as one activity). */
+export interface ParsedLeg {
+  points: RawPoint[];
+  sport: FileSport | null;
+}
+
 export interface ParsedFile {
   points: RawPoint[];
   name: string;
-  sport: 'run' | 'ride' | 'swim' | null;
+  sport: FileSport | null;
+  /** Only for a multisport FIT with at least two legs that have GPS. */
+  legs?: ParsedLeg[];
 }
 
 export class RouteError extends Error {

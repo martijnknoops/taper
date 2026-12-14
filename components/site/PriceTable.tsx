@@ -1,3 +1,4 @@
+import { ZONE3_ENABLED } from '@/lib/features';
 import { FORMATS, PRICES, formatEuro } from '@/lib/pricing';
 
 /** Prices always come from lib/pricing.ts. */
@@ -30,9 +31,20 @@ export function PriceTable() {
         </table>
       </div>
       <p className="muted mt-3 text-sm">
-        Voorlopige prijzen, incl. btw en levering in België. Zijdeglanspapier: {formatEuro(PRICES.zijdeglansSurcharge)} extra. Lijsten in
-        zwart hout, eiken of wit hout.
+        Voorlopige prijzen voor de Zone 2-collectie, incl. btw en levering in België. Zijdeglanspapier: {formatEuro(PRICES.zijdeglansSurcharge)}{' '}
+        extra. Lijsten in zwart hout, eiken of wit hout.
+      </p>
+      <p className="muted mt-2 text-sm" data-testid="prijzen-nieuw">
+        {ZONE3_ENABLED && <>Zone 3 (hoogtelijnen): {zone3Text()}. </>}Meerdere routes op één poster:{' '}
+        {PRICES.multiRouteSurcharge === null ? 'prijs volgt' : `${formatEuro(PRICES.multiRouteSurcharge)} extra`}.
       </p>
     </>
   );
+}
+
+/** "prijs volgt" while any Zone 3 price is still TODO, otherwise "vanaf € …". */
+function zone3Text(): string {
+  const all = Object.values(PRICES.zone3.poster).concat(Object.values(PRICES.zone3.framed));
+  if (all.some((v) => v === null)) return 'prijs volgt';
+  return `vanaf ${formatEuro(Math.min(...(all as number[])))}`;
 }

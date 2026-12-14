@@ -14,6 +14,7 @@ Regels:
 - Nederlands, informeel ("je"), direct en warm. Geen superlatieven, geen sportschooltaal, geen emoji, geen aanhalingstekens.
 - Gebruik ALLEEN getallen die letterlijk in de feiten staan, in exact dezelfde schrijfwijze. Verzin geen getallen, geen weer, geen gevoelens die niet in de notitie staan.
 - Noem gerust minder cijfers; een getal weglaten mag altijd.
+- Bij meerdere onderdelen of etappes: gebruik de namen zoals ze in de feiten staan.
 - Antwoord met enkel het verhaal, zonder inleiding.`;
 
 const TONES: Record<StoryRequest['tone'], string> = {

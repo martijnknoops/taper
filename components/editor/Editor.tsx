@@ -5,21 +5,84 @@ import { useRouter } from 'next/navigation';
 import { Poster } from '@/components/poster/Poster';
 import { demoPosterConfig } from '@/lib/poster/demo-config';
 import { STYLE_INFO, PALETTES } from '@/lib/poster/render';
-import { DEFAULT_OPTIONS, POSTER_STYLES, type PosterConfig, type PosterOptions, type PosterTexts, type RouteFacts, type RoutePoint, type Tone } from '@/lib/poster/types';
-import { FORMATS, FRAMES, PRICES, formatEuro, unitPriceCents, type Format, type Frame, type Paper } from '@/lib/pricing';
+import {
+  DEFAULT_OPTIONS,
+  DEFAULT_ZONE3,
+  POSTER_STYLES,
+  type Collection,
+  type MultiKind,
+  type MultiLayout,
+  type Orientation,
+  type PosterConfig,
+  type PosterMulti,
+  type PosterOptions,
+  type PosterTexts,
+  type RouteFacts,
+  type RoutePoint,
+  type Tone,
+  type Zone3Options,
+} from '@/lib/poster/types';
+import { hasElevation, isFlatRoute } from '@/lib/poster/zone3';
+import { productFor } from '@/lib/poster/product';
+import { allowedCollection, availableCollections } from '@/lib/poster/collection';
+import { FORMATS, FRAMES, PRICES, formatEuro, unitPriceOrNull, type Format, type Frame, type Paper } from '@/lib/pricing';
 import { parseGpx } from '@/lib/route/gpx';
-import { DEFAULT_TRIM_M, TRIM_OPTIONS, formatDutchDate, processRaw, routeForPoster } from '@/lib/route/process';
-import { RouteError } from '@/lib/route/types';
+import { DEFAULT_TRIM_M, TRIM_OPTIONS, ZONE3_ELEVATION_WEIGHT, formatDutchDate, processRaw, routeForPoster } from '@/lib/route/process';
+import { MAX_LEGS, applyDefaults, buildMultiRoute, computeTransitions, loadLeg, moveLeg, sortByStart, type LoadedLeg } from '@/lib/route/multi';
+import { RouteError, type ParsedFile } from '@/lib/route/types';
+import type { StoryMulti } from '@/lib/integrations/ai/types';
 import { templateStory } from '@/lib/story/template';
 import { MAX_STORY_LENGTH } from '@/lib/story/check';
 import { saveDesign } from './design-storage';
+import { Chips, TextField, Toggle } from './controls';
+import { RouteLegs } from './RouteLegs';
+import { Zone3Controls } from './Zone3Controls';
 import { OrderStopNotice } from '@/components/site/SiteNotice';
 import { pushEvent } from '@/lib/tracking/client';
 import { viewItemEvent } from '@/lib/tracking/datalayer';
 
-type Source = { kind: 'demo' } | { kind: 'file'; full: RoutePoint[]; facts: RouteFacts };
+type Source = { kind: 'demo' } | { kind: 'file'; full: RoutePoint[]; facts: RouteFacts; parsed: ParsedFile; fileName: string };
+type RouteMode = 'een' | 'meer';
 
 const DEMO = demoPosterConfig('half');
+
+interface BuiltRoute {
+  points: RoutePoint[];
+  trimmedM: number;
+  demo: boolean;
+  facts: RouteFacts;
+  multi: PosterMulti | null;
+  error: string | null;
+}
+
+/** Reads one file in the browser. The file itself is never uploaded. */
+async function readFile(file: File): Promise<ParsedFile> {
+  const name = file.name.toLowerCase();
+  if (file.size > 50 * 1024 * 1024) throw new RouteError('Dit bestand is te groot (max. 50 MB).');
+  if (name.endsWith('.gpx')) return parseGpx(await file.text());
+  if (name.endsWith('.fit')) {
+    const { parseFit } = await import('@/lib/route/fit');
+    return parseFit(await file.arrayBuffer());
+  }
+  throw new RouteError('Kies een GPX- of FIT-bestand.');
+}
+
+let legCounter = 0;
+
+/** One leg per file, or one per session of a multisport FIT. */
+function toLegs(parsed: ParsedFile, fileName: string): LoadedLeg[] {
+  const parts = parsed.legs ?? [{ points: parsed.points, sport: parsed.sport }];
+  return parts.map((p) => loadLeg(p.points, { id: `leg-${++legCounter}`, fileName, sport: p.sport }));
+}
+
+/** Title proposal for several routes: triatlon, duatlon, or a neutral one. */
+function multiTitle(legs: LoadedLeg[], kind: MultiKind): string {
+  if (kind === 'etappes') return 'Mijn meerdaagse';
+  const s = legs.map((l) => l.sport).join(',');
+  if (s === 'zwemmen,fietsen,lopen') return 'Mijn triatlon';
+  if (s === 'lopen,fietsen,lopen') return 'Mijn duatlon';
+  return 'Mijn wedstrijd';
+}
 
 /**
  * `orderStop`: the visitor text while the order stop is on (null = ordering open). Designing keeps working.
@@ -28,8 +91,15 @@ const DEMO = demoPosterConfig('half');
  */
 export function Editor({ orderStop = null, etalage = false }: { orderStop?: string | null; etalage?: boolean }) {
   const router = useRouter();
+  const [routeMode, setRouteMode] = useState<RouteMode>('een');
+  const [multiKind, setMultiKind] = useState<MultiKind>('onderdelen');
+  const [layout, setLayout] = useState<MultiLayout>('kaart');
+  const [legs, setLegs] = useState<LoadedLeg[]>([]);
   const [source, setSource] = useState<Source>({ kind: 'demo' });
   const [trimM, setTrimM] = useState<number>(DEFAULT_TRIM_M);
+  const [collection, setCollection] = useState<Collection>('zone2');
+  const [zone3, setZone3] = useState<Zone3Options>(DEFAULT_ZONE3);
+  const [orientation, setOrientation] = useState<Orientation>('staand');
   const [options, setOptions] = useState<PosterOptions>(DEFAULT_OPTIONS);
   const [texts, setTexts] = useState<PosterTexts>(DEMO.texts);
   const [tone, setTone] = useState<Tone>('nuchter');
@@ -37,84 +107,179 @@ export function Editor({ orderStop = null, etalage = false }: { orderStop?: stri
   const [note, setNote] = useState('');
   const [product, setProduct] = useState<{ format: Format | 'digitaal'; paper: Paper; frame: Frame }>({ format: '30x40', paper: 'mat', frame: 'geen' });
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [aiBusy, setAiBusy] = useState(false);
   const [aiNotice, setAiNotice] = useState<string | null>(null);
   const [over, setOver] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
 
-  const facts: RouteFacts = source.kind === 'demo' ? DEMO.facts : source.facts;
+  // /maak?collectie=zone3 (from the Zone 3 page) starts in Zone 3. Read after mounting: the page itself stays static.
+  useEffect(() => {
+    // A collection that is not available (Zone 3 while parked) is ignored: the editor stays on Zone 2.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setCollection(allowedCollection(new URLSearchParams(window.location.search).get('collectie')));
+  }, []);
 
-  const route = useMemo(() => {
-    if (source.kind === 'demo') return { points: DEMO.route.points, trimmedM: 0, demo: true, error: null as string | null };
-    try {
-      return { points: routeForPoster(source.full, trimM), trimmedM: trimM, demo: false, error: null };
-    } catch (e) {
-      return { points: routeForPoster(source.full, 0), trimmedM: 0, demo: false, error: e instanceof Error ? e.message : String(e) };
+  const chooseCollection = availableCollections().length > 1;
+  const zone3On = collection === 'zone3';
+  const eleWeight = zone3On ? ZONE3_ELEVATION_WEIGHT : 0;
+  const transitions = useMemo(() => (multiKind === 'onderdelen' ? computeTransitions(legs) : []), [legs, multiKind]);
+
+  const route: BuiltRoute = useMemo(() => {
+    const demo = { points: DEMO.route.points, trimmedM: 0, demo: true, facts: DEMO.facts, multi: null, error: null };
+    if (routeMode === 'meer') {
+      if (legs.length === 0) return demo;
+      if (legs.length === 1) {
+        // One file in "several routes": show it on its own until a second one is added.
+        const one = processRaw(legs[0]!.raw);
+        return { points: routeForPoster(one.full, 0, eleWeight), trimmedM: 0, demo: false, facts: one.facts, multi: null, error: null };
+      }
+      try {
+        const r = buildMultiRoute(legs, multiKind, trimM, eleWeight);
+        return { points: r.points, trimmedM: trimM, demo: false, facts: r.facts, multi: { kind: multiKind, layout: multiKind === 'etappes' ? layout : 'kaart', legs: r.legs, transitions: r.transitions }, error: null };
+      } catch (e) {
+        const r = buildMultiRoute(legs.map((l) => ({ ...l, trimStart: false, trimEnd: false })), multiKind, 0, eleWeight);
+        return { points: r.points, trimmedM: 0, demo: false, facts: r.facts, multi: { kind: multiKind, layout: multiKind === 'etappes' ? layout : 'kaart', legs: r.legs, transitions: r.transitions }, error: e instanceof Error ? e.message : String(e) };
+      }
     }
-  }, [source, trimM]);
+    if (source.kind === 'demo') return demo;
+    try {
+      return { points: routeForPoster(source.full, trimM, eleWeight), trimmedM: trimM, demo: false, facts: source.facts, multi: null, error: null };
+    } catch (e) {
+      return { points: routeForPoster(source.full, 0, eleWeight), trimmedM: 0, demo: false, facts: source.facts, multi: null, error: e instanceof Error ? e.message : String(e) };
+    }
+  }, [routeMode, legs, multiKind, layout, source, trimM, eleWeight]);
+
+  const facts = route.facts;
+  const storyMulti: StoryMulti | undefined = useMemo(
+    () => (route.multi ? { kind: route.multi.kind, legs: route.multi.legs.map((l) => ({ name: l.name || '-', sport: l.sport, facts: l.facts })), transitions: route.multi.transitions } : undefined),
+    [route.multi],
+  );
+  // The template story always follows the current facts; an AI or own story stays as it is.
+  const story = storySource === 'sjabloon' ? templateStory(facts, tone, storyMulti) : texts.story;
+  const elevationOk = hasElevation(route.points);
 
   const config: PosterConfig = useMemo(
-    () => ({ version: 1, options, texts, tone, storySource, route: { points: route.points, trimmedM: route.trimmedM, demo: route.demo }, facts }),
-    [options, texts, tone, storySource, route, facts],
+    () => ({
+      version: 1,
+      collection,
+      orientation,
+      ...(zone3On ? { zone3 } : {}),
+      ...(route.multi ? { multi: route.multi } : {}),
+      options,
+      texts: { ...texts, story },
+      tone,
+      storySource,
+      route: { points: route.points, trimmedM: route.trimmedM, demo: route.demo },
+      facts,
+    }),
+    [collection, orientation, zone3On, zone3, route, options, texts, story, tone, storySource, facts],
   );
 
   const setOpt = <K extends keyof PosterOptions>(k: K, v: PosterOptions[K]) => setOptions((o) => ({ ...o, [k]: v }));
   const setText = (k: keyof PosterTexts, v: string) => setTexts((t) => ({ ...t, [k]: v }));
 
-  const loadFile = useCallback(async (file: File) => {
-    setError(null);
-    setAiNotice(null);
-    setBusy(true);
-    try {
-      const name = file.name.toLowerCase();
-      if (file.size > 50 * 1024 * 1024) throw new RouteError('Dit bestand is te groot (max. 50 MB).');
-      let parsed;
-      if (name.endsWith('.gpx')) parsed = parseGpx(await file.text());
-      else if (name.endsWith('.fit')) {
-        const { parseFit } = await import('@/lib/route/fit');
-        parsed = await parseFit(await file.arrayBuffer());
-      } else throw new RouteError('Kies een GPX- of FIT-bestand.');
-      // Everything happens here, in the browser. The file itself is never uploaded.
-      const processed = processRaw(parsed.points);
-      setSource({ kind: 'file', full: processed.full, facts: processed.facts });
-      const f = processed.facts;
-      setTexts({
-        title: (parsed.name || (f.isRide ? 'Mijn rit' : 'Mijn loop')).slice(0, 40),
-        sub: f.date ? formatDutchDate(f.date) : '',
-        name: '',
-        msg: '',
-        story: templateStory(f, tone),
-      });
-      setStorySource('sjabloon');
-    } catch (e) {
-      setError(e instanceof RouteError ? e.message : 'Dit bestand konden we niet lezen. Probeer een ander GPX- of FIT-bestand.');
-    } finally {
-      setBusy(false);
-      if (fileInput.current) fileInput.current.value = '';
-    }
-  }, [tone]);
+  const startTexts = useCallback((title: string, date: string | null) => {
+    setTexts({ title: title.slice(0, 40), sub: date ? formatDutchDate(date) : '', name: '', msg: '', story: '' });
+    setStorySource('sjabloon');
+  }, []);
+
+  const addLegs = useCallback(
+    (incoming: LoadedLeg[], kind: MultiKind, current: LoadedLeg[]) => {
+      const room = MAX_LEGS - current.length;
+      if (incoming.length > room) setError(`Je kan maximaal ${MAX_LEGS} bestanden op één poster zetten. ${room > 0 ? `Er ${room === 1 ? 'is' : 'zijn'} nog ${room} plaats${room === 1 ? '' : 'en'} vrij.` : ''}`.trim());
+      const all = applyDefaults(sortByStart([...current, ...incoming.slice(0, Math.max(0, room))]), kind);
+      setLegs(all);
+      if (current.length === 0 && all.length) startTexts(multiTitle(all, kind), all[0]!.facts.date);
+      return all;
+    },
+    [startTexts],
+  );
+
+  const loadFiles = useCallback(
+    async (files: File[]) => {
+      if (!files.length) return;
+      setError(null);
+      setNotice(null);
+      setAiNotice(null);
+      setBusy(true);
+      try {
+        if (routeMode === 'een') {
+          const file = files[0]!;
+          // Everything happens here, in the browser. The file itself is never uploaded.
+          const parsed = await readFile(file);
+          if (parsed.legs) {
+            // A multisport FIT: switch to several routes, one part per leg.
+            const incoming = toLegs(parsed, file.name);
+            setRouteMode('meer');
+            setMultiKind('onderdelen');
+            addLegs(incoming, 'onderdelen', []);
+            setNotice(`Dit bestand bevat ${incoming.length} onderdelen. We zetten ze elk apart op je poster.`);
+            return;
+          }
+          const processed = processRaw(parsed.points);
+          setSource({ kind: 'file', full: processed.full, facts: processed.facts, parsed, fileName: file.name });
+          const f = processed.facts;
+          startTexts(parsed.name || (f.isRide ? 'Mijn rit' : 'Mijn loop'), f.date);
+          return;
+        }
+        const incoming: LoadedLeg[] = [];
+        for (const file of files) {
+          try {
+            incoming.push(...toLegs(await readFile(file), file.name));
+          } catch (e) {
+            setError(`${file.name}: ${e instanceof RouteError ? e.message : 'dit bestand konden we niet lezen.'}`);
+          }
+        }
+        addLegs(incoming, multiKind, legs);
+      } catch (e) {
+        setError(e instanceof RouteError ? e.message : 'Dit bestand konden we niet lezen. Probeer een ander GPX- of FIT-bestand.');
+      } finally {
+        setBusy(false);
+        if (fileInput.current) fileInput.current.value = '';
+      }
+    },
+    [routeMode, multiKind, legs, addLegs, startTexts],
+  );
 
   const useDemo = () => {
     setError(null);
+    setNotice(null);
     setSource({ kind: 'demo' });
-    setTexts({ ...DEMO.texts, story: templateStory(DEMO.facts, tone) });
+    setLegs([]);
+    setTexts({ ...DEMO.texts });
     setStorySource('sjabloon');
+  };
+
+  const changeRouteMode = (m: RouteMode) => {
+    setRouteMode(m);
+    setError(null);
+    setNotice(null);
+    // The single file becomes the first part, so nothing gets lost.
+    if (m === 'meer' && legs.length === 0 && source.kind === 'file') {
+      try {
+        setLegs(applyDefaults(toLegs(source.parsed, source.fileName), multiKind));
+      } catch {
+        /* the file was readable before; nothing to add if it is not now */
+      }
+    }
+  };
+
+  const changeKind = (k: MultiKind) => {
+    setMultiKind(k);
+    setLegs((l) => applyDefaults(l, k));
   };
 
   const changeTone = (t: Tone) => {
     setTone(t);
     // Only replace the story when the customer has not written their own.
-    if (storySource !== 'klant') {
-      setTexts((x) => ({ ...x, story: templateStory(facts, t) }));
-      setStorySource('sjabloon');
-    }
+    if (storySource !== 'klant') setStorySource('sjabloon');
   };
 
   const suggestStory = async () => {
     if (etalage) {
       // Showcase: no server call at all, only the template story from the computed facts.
-      setTexts((x) => ({ ...x, story: templateStory(facts, tone) }));
       setStorySource('sjabloon');
       setAiNotice('Dit is het standaardverhaal op basis van je cijfers. Pas gerust aan.');
       return;
@@ -122,11 +287,11 @@ export function Editor({ orderStop = null, etalage = false }: { orderStop?: stri
     setAiBusy(true);
     setAiNotice(null);
     try {
-      // Only computed facts go to the server: never the file or the route.
+      // Only computed facts go to the server (with several routes: per leg name, sport and facts). Never a file or route.
       const res = await fetch('/api/verhaal', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ facts, tone, place: texts.sub, note }),
+        body: JSON.stringify({ facts, tone, place: texts.sub, note, ...(storyMulti ? { multi: storyMulti } : {}) }),
       });
       const data = (await res.json()) as { story?: string; source?: 'ai' | 'sjabloon'; notice?: string };
       if (!res.ok || !data.story) throw new Error();
@@ -146,16 +311,23 @@ export function Editor({ orderStop = null, etalage = false }: { orderStop?: stri
   };
 
   const physical = product.format !== 'digitaal';
-  const priceCents = physical ? unitPriceCents({ format: product.format as Format, paper: product.paper, frame: product.frame }) : PRICES.digital;
-  const canOrder = !etalage && !orderStop && source.kind === 'file' && physical && priceCents !== null && !route.error;
+  // In "several routes" the price is that of several routes, also while the files are still being added.
+  const choice = useMemo(
+    () => (physical ? { ...productFor({ format: product.format as Format, paper: product.paper, frame: product.frame }, config), multiRoute: routeMode === 'meer' || !!route.multi } : null),
+    [physical, product, config, routeMode, route.multi],
+  );
+  const priceCents = choice ? unitPriceOrNull(choice) : PRICES.digital;
+  const ownRoute = !route.demo && (routeMode === 'een' || legs.length >= 2);
+  const zone3Blocked = zone3On && !elevationOk;
+  const canOrder = !etalage && !orderStop && ownRoute && physical && priceCents !== null && !route.error && !zone3Blocked;
 
   // dataLayer: editor opened, with the poster as chosen at that moment (only product and price, never route or texts).
   const viewed = useRef(false);
   useEffect(() => {
-    if (viewed.current || !physical || priceCents === null) return;
+    if (viewed.current || !choice || priceCents === null) return;
     viewed.current = true;
-    pushEvent(viewItemEvent({ format: product.format as Format, paper: product.paper, frame: product.frame }, priceCents));
-  }, [physical, priceCents, product]);
+    pushEvent(viewItemEvent(choice, priceCents));
+  }, [choice, priceCents]);
 
   const order = () => {
     if (!canOrder) return;
@@ -163,7 +335,8 @@ export function Editor({ orderStop = null, etalage = false }: { orderStop?: stri
     router.push('/bestellen');
   };
 
-  const fontLabel = STYLE_INFO[options.style].font;
+  const fontLabel = zone3On ? 'strak' : STYLE_INFO[options.style].font;
+  const legWord = multiKind === 'onderdelen' ? 'onderdelen' : 'etappes';
 
   return (
     <div className="band pt-[clamp(28px,4vw,56px)]">
@@ -174,14 +347,16 @@ export function Editor({ orderStop = null, etalage = false }: { orderStop?: stri
         <div className="mt-7 grid items-start gap-[clamp(20px,3vw,48px)] lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
           <div className="lg:sticky lg:top-[84px]">
             <div className="grid place-items-center rounded-2xl bg-muur p-[clamp(18px,3.6vw,48px)]">
-              <div className="w-[min(100%,500px)]" data-testid="poster-preview">
+              <div className={orientation === 'liggend' ? 'w-[min(100%,640px)]' : 'w-[min(100%,500px)]'} data-testid="poster-preview" data-orientation={orientation} data-collection={collection}>
                 <Poster config={config} format={physical ? (product.format as Format) : '30x40'} frame={physical ? product.frame : 'geen'} label={`Voorbeeld van je poster: ${texts.title}`} />
               </div>
             </div>
             <p className="muted mt-2.5 text-center text-[13px]" data-testid="bron">
-              {source.kind === 'demo'
+              {route.demo
                 ? 'Voorbeeldrit met verzonnen gegevens.'
-                : `Jouw eigen bestand. Het verliet je browser niet. ${route.trimmedM ? `Start en einde zijn ${route.trimmedM} m ingekort.` : 'Start en einde zijn niet ingekort.'}`}
+                : route.multi
+                  ? `Jouw eigen bestanden (${route.multi.legs.length} ${legWord}). Ze verlieten je browser niet.`
+                  : `Jouw eigen bestand. Het verliet je browser niet. ${route.trimmedM ? `Start en einde zijn ${route.trimmedM} m ingekort.` : 'Start en einde zijn niet ingekort.'}`}
             </p>
           </div>
 
@@ -190,41 +365,83 @@ export function Editor({ orderStop = null, etalage = false }: { orderStop?: stri
               <h2 id="h-route" className="mb-3.5 text-lg">
                 1. Je route
               </h2>
+              <Chips
+                label="Aantal routes"
+                testId="routekeuze"
+                value={routeMode}
+                onChange={changeRouteMode}
+                items={[
+                  { v: 'een', label: 'Eén route' },
+                  { v: 'meer', label: 'Meerdere routes' },
+                ]}
+              />
+              {routeMode === 'meer' && (
+                <div className="mt-3 grid gap-3">
+                  <Chips
+                    label="Soort"
+                    value={multiKind}
+                    onChange={changeKind}
+                    items={[
+                      { v: 'onderdelen', label: 'Onderdelen van één wedstrijd' },
+                      { v: 'etappes', label: 'Etappes' },
+                    ]}
+                  />
+                  <small className="muted text-[13px]">
+                    {multiKind === 'onderdelen'
+                      ? 'Bijvoorbeeld een triatlon of duatlon: elk onderdeel krijgt een eigen kleur. Eén FIT-bestand met alle onderdelen kan ook.'
+                      : 'Bijvoorbeeld een meerdaagse tocht: elke etappe krijgt een eigen kleur.'}
+                  </small>
+                  {multiKind === 'etappes' && !zone3On && (
+                    <div>
+                      <div className="lab mb-2">Opmaak</div>
+                      <Chips
+                        label="Opmaak etappes"
+                        value={layout}
+                        onChange={setLayout}
+                        items={[
+                          { v: 'kaart', label: 'Eén kaart, etappes na elkaar' },
+                          { v: 'raster', label: 'Raster, één kaartje per etappe' },
+                        ]}
+                      />
+                    </div>
+                  )}
+                </div>
+              )}
               <label
-                className={`relative grid cursor-pointer gap-1 rounded-xl border-[1.5px] border-dashed p-4 text-center ${over ? 'border-geel bg-geel/10' : 'border-muted'}`}
+                className={`relative mt-3.5 grid cursor-pointer gap-1 rounded-xl border-[1.5px] border-dashed p-4 text-center ${over ? 'border-geel bg-geel/10' : 'border-muted'}`}
                 onDragOver={(e) => {
+                  if (!e.dataTransfer.types.includes('Files')) return;
                   e.preventDefault();
                   setOver(true);
                 }}
                 onDragLeave={() => setOver(false)}
                 onDrop={(e) => {
+                  if (!e.dataTransfer.files.length) return;
                   e.preventDefault();
                   setOver(false);
-                  const f = e.dataTransfer.files[0];
-                  if (f) void loadFile(f);
+                  void loadFiles(Array.from(e.dataTransfer.files));
                 }}
               >
                 <input
                   ref={fileInput}
                   type="file"
                   accept=".gpx,.fit,application/gpx+xml"
+                  multiple={routeMode === 'meer'}
                   className="absolute h-px w-px opacity-0"
                   data-testid="bestand"
-                  onChange={(e) => {
-                    const f = e.target.files?.[0];
-                    if (f) void loadFile(f);
-                  }}
+                  onChange={(e) => void loadFiles(Array.from(e.target.files ?? []))}
                 />
                 <span>
-                  <strong>{busy ? 'Bezig met lezen…' : 'Kies je GPX- of FIT-bestand'}</strong> of sleep het hierheen
+                  <strong>{busy ? 'Bezig met lezen…' : routeMode === 'meer' ? `Kies je GPX- of FIT-bestanden (max. ${MAX_LEGS})` : 'Kies je GPX- of FIT-bestand'}</strong> of sleep{' '}
+                  {routeMode === 'meer' ? 'ze' : 'het'} hierheen
                 </span>
-                <small className="muted text-[13px]">Het bestand wordt alleen in je browser gelezen en nooit verstuurd of bewaard.</small>
+                <small className="muted text-[13px]">{routeMode === 'meer' ? 'De bestanden worden' : 'Het bestand wordt'} alleen in je browser gelezen en nooit verstuurd of bewaard.</small>
               </label>
               <div className="mt-2.5 flex flex-wrap gap-2">
                 <button className="chip" type="button" disabled>
                   Koppel Strava (volgt)
                 </button>
-                <button className="chip" type="button" onClick={useDemo} aria-pressed={source.kind === 'demo'}>
+                <button className="chip" type="button" onClick={useDemo} aria-pressed={route.demo}>
                   Voorbeeldrit
                 </button>
               </div>
@@ -233,30 +450,85 @@ export function Editor({ orderStop = null, etalage = false }: { orderStop?: stri
                   {error}
                 </p>
               )}
+              {notice && (
+                <p role="status" className="muted mt-2 text-sm" data-testid="melding">
+                  {notice}
+                </p>
+              )}
+              {routeMode === 'meer' && legs.length > 0 && (
+                <RouteLegs
+                  legs={legs}
+                  kind={multiKind}
+                  trimM={trimM}
+                  transitions={transitions}
+                  onChange={(id, patch) => setLegs((l) => applyDefaults(l.map((x) => (x.id === id ? { ...x, ...patch } : x)), multiKind))}
+                  onMove={(from, to) => setLegs((l) => applyDefaults(moveLeg(l, from, to), multiKind))}
+                  onRemove={(id) => setLegs((l) => applyDefaults(l.filter((x) => x.id !== id), multiKind))}
+                />
+              )}
+              {routeMode === 'meer' && legs.length === 1 && <p className="muted mt-2 text-sm">Voeg minstens nog één bestand toe.</p>}
               <div className="fld mb-0 mt-4">
                 <label htmlFor="trim">Privacyzone: start en einde inkorten</label>
-                <select id="trim" value={trimM} onChange={(e) => setTrimM(Number(e.target.value))} disabled={source.kind === 'demo'}>
+                <select id="trim" value={trimM} onChange={(e) => setTrimM(Number(e.target.value))} disabled={route.demo}>
                   {TRIM_OPTIONS.map((m) => (
                     <option key={m} value={m}>
                       {m === 0 ? 'Niet inkorten' : `${m} m`}
                     </option>
                   ))}
                 </select>
-                <small>Zo staat je thuisadres niet op de poster. Je cijfers blijven die van de volledige route.</small>
+                <small>
+                  {routeMode === 'meer'
+                    ? `Standaard alleen aan het begin van het eerste en het einde van het laatste ${multiKind === 'onderdelen' ? 'onderdeel' : 'etappe'}. Per bestand aan te passen.`
+                    : 'Zo staat je thuisadres niet op de poster.'}{' '}
+                  Je cijfers blijven die van de volledige route.
+                </small>
                 {route.error && <small className="err">{route.error}</small>}
               </div>
             </section>
 
             <section className="blk" aria-labelledby="h-stijl">
-              <h2 id="h-stijl" className="mb-3.5 flex items-baseline gap-2.5 text-lg">
-                2. Stijl <span className="muted font-sans text-[13px] font-medium">5 stijlen uit de Zone 2-collectie</span>
+              <h2 id="h-stijl" className="mb-3.5 text-lg">
+                {chooseCollection ? '2. Collectie en stijl' : '2. Stijl'}
               </h2>
-              <Chips
-                label="Stijl"
-                value={options.style}
-                onChange={(v) => setOpt('style', v)}
-                items={POSTER_STYLES.map((s) => ({ v: s, label: STYLE_INFO[s].label, swatch: PALETTES[s].paper }))}
-              />
+              {chooseCollection && (
+                <Chips
+                  label="Collectie"
+                  testId="collectie"
+                  value={collection}
+                  onChange={setCollection}
+                  items={[
+                    { v: 'zone2', label: 'Zone 2: je route op de kaart' },
+                    { v: 'zone3', label: 'Zone 3: hoogtelijnen' },
+                  ]}
+                />
+              )}
+              <div className={chooseCollection ? 'mt-4' : ''}>
+                {zone3On ? (
+                  zone3Blocked ? (
+                    <div role="alert" className="concept-mark grid gap-2" data-testid="geen-hoogte">
+                      <p className="m-0">
+                        {routeMode === 'meer' ? 'Je bestanden bevatten' : 'Dit bestand bevat'} geen hoogtegegevens. Zone 3 tekent het hoogteprofiel, dus dat lukt hier
+                        niet. Zone 2 werkt wel met je route.
+                      </p>
+                      <button type="button" className="btn btn-alt btn-sm justify-self-start" onClick={() => setCollection('zone2')}>
+                        Kies Zone 2
+                      </button>
+                    </div>
+                  ) : (
+                    <Zone3Controls value={zone3} onChange={setZone3} flat={!route.demo && isFlatRoute(facts)} />
+                  )
+                ) : (
+                  <>
+                    <div className="lab mb-2">Stijl</div>
+                    <Chips
+                      label="Stijl"
+                      value={options.style}
+                      onChange={(v) => setOpt('style', v)}
+                      items={POSTER_STYLES.map((s) => ({ v: s, label: STYLE_INFO[s].label, swatch: PALETTES[s].paper }))}
+                    />
+                  </>
+                )}
+              </div>
             </section>
 
             <section className="blk blk-hl" aria-labelledby="h-verhaal">
@@ -285,14 +557,14 @@ export function Editor({ orderStop = null, etalage = false }: { orderStop?: stri
                 <textarea
                   id="story"
                   maxLength={MAX_STORY_LENGTH}
-                  value={texts.story}
+                  value={story}
                   onChange={(e) => {
                     setText('story', e.target.value);
                     setStorySource('klant');
                   }}
                 />
                 <small>
-                  {texts.story.length}/{MAX_STORY_LENGTH} tekens. Pas elk woord aan zoals jij wil.
+                  {story.length}/{MAX_STORY_LENGTH} tekens. Pas elk woord aan zoals jij wil.
                 </small>
               </div>
               <Toggle label="Verhaal op de poster tonen" checked={options.showStory} onChange={(v) => setOpt('showStory', v)} />
@@ -322,6 +594,17 @@ export function Editor({ orderStop = null, etalage = false }: { orderStop?: stri
                   { v: 'digitaal' as const, label: 'Digitaal (volgt)', disabled: PRICES.digital === null },
                 ]}
               />
+              <div className="lab mb-2 mt-4">Richting</div>
+              <Chips
+                label="Richting"
+                testId="richting"
+                value={orientation}
+                onChange={setOrientation}
+                items={[
+                  { v: 'staand', label: 'Staand' },
+                  { v: 'liggend', label: 'Liggend' },
+                ]}
+              />
               {physical && (
                 <>
                   <div className="lab mb-2 mt-4">Lijst</div>
@@ -349,14 +632,18 @@ export function Editor({ orderStop = null, etalage = false }: { orderStop?: stri
               <details>
                 <summary className="flex min-h-11 cursor-pointer items-center font-semibold">Meer opties</summary>
                 <div className="grid gap-4 pt-2">
-                  <div>
-                    <div className="lab mb-2">Kleur van de route</div>
-                    <Chips label="Kleur van de route" value={options.colour} onChange={(v) => setOpt('colour', v)} items={[{ v: 'tempo', label: 'Volgens tempo' }, { v: 'hoogte', label: 'Volgens hoogte' }, { v: 'effen', label: 'Eén kleur' }]} />
-                  </div>
-                  <div>
-                    <div className="lab mb-2">Lijndikte</div>
-                    <Chips label="Lijndikte" value={options.width} onChange={(v) => setOpt('width', v)} items={[{ v: 'fijn', label: 'Fijn' }, { v: 'normaal', label: 'Normaal' }, { v: 'dik', label: 'Dik' }]} />
-                  </div>
+                  {!zone3On && !route.multi && (
+                    <div>
+                      <div className="lab mb-2">Kleur van de route</div>
+                      <Chips label="Kleur van de route" value={options.colour} onChange={(v) => setOpt('colour', v)} items={[{ v: 'tempo', label: 'Volgens tempo' }, { v: 'hoogte', label: 'Volgens hoogte' }, { v: 'effen', label: 'Eén kleur' }]} />
+                    </div>
+                  )}
+                  {!zone3On && (
+                    <div>
+                      <div className="lab mb-2">Lijndikte</div>
+                      <Chips label="Lijndikte" value={options.width} onChange={(v) => setOpt('width', v)} items={[{ v: 'fijn', label: 'Fijn' }, { v: 'normaal', label: 'Normaal' }, { v: 'dik', label: 'Dik' }]} />
+                    </div>
+                  )}
                   <div>
                     <div className="lab mb-2">Lettertype</div>
                     <Chips
@@ -371,31 +658,37 @@ export function Editor({ orderStop = null, etalage = false }: { orderStop?: stri
                       ]}
                     />
                   </div>
-                  <div>
-                    <div className="lab mb-2">Kaartachtergrond</div>
-                    <Chips
-                      label="Kaartachtergrond"
-                      value={options.texture}
-                      onChange={(v) => setOpt('texture', v)}
-                      items={[{ v: 'auto', label: 'Bij de stijl' }, { v: 'punten', label: 'Puntjes' }, { v: 'lijnen', label: 'Hoogtelijnen' }, { v: 'raster', label: 'Raster' }, { v: 'leeg', label: 'Leeg' }]}
-                    />
-                  </div>
-                  <div>
-                    <div className="lab mb-2">Titel</div>
-                    <Chips label="Plaats van de titel" value={options.titlePos} onChange={(v) => setOpt('titlePos', v)} items={[{ v: 'boven', label: 'Bovenaan' }, { v: 'onder', label: 'Onder de kaart' }]} />
-                  </div>
-                  <div>
-                    <div className="lab">Op de route</div>
-                    <Toggle label="Markeringen: start, snelste en zwaarste km" checked={options.marks} onChange={(v) => setOpt('marks', v)} />
-                    <Toggle label="Kilometermarkers" checked={options.kms} onChange={(v) => setOpt('kms', v)} />
-                    <Toggle label="Hoogteprofiel" checked={options.profile} onChange={(v) => setOpt('profile', v)} />
-                  </div>
+                  {!zone3On && (
+                    <>
+                      <div>
+                        <div className="lab mb-2">Kaartachtergrond</div>
+                        <Chips
+                          label="Kaartachtergrond"
+                          value={options.texture}
+                          onChange={(v) => setOpt('texture', v)}
+                          items={[{ v: 'auto', label: 'Bij de stijl' }, { v: 'punten', label: 'Puntjes' }, { v: 'lijnen', label: 'Hoogtelijnen' }, { v: 'raster', label: 'Raster' }, { v: 'leeg', label: 'Leeg' }]}
+                        />
+                      </div>
+                      {orientation === 'staand' && (
+                        <div>
+                          <div className="lab mb-2">Titel</div>
+                          <Chips label="Plaats van de titel" value={options.titlePos} onChange={(v) => setOpt('titlePos', v)} items={[{ v: 'boven', label: 'Bovenaan' }, { v: 'onder', label: 'Onder de kaart' }]} />
+                        </div>
+                      )}
+                      <div>
+                        <div className="lab">Op de route</div>
+                        <Toggle label={route.multi ? `Nummers bij de start van elk${multiKind === 'onderdelen' ? ' onderdeel' : 'e etappe'}` : 'Markeringen: start, snelste en zwaarste km'} checked={options.marks} onChange={(v) => setOpt('marks', v)} />
+                        {!route.multi && <Toggle label="Kilometermarkers" checked={options.kms} onChange={(v) => setOpt('kms', v)} />}
+                        {!route.multi && <Toggle label="Hoogteprofiel" checked={options.profile} onChange={(v) => setOpt('profile', v)} />}
+                      </div>
+                    </>
+                  )}
                   <div>
                     <div className="lab">Cijfers</div>
                     <div className="grid grid-cols-2 gap-x-3">
                       <Toggle label="Afstand" checked={options.showDist} onChange={(v) => setOpt('showDist', v)} />
                       <Toggle label="Tijd" checked={options.showTime} onChange={(v) => setOpt('showTime', v)} />
-                      <Toggle label="Tempo of snelheid" checked={options.showPace} onChange={(v) => setOpt('showPace', v)} />
+                      {!route.multi && <Toggle label="Tempo of snelheid" checked={options.showPace} onChange={(v) => setOpt('showPace', v)} />}
                       <Toggle label="Hoogtemeters" checked={options.showGain} onChange={(v) => setOpt('showGain', v)} />
                     </div>
                   </div>
@@ -410,68 +703,35 @@ export function Editor({ orderStop = null, etalage = false }: { orderStop?: stri
                   {priceCents === null ? 'Prijs volgt' : formatEuro(priceCents)}
                 </b>
                 <small className="muted block text-[13px]">
-                  {etalage ? 'voorlopige prijs, ' : ''}
-                  {physical ? 'incl. btw, levering in België inbegrepen' : 'digitale versie om zelf te printen'}
+                  {priceCents === null && physical
+                    ? `${zone3On ? 'Zone 3' : 'Een poster'}${routeMode === 'meer' ? ' met meerdere routes' : ''}: ontwerpen kan al`
+                    : (etalage ? 'voorlopige prijs, ' : '') + (physical ? 'incl. btw, levering in België inbegrepen' : 'digitale versie om zelf te printen')}
                 </small>
               </div>
               <div className="grid justify-items-end gap-1">
-                <button className="btn" type="button" onClick={order} disabled={!canOrder}>
-                  {etalage ? 'Bestellen kan binnenkort' : 'Bestellen'}
-                </button>
-                {etalage ? (
-                  <small className="muted max-w-[32ch] text-right text-[13px]" data-testid="etalage-uitleg">
-                    Dit is een testversie: ontwerpen kan al, bestellen nog niet.
+                {priceCents === null && physical ? (
+                  <small className="muted max-w-[32ch] text-right text-[13px]" data-testid="prijs-volgt-uitleg">
+                    Bestellen kan zodra de prijs bekend is.
                   </small>
                 ) : (
-                  source.kind === 'demo' && <small className="muted text-[13px]">Upload eerst je eigen route.</small>
+                  <>
+                    <button className="btn" type="button" onClick={order} disabled={!canOrder}>
+                      {etalage ? 'Bestellen kan binnenkort' : 'Bestellen'}
+                    </button>
+                    {etalage ? (
+                      <small className="muted max-w-[32ch] text-right text-[13px]" data-testid="etalage-uitleg">
+                        Dit is een testversie: ontwerpen kan al, bestellen nog niet.
+                      </small>
+                    ) : (
+                      !ownRoute && <small className="muted text-[13px]">{routeMode === 'meer' ? 'Upload eerst je eigen bestanden.' : 'Upload eerst je eigen route.'}</small>
+                    )}
+                  </>
                 )}
               </div>
             </div>
           </div>
         </div>
       </div>
-    </div>
-  );
-}
-
-function Chips<T extends string>({
-  label,
-  value,
-  onChange,
-  items,
-}: {
-  label: string;
-  value: T;
-  onChange: (v: T) => void;
-  items: { v: T; label: string; swatch?: string; disabled?: boolean }[];
-}) {
-  return (
-    <div role="group" aria-label={label} className="flex flex-wrap gap-2">
-      {items.map((it) => (
-        <button key={it.v} type="button" className="chip" aria-pressed={value === it.v} disabled={it.disabled} onClick={() => onChange(it.v)}>
-          {it.swatch && <i className="sw" style={{ background: it.swatch }} aria-hidden="true" />}
-          {it.label}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-function Toggle({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
-  return (
-    <label className="tog">
-      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
-      {label}
-    </label>
-  );
-}
-
-function TextField({ id, label, max, value, onChange, placeholder, hint }: { id: string; label: string; max: number; value: string; onChange: (v: string) => void; placeholder?: string; hint?: string }) {
-  return (
-    <div className="fld">
-      <label htmlFor={id}>{label}</label>
-      <input id={id} maxLength={max} value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} />
-      {hint && <small>{hint}</small>}
     </div>
   );
 }

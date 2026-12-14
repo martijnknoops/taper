@@ -7,8 +7,8 @@ import { storyRequestSchema, writeCheckedStory } from '@/lib/story/service';
 import { templateStory } from '@/lib/story/template';
 
 /**
- * POST /api/verhaal: { facts, tone, place, note } → { story, source }.
- * Receives ONLY computed facts, never the route or the file.
+ * POST /api/verhaal: { facts, tone, place, note, multi? } → { story, source }.
+ * Receives ONLY computed facts (with several routes: per leg name, sport and facts), never the route or the file.
  */
 export async function POST(req: Request) {
   if (isEtalage()) return etalageNotFound();
@@ -24,7 +24,7 @@ export async function POST(req: Request) {
   const limit = await rateLimit('verhaal', await clientIp(), env().AI_MAX_REQUESTS_PER_HOUR, 3600);
   if (!limit.ok)
     return NextResponse.json({
-      story: templateStory(parsed.data.facts, parsed.data.tone),
+      story: templateStory(parsed.data.facts, parsed.data.tone, parsed.data.multi),
       source: 'sjabloon',
       notice: 'Je hebt het maximum aantal voorstellen voor dit uur bereikt. Hier is het sjabloonverhaal; je kan het zelf aanpassen.',
     });

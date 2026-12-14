@@ -35,8 +35,7 @@ export interface EcommerceEvent {
   };
 }
 export interface SimpleEvent {
-  event: 'sign_up' | 'generate_lead';
-  method?: string;
+  event: 'generate_lead';
   lead_source?: string;
 }
 export type TrackingEvent = EcommerceEvent | SimpleEvent;
@@ -100,8 +99,6 @@ export function purchaseEvent(o: PurchaseInput): EcommerceEvent {
   };
 }
 
-/** Waiting list sign-up confirmed (double opt-in click). */
-export const signUpEvent = (): SimpleEvent => ({ event: 'sign_up', method: 'wachtlijst' });
 /** Contact form for races and clubs sent. */
 export const generateLeadEvent = (): SimpleEvent => ({ event: 'generate_lead', lead_source: 'wedstrijden_en_clubs' });
 

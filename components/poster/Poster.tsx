@@ -1,5 +1,5 @@
-import { renderPosterSvg } from '@/lib/poster/render';
-import type { PosterConfig } from '@/lib/poster/types';
+import { posterSizeMm, renderPosterSvg } from '@/lib/poster/render';
+import { orientationOf, type PosterConfig } from '@/lib/poster/types';
 import { FORMATS, FRAMES, type Format, type Frame } from '@/lib/pricing';
 
 /**
@@ -19,8 +19,8 @@ export function Poster({
   className?: string;
   label?: string;
 }) {
-  const f = FORMATS[format];
-  const svg = renderPosterSvg(config, { widthMm: f.widthMm, heightMm: f.heightMm, title: label });
+  const size = posterSizeMm(FORMATS[format], orientationOf(config));
+  const svg = renderPosterSvg(config, { ...size, title: label });
   const frameColour = FRAMES[frame].colour;
   return (
     <div

@@ -11,8 +11,10 @@ import { isBlockedInEtalage, isEtalage } from '@/lib/site-mode';
  *   in /beheer checks that on the server.
  * - /bestelling/<number>?t=...: moves the customer's access code from the URL into an httpOnly cookie for that page only,
  *   then redirects to the clean URL. So the code never reaches browser history, referrers or analytics tags (phase 9).
- * - Showcase (SITE_MODE=etalage, phase 10): shop, order, waiting list, admin, dev and API paths are a 404, and so is
+ * - Showcase (SITE_MODE=etalage, phase 10): shop, order, admin, dev and API paths are a 404, and so is
  *   every server action request. The routes themselves refuse as well (lib/site-mode.ts).
+ * - /wachtlijst and everything below it (removed in phase 11): permanent redirect (308) to the homepage, in every mode.
+ *   Done here instead of in next.config.ts redirects() so the old confirm/unsubscribe tokens in the query are dropped.
  * - /sitemap.xml is a 404 while search engines may not index the site (lib/seo.ts).
  * Docs: node_modules/next/dist/docs/app/api-reference/file-conventions/proxy.md
  *       https://supabase.com/docs/guides/auth/server-side/creating-a-client?framework=nextjs
@@ -20,6 +22,7 @@ import { isBlockedInEtalage, isEtalage } from '@/lib/site-mode';
 export async function proxy(request: NextRequest) {
   const e = env();
   const path = request.nextUrl.pathname;
+  if (isRemovedWaitlistPath(path)) return NextResponse.redirect(new URL('/', request.url), 308);
   if (path === '/sitemap.xml' && !indexingAllowed(e)) return notFound(request);
   if (isEtalage(e)) {
     if (request.headers.has('next-action')) return new NextResponse('Niet gevonden', { status: 404 });
@@ -29,6 +32,11 @@ export async function proxy(request: NextRequest) {
   if (path.startsWith('/bestelling/')) return orderAccess(request);
   if (path.startsWith('/beheer')) return refreshSupabaseSession(request);
   return NextResponse.next();
+}
+
+/** The waiting list was removed in phase 11; old links (mails, bookmarks) may still be around. */
+export function isRemovedWaitlistPath(path: string): boolean {
+  return path === '/wachtlijst' || path.startsWith('/wachtlijst/');
 }
 
 /** Renders the normal 404 page (with status 404) by rewriting to a path that does not exist. */

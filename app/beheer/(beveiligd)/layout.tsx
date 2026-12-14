@@ -8,7 +8,6 @@ export const dynamic = 'force-dynamic';
 const NAV = [
   ['/beheer/bestellingen', 'Bestellingen'],
   ['/beheer/mails', 'Uitgaande mails'],
-  ['/beheer/wachtlijst', 'Wachtlijst'],
   ['/beheer/contact', 'Contactaanvragen'],
   ['/beheer/instellingen', 'Instellingen'],
   ['/beheer/systeem', 'Systeem'],

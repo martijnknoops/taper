@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FORMATS, FRAMES, PAPERS, PRICES, priceBreakdown, type Country, type Format, type Frame, type Paper } from '@/lib/pricing';
+import { FORMATS, FRAMES, NotForSaleError, PAPERS, PRICES, priceBreakdown, unitPriceOrNull, type Country, type Format, type Frame, type Paper } from '@/lib/pricing';
 
 /**
  * Guard rails for price changes by an agent (docs/prijzen-aanpassen.md). Catches typos such as
@@ -13,7 +13,12 @@ const LIMITS = {
   digital: { min: 1 * EUR, max: 50 * EUR },
   /** Not named in the phase 9 brief; same bounds as shipping so a typo (e.g. 5000 for € 5) is caught too. */
   surcharge: { min: 0, max: 50 * EUR },
+  /** Phase 11: surcharge for several routes on one print. Same bounds as the other surcharges (not set by Martijn yet). */
+  multiRoute: { min: 0, max: 50 * EUR },
 };
+
+/** Phase 11: prices that may still be null (TODO Martijn). null = can be designed, not ordered. */
+const zone3Prices = () => formats.flatMap((f) => [PRICES.zone3.poster[f], PRICES.zone3.framed[f]]);
 
 const isCents = (v: number) => Number.isInteger(v) && v >= 0;
 const formats = Object.keys(FORMATS) as Format[];
@@ -27,6 +32,8 @@ describe('prijsgrenzen (bewaakt een tikfout bij een prijswijziging)', () => {
       ...Object.values(PRICES.shipping),
       ...(PRICES.digital === null ? [] : [PRICES.digital]),
       ...(PRICES.giftWrap === null ? [] : [PRICES.giftWrap]),
+      ...zone3Prices().filter((v): v is number => v !== null),
+      ...(PRICES.multiRouteSurcharge === null ? [] : [PRICES.multiRouteSurcharge]),
     ];
     for (const v of all) expect(isCents(v), `${v} is geen geheel aantal eurocent`).toBe(true);
   });
@@ -66,6 +73,45 @@ describe('prijsgrenzen (bewaakt een tikfout bij een prijswijziging)', () => {
   it('meerprijs zijdeglans tussen € 0 en € 50', () => {
     expect(PRICES.zijdeglansSurcharge).toBeGreaterThanOrEqual(LIMITS.surcharge.min);
     expect(PRICES.zijdeglansSurcharge).toBeLessThanOrEqual(LIMITS.surcharge.max);
+  });
+
+  it('Zone 3: elke posterprijs (los en ingelijst) tussen € 10 en € 500, of null (nog niet te koop)', () => {
+    for (const v of zone3Prices())
+      if (v !== null) {
+        expect(v).toBeGreaterThanOrEqual(LIMITS.poster.min);
+        expect(v).toBeLessThanOrEqual(LIMITS.poster.max);
+      }
+  });
+
+  it('Zone 3: ingelijst kost meer dan zonder lijst (als beide prijzen gekozen zijn)', () => {
+    for (const f of formats) {
+      const [loose, framed] = [PRICES.zone3.poster[f], PRICES.zone3.framed[f]];
+      if (loose !== null && framed !== null) expect(framed).toBeGreaterThan(loose);
+    }
+  });
+
+  it('toeslag meerdere routes tussen € 0 en € 50, of null (nog niet te koop)', () => {
+    if (PRICES.multiRouteSurcharge !== null) {
+      expect(PRICES.multiRouteSurcharge).toBeGreaterThanOrEqual(LIMITS.multiRoute.min);
+      expect(PRICES.multiRouteSurcharge).toBeLessThanOrEqual(LIMITS.multiRoute.max);
+    }
+  });
+
+  it('Zone 3 en meerdere routes: elke combinatie met een prijs geeft een geldig totaal; zonder prijs kan je niet bestellen', () => {
+    for (const collection of ['zone2', 'zone3'] as const)
+      for (const multiRoute of [false, true])
+        for (const format of formats)
+          for (const frame of Object.keys(FRAMES) as Frame[])
+            for (const paper of Object.keys(PAPERS) as Paper[]) {
+              const p = { format, frame, paper, collection, multiRoute };
+              if (unitPriceOrNull(p) === null) {
+                expect(() => priceBreakdown(p, 'BE')).toThrow(NotForSaleError);
+                continue;
+              }
+              const b = priceBreakdown(p, 'BE');
+              expect(b.totalCents).toBeGreaterThanOrEqual(LIMITS.poster.min);
+              expect(b.totalCents).toBeLessThanOrEqual(LIMITS.poster.max + LIMITS.surcharge.max + LIMITS.multiRoute.max + LIMITS.shippingAndGiftWrap.max);
+            }
   });
 
   it('elke combinatie geeft een totaal dat Mollie aanvaardt (> € 0) en binnen de grenzen blijft', () => {

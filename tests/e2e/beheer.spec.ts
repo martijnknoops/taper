@@ -15,7 +15,7 @@ async function openSeedOrder(page: Page, status: string) {
 }
 
 test.describe('zonder login', () => {
-  for (const path of ['/beheer', '/beheer/bestellingen', '/beheer/mails', '/beheer/wachtlijst', '/beheer/contact', '/beheer/systeem']) {
+  for (const path of ['/beheer', '/beheer/bestellingen', '/beheer/mails', '/beheer/contact', '/beheer/systeem']) {
     test(`${path} stuurt door naar de login`, async ({ page }) => {
       await page.goto(path);
       await expect(page).toHaveURL(/\/beheer\/login$/);
@@ -24,7 +24,7 @@ test.describe('zonder login', () => {
   }
 
   test('exports geven 401 zonder login', async ({ request }) => {
-    for (const path of ['/beheer/bestellingen/export', '/beheer/wachtlijst/export', '/beheer/contact/export']) {
+    for (const path of ['/beheer/bestellingen/export', '/beheer/contact/export']) {
       const res = await request.get(path, { maxRedirects: 0 });
       expect(res.status()).toBe(401);
     }
@@ -128,11 +128,9 @@ test.describe('met dev-login', () => {
     await expect(page.getByTestId('platte-tekst')).not.toBeEmpty();
   });
 
-  test('wachtlijst en contactaanvragen met export', async ({ page }) => {
+  test('contactaanvragen met export; geen wachtlijst meer in het menu', async ({ page }) => {
     await login(page);
-    await page.goto('/beheer/wachtlijst');
-    await expect(page.getByTestId('wachtlijst')).toContainText('wachtlijst1@voorbeeld.test');
-    expect((await page.request.get('/beheer/wachtlijst/export')).status()).toBe(200);
+    await expect(page.getByRole('link', { name: 'Wachtlijst' })).toHaveCount(0);
     await page.goto('/beheer/contact');
     await expect(page.getByTestId('contact')).toContainText('Voorbeeldloop vzw');
     const csv = await (await page.request.get('/beheer/contact/export')).text();

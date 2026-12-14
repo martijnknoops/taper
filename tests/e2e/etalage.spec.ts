@@ -50,12 +50,12 @@ for (const p of PAGES) {
   });
 }
 
-test('wachtlijst en contactformulier zijn vervangen door een korte tekst', async ({ page }) => {
+test('geen wachtlijst meer, contactformulier vervangen door een korte tekst', async ({ page }) => {
   for (const p of ['/', '/zone-2', '/cadeau']) {
     await page.goto(p);
-    await expect(page.getByTestId('wachtlijst-binnenkort').first()).toHaveText('De wachtlijst opent binnenkort.');
     await expect(page.getByRole('button', { name: 'Inschrijven' })).toHaveCount(0);
     await expect(page.locator('input[type="email"]')).toHaveCount(0);
+    expect((await page.locator('body').innerText()).toLowerCase()).not.toContain('wachtlijst');
   }
   await page.goto('/wedstrijden');
   await expect(page.getByTestId('contact-binnenkort')).toHaveText('Contact opnemen kan binnenkort.');
@@ -110,7 +110,16 @@ test('rechtstreekse POST-verzoeken worden geweigerd', async ({ request }) => {
   }
 });
 
-test('/beheer, /dev, bestelpagina\'s, wachtlijstlinks en de sitemap geven 404', async ({ request }) => {
+test('oude wachtlijstlinks sturen met 308 door naar de startpagina', async ({ request }) => {
+  for (const url of ['/wachtlijst', '/wachtlijst/bevestig?token=abc', '/wachtlijst/afmelden?token=abc']) {
+    const res = await request.get(url, { maxRedirects: 0 });
+    expect(res.status(), url).toBe(308);
+    expect(new URL(res.headers()['location']!, 'http://x').pathname).toBe('/');
+    expect(res.headers()['location']).not.toContain('token');
+  }
+});
+
+test('/beheer, /dev, bestelpagina\'s en de sitemap geven 404', async ({ request }) => {
   for (const url of [
     '/beheer',
     '/beheer/login',
@@ -120,8 +129,6 @@ test('/beheer, /dev, bestelpagina\'s, wachtlijstlinks en de sitemap geven 404', 
     '/dev/betaling?id=tr_mock_x',
     '/bestellen',
     '/bestelling/TP-2026-00001?t=abc',
-    '/wachtlijst/bevestig?token=abc',
-    '/wachtlijst/afmelden?token=abc',
     '/api/bestanden/x',
     '/sitemap.xml',
   ]) {

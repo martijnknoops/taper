@@ -64,6 +64,24 @@ export const DEMO_ROUTES = {
       pace: (km) => 124 + 26 * Math.max(0, Math.sin((km / 112) * Math.PI * 4 - 0.6)) + 3 * Math.sin(km * 0.9),
       ele: (a) => 140 + 120 * Math.max(0, Math.sin(4 * a - 0.6)) + 25 * Math.sin(9 * a),
     }),
+  /** Zone 3 example (phase 11): hills at several scales, so every slice of the profile has its own shape. */
+  trail: () =>
+    makeRoute(
+      {
+        dist: 42200,
+        stretch: 1.3,
+        shape: (a) => 1 + 0.24 * Math.sin(3 * a + 0.9) + 0.1 * Math.sin(7 * a + 0.2) + 0.04 * Math.sin(19 * a),
+        pace: (km) => 420 + 60 * Math.sin(km / 3) + 10 * Math.sin(km * 1.9),
+        ele: (a) =>
+          260 +
+          150 * Math.sin(3 * a - 1.2) +
+          55 * Math.sin(11 * a + 0.7) +
+          28 * Math.abs(Math.sin(37 * a + 0.3)) +
+          12 * Math.sin(83 * a + 1.1) +
+          6 * Math.sin(171 * a),
+      },
+      1800,
+    ),
 };
 
 export type DemoRouteKey = keyof typeof DEMO_ROUTES;

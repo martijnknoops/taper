@@ -7,6 +7,7 @@ import { PaymentStartError, createOrder, findOrderForCustomer, startPayment } fr
 import { rateLimit } from '@/lib/security/rate-limit';
 import { clientIp } from '@/lib/security/request';
 import { OrderStopError } from '@/lib/settings/service';
+import { NotForSaleError } from '@/lib/pricing';
 
 export type CheckoutResult = { ok: true; checkoutUrl: string } | { ok: false; message: string; errors?: Record<string, string>; orderStop?: boolean };
 
@@ -26,6 +27,7 @@ export async function createOrderAction(input: unknown): Promise<CheckoutResult>
     order = await createOrder(parsed.data);
   } catch (e) {
     if (e instanceof OrderStopError) return { ok: false, message: e.message, orderStop: true };
+    if (e instanceof NotForSaleError) return { ok: false, message: e.message };
     throw e;
   }
   try {

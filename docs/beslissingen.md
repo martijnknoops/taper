@@ -322,3 +322,145 @@ standaardwaarden en hoeft niets per bezoek opgebouwd te worden. Snel en goedkoop
 **2026-12-12: Derde testserver: productiebuild in etalagemodus (poort 3102, `.data/e2e-etalage` zonder schrijfrechten,
 bouwmap `.next/e2e-etalage`).** Op die server staan `ANALYTICS_MODE` en `TRACKING_MODE` bewust op `live`, om te bewijzen
 dat de etalage ze negeert. De bouw duurt ongeveer een minuut extra per testrun.
+
+## Fase 11: wachtlijst weg, Zone 3 en meerdere routes
+
+**2026-12-14: Werk op de branch `fase-11-zone3-meerdere-routes`, niet op `main`.**
+Waarom: een push naar `main` gaat sinds fase 10 meteen live. Martijn pusht de branch, bekijkt de Vercel-preview en voegt
+samen.
+
+**2026-12-14: De wachtlijst en de sokken zijn volledig verwijderd (besluit Martijn).**
+Pagina's, formulier, server-actie, service, mail en mailtype, beheerpagina en CSV-export, het `sign_up`-event, de
+vermeldingen in robots, privacybeleid (concept), footer, Zone 2, Cadeau en home. Op de home staat naast de prijzen nu een
+korte oproep "Klaar om te beginnen?" met een knop naar de editor. Een zoektest (`tests/unit/wachtlijst-weg.test.ts`) faalt
+zodra "wachtlijst", "waitlist", "sign_up" of "sok" weer opduikt in `app/`, `components/`, `lib/` of `emails/`.
+
+**2026-12-14: `/wachtlijst` en alles eronder geeft een 308 naar de startpagina, via `proxy.ts`.**
+Waarom niet via `redirects()` in `next.config.ts`: die neemt de querystring mee, en oude links bevatten een
+bevestigings- of afmeldcode (`?token=...`). Zo komt die code niet op de startpagina of in statistieken terecht. Werkt in
+winkel- en etalagemodus. Alternatief: een gewone 404 (maar er kunnen nog links in mails rondgaan).
+
+**2026-12-14: Migratie `0002_fase11_wachtlijst_weg` met de hand bijgestuurd.**
+`drizzle-kit generate` liet eerst de tabel vallen (`CASCADE`) en daarna de koppeling, die dan al weg is. De migratie wist nu
+eerst de mails die alleen bij de wachtlijst horen (type `wachtlijst_bevestiging`, of met alleen een wachtlijst-id), dan de
+kolom `email_log.waitlist_id`, dan de tabel. Getest op een lege PGlite-database met testrijen. Alleen lokaal uitgevoerd; op
+Supabase bestaat nog geen database.
+
+**2026-12-14: Multisport-FIT: één sessie per onderdeel, wissels als aparte sessie.**
+Wat ik vond in het officiële FIT-profiel (Garmin FIT SDK, `@garmin/fitsdk`, `src/profile.js`; de pagina
+developer.garmin.com/fit/cookbook/multisport-activities was vanuit de container niet bereikbaar): een triatlon als één
+activiteit heeft per onderdeel een `session`-bericht en per wissel een aparte sessie met sport `transition` (enum 3).
+Elke sessie heeft `start_time`, `total_elapsed_time` (inclusief pauzes), `sport` en `sub_sport`; `activity.num_sessions`
+telt ze. We splitsen de punten op het tijdvenster van elke sessie en slaan de wisselsessies over. Een bestand met één
+sessie blijft één route. Losse bestanden werken altijd. Alternatief: splitsen op `lap` (maar ronden zijn ook gewone
+kilometerronden).
+
+**2026-12-14: Liggende posters krijgen voorlopig aparte productsleutels met waarde `TODO`.**
+De Gelato-documentatie (dashboard en API-docs) gaf vanuit de container HTTP 403, en support.gelato.com zegt niets over
+richting. We weten dus niet of liggend een apart product-ID is of hetzelfde product met een gedraaid bestand. Daarom
+16 extra sleutels `…-liggend` (`lib/integrations/print/products.ts`), allemaal `TODO`. Is het hetzelfde product, dan vul je
+daar dezelfde ID's in. Het printbestand zelf is al liggend (breedte en hoogte gewisseld).
+
+**2026-12-14: Grens op de server: maximaal 8 onderdelen en 6000 punten in totaal (1 route: 2000 zoals voorheen).**
+Waarom 6000: per onderdeel houden we maximaal 1500 punten (6000 gedeeld door het aantal onderdelen). Dat is genoeg voor
+een scherpe lijn op 50 × 70 cm, de bestelling blijft rond 270 kB JSON, en het tekenen blijft vlot op een gsm. Een groter
+verzoek wordt geweigerd. Alternatief: geen totaalgrens (dan kan één verzoek de server onnodig zwaar belasten).
+
+**2026-12-14: Vaste kleurenreeks voor onderdelen, één voor licht en één voor donker papier.**
+Acht kleuren per reeks (`lib/poster/colours.ts`), in vaste volgorde. Een test rekent na dat elke kleur minstens contrast
+3:1 heeft met het papier (grafische elementen, WCAG) en dat de kleuren onderling duidelijk verschillen (ΔE ≥ 20).
+Geel zit alleen in de donkere reeks, omdat geel op licht papier te weinig contrast geeft.
+
+**2026-12-14: Zone 3 schaalt eerlijk: één verticale schaal voor alle lijnen.**
+Elke lijn toont het hoogteverloop binnen haar eigen stuk, vanaf het laagste punt van dat stuk. Alle lijnen delen dezelfde
+schaal (eenheden per meter), dus een steilere klim is altijd hoger op de poster. Automatisch reikt het stuk met het meeste
+reliëf tot 3,5 lijnafstanden, maar nooit hoger dan 25 m reliëf zou geven: een vlakke route blijft dus subtiel. De
+versterking (1 tot 8) vermenigvuldigt alleen die schaal; de cijfers op de poster komen altijd uit de echte gegevens. De
+hoogte wordt voor de tekening afgevlakt met een voortschrijdend gemiddelde (5 punten); de cijfers niet. Alternatief:
+alle lijnen vanaf het laagste punt van de hele route. Dat getest: de lijnen werden bijna vlak, omdat het verschil binnen
+één stuk klein is naast het verschil over de hele route.
+
+**2026-12-14: Bij meerdere routes krijgt elk onderdeel lijnen in verhouding tot zijn afstand, minstens één.**
+Een zwemonderdeel van 1,5 km naast 40 km fietsen krijgt zo minstens één lijn in zijn eigen kleur.
+
+**2026-12-14: Voorbeeldposters van Zone 3 gebruiken een nieuwe verzonnen trailroute.**
+De bestaande voorbeeldritten hebben een heel glad hoogteprofiel; binnen één stuk zie je dan bijna niets. De nieuwe
+route (`trail` in `lib/route/demo.ts`) heeft heuvels op verschillende schaal, zoals een echte route. De Zone 2-voorbeelden
+blijven ongewijzigd.
+
+**2026-12-14: Privacyzone bij meerdere routes standaard alleen aan de echte uiteinden.**
+Standaard wordt alleen het begin van het eerste en het einde van het laatste onderdeel ingekort (daar ligt meestal je
+huis of hotel). De wissels liggen in een wisselzone en blijven staan. Per bestand kan je begin en einde apart aanzetten.
+
+**2026-12-14: Wissels T1/T2 alleen als de tijden het toelaten, en maximaal 2 uur.**
+Een wissel is de tijd tussen het einde van een onderdeel en het begin van het volgende. Ontbreekt een tijd, is hij negatief
+of langer dan 2 uur (dan gaat het waarschijnlijk niet om één wedstrijd), dan tonen we geen wissels. Alleen bij
+"onderdelen", nooit bij etappes.
+
+**2026-12-14: De totale tijd.**
+Bij onderdelen is de totale tijd de som van de onderdelen plus de wissels, als alle wissels bekend zijn ("tijd, wissels
+inbegrepen"); anders zonder wissels. Bij etappes is het de som van de tijden per etappe (rustdagen tellen niet). Een
+gemiddeld tempo en snelste of zwaarste kilometer tonen we niet bij meerdere routes: over verschillende sporten heen zegt
+dat niets.
+
+**2026-12-14: Zwemmen krijgt extra afvlakking, alleen in de tekening.**
+GPS onder water springt. De lijn van een zwemonderdeel wordt afgevlakt (voortschrijdend gemiddelde over 9 punten); de
+afstand en tijd blijven de gemeten waarden.
+
+**2026-12-14: Staand of liggend voor elke poster; de korte zijde blijft 1000 eenheden.**
+Zo blijft elke staande poster precies zoals voorheen. Liggend: de tekening links (58 %), de tekst rechts. Het printbestand
+volgt de keuze (breedte en hoogte gewisseld). Het Zone 2-raster kan alleen bij etappes.
+
+**2026-12-14: Wie van één route naar meerdere routes overschakelt, houdt zijn bestand.**
+Het bestand dat al geladen was, wordt het eerste onderdeel. Een multisport-FIT in "Eén route" schakelt vanzelf over naar
+"Meerdere routes" met een melding.
+
+**2026-12-14: Het standaardverhaal volgt altijd de huidige cijfers.**
+Zolang het verhaal uit het sjabloon komt, wordt het telkens opnieuw opgebouwd uit de cijfers (ook bij het toevoegen of
+verplaatsen van onderdelen). Een AI-voorstel of een eigen tekst blijft staan. Het AI-verzoek krijgt per onderdeel alleen
+naam, sport en cijfers, plus de wissels; elk getal in het antwoord wordt gecontroleerd tegen die feiten en het totaal.
+
+**2026-12-14: Zone 3 en meerdere routes: prijzen `null` (TODO Martijn).**
+Ontwerpen kan, bestellen niet: "Prijs volgt" zonder bestelknop, en de server weigert de bestelling. Een poster met Zone 3
+én meerdere routes krijgt later de Zone 3-prijs plus de meerprijs. Zie `docs/prijzen-aanpassen.md`.
+
+**2026-12-14: Afwijking van de briefing.**
+De briefing (`docs/briefing-taper-zone2.md`) noemt een wachtlijst met e-mailadressen en sokken als tweede product. Beide
+zijn op vraag van Martijn verwijderd (opdracht fase 11). De briefing zelf is niet aangepast.
+
+## Fase 11b: Zone 3 geparkeerd
+
+**2026-12-14: Zone 3 is geparkeerd: de code blijft, niets is zichtbaar of te gebruiken (besluit Martijn).**
+Waarom: Zone 3 met hoogtelijnen overtuigde niet ("het maakt het allemaal wat onduidelijk"). Een latere Zone 3 kan een
+andere vorm krijgen (bv. een stadskaart). Wat blijft: wachtlijst en sokken weg, meerdere routes in Zone 2 (onderdelen en
+etappes, één kaart en raster), staand en liggend.
+
+**2026-12-14: Eén schakelaar in de code: `ZONE3_ENABLED = false` in `lib/features.ts`.**
+Waarom geen omgevingsvariabele: het is een productkeuze, geen instelling per omgeving; een wijziging gaat via Git en
+review. Met de schakelaar uit:
+- `/zone-3` geeft 404 (zonder titel of beschrijving), en staat niet in het menu, de footer, de sitemap of op de startpagina;
+- de prijstabel vermeldt Zone 3 niet;
+- de editor toont geen keuze van collectie (sectie "2. Stijl"); `?collectie=zone3` wordt genegeerd en een opgeslagen
+  ontwerp met `collection: 'zone3'` wordt een gewoon Zone 2-ontwerp (`lib/poster/collection.ts`);
+- de server weigert een bestelling met `zone3` ("Deze collectie kan je niet bestellen."), ook als er ooit een prijs is.
+
+De Zone 3-code en -tests blijven. `tests/unit/zone3.test.ts` en `tests/unit/print-fase11.test.ts` zetten de schakelaar
+binnen de test aan (`vi.mock`), zodat ze niet verouderen. `tests/unit/zone3-geparkeerd.test.ts` en de Playwright-groep
+"Zone 3 geparkeerd" bewijzen dat met de schakelaar uit niets bereikbaar of zichtbaar is. De Zone 3-tests in Playwright
+lopen alleen met de schakelaar aan en worden nu overgeslagen.
+
+**Zone 3 later weer aanzetten:** zet `ZONE3_ENABLED` op `true` in `lib/features.ts`, kies de prijzen (zie
+`docs/prijzen-aanpassen.md`), draai alle tests (de Zone 3-tests in Playwright lopen dan weer mee, de tests voor de
+geparkeerde stand worden overgeslagen) en bekijk de preview. Wil je een andere vorm (bv. een stadskaart), dan vervang je
+de tekening in `lib/poster/render.ts` (`renderRidges` en `renderRings`) en de teksten op `app/(site)/zone-3/page.tsx`.
+
+**2026-12-14: Twee oudere Zone 2-onderdelen gebruiken dezelfde woorden en blijven staan.**
+De zoektest op "Zone 3", "zone-3", "zone3" en "hoogtelijn" vond twee dingen die al sinds fase 2 en 3 bestaan en niets met
+de Zone 3-collectie te maken hebben:
+- de grafiek met hartslagzones op `/zone-2` (Zone 1 tot 5), die uitlegt wat Zone 2 is (uit de briefing);
+- de kaartachtergrond "Hoogtelijnen" (contourlijnen) in de editor, een optie van Zone 2.
+
+Weghalen zou Zone 2 veranderen. De zoektest knipt precies die twee elementen uit en faalt als ze verdwijnen of als er
+ergens anders een vermelding opduikt. Script-inhoud (de gegevens van React voor de browser) en `<template>`-tags worden
+niet doorzocht, omdat een bezoeker die niet ziet. Alternatief: de kaartachtergrond hernoemen naar "Contourlijnen" (kan
+later, als Martijn dat wil).
