@@ -91,8 +91,8 @@ export default function FormatenPage() {
             iets rustiger.
           </li>
           <li>
-            <strong>Een tekening, geen landkaart.</strong> Je route is een getekende lijn op een sobere achtergrond (puntjes, hoogtelijnen,
-            raster of leeg), zonder straten of luchtfoto.
+            <strong>Een tekening, geen landkaart.</strong> Je route is een getekende lijn op een sobere achtergrond (bijvoorbeeld puntjes of
+            een raster), zonder straten of luchtfoto.
           </li>
         </ul>
 

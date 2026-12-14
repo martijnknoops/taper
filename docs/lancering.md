@@ -1,6 +1,6 @@
 # Lanceringschecklist (fase 8)
 
-Stand van zaken op 12 december 2026, na fase 1 tot en met 7, fase 9 en fase 10. Elke stap hieronder vraagt toestemming of handelingen van
+Stand van zaken op 14 december 2026, na fase 1 tot en met 7 en fase 9 tot en met 12. Elke stap hieronder vraagt toestemming of handelingen van
 Martijn (sleutels, geld, de buitenwereld). Claude Code leest of wijzigt `.env.local` en de Vercel-instellingen niet.
 
 Legende: ✅ klaar · 🟡 voorbereid in de code, wacht op Martijn · ⛔ nog te doen
@@ -45,16 +45,162 @@ Wat de etalage doet:
 **Later naar de echte winkel:** zet `SITE_MODE=winkel` (of laat het leeg) en volg de stappen hieronder (Supabase, Mollie,
 ...). Zoekmachines laten de site pas toe als `SHOP_MODE=live` met echte betalingen.
 
+## Testkoppeling op de preview (fase 12)
+
+Doel: de volledige bestelstroom testen op een **Vercel-preview** met een echte database (Supabase), echte opslag
+(Supabase Storage) en **conceptorders bij Gelato**, maar **zonder Mollie** (besluit Martijn): je betaalt met de
+nep-betaalpagina `/dev/betaling`. Mollie testmodus is een aparte, latere stap (zie verder).
+
+**Productie (www.taper.be) blijft in de etalagemodus.** Zet de variabelen hieronder **alleen voor de omgeving Preview**
+(Vercel → Project → Settings → Environment Variables → vink alleen "Preview" aan). Claude Code krijgt geen sleutels en
+roept Supabase, Gelato of Mollie niet zelf aan.
+
+### 1. Vooraf in Supabase (doe je zelf)
+
+| Stap | Toelichting |
+|---|---|
+| Project in regio EU | Noteer de regio; die komt in het privacybeleid (`[in te vullen]`). |
+| Privé bucket `printbestanden` | Storage → New bucket, niet publiek. Andere naam? Zet `SUPABASE_STORAGE_BUCKET`. |
+| Beheerdersaccount | Authentication → Users → je eigen e-mailadres toevoegen. Magic links werken alleen voor bestaande accounts. |
+| Redirect-URL voor de preview | Authentication → URL Configuration: `https://<preview-adres>/beheer/auth/callback` toelaten (een jokerteken voor je previews mag, als Supabase dat toont). |
+| Migraties | Zie stap 3. |
+
+### 2. Variabelen voor Preview
+
+| Variabele | Waarde | Soort |
+|---|---|---|
+| `SITE_MODE` | `winkel` | gewone instelling |
+| `SHOP_MODE` | `test` | gewone instelling (testbanner blijft) |
+| `PAYMENTS_MODE` | `mock` (géén `MOLLIE_API_KEY`) | gewone instelling |
+| `PRINT_MODE` | `draft` | gewone instelling (alleen conceptorders, bevestigen kan niet) |
+| `EMAIL_MODE` | `mock` | gewone instelling (mails komen in beheer → Uitgaande mails, er gaat niets de deur uit) |
+| `NEXT_PUBLIC_SITE_URL` | het vaste branch-adres van de preview, bv. `https://taper-git-<branch>-<team>.vercel.app` | gewone instelling; leeg laten mag: dan neemt de site het branch-adres van Vercel |
+| `ADMIN_EMAILS` | jouw e-mailadres (zelfde als in Supabase) | gewone instelling |
+| `ADMIN_NOTIFY_EMAIL` | jouw e-mailadres (interne meldingen, in nepmodus alleen in de database) | gewone instelling |
+| `NEXT_PUBLIC_SUPABASE_URL` | uit Supabase → Project Settings → API | gewone instelling (is publiek) |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | idem | gewone instelling (is publiek) |
+| `SUPABASE_STORAGE_BUCKET` | `printbestanden` | gewone instelling |
+| `DATABASE_URL` | Supabase → Connect → **Transaction pooler** (poort 6543) | **geheim** (vink "Sensitive" aan als Vercel die optie toont) |
+| `SUPABASE_SERVICE_ROLE_KEY` | Supabase → Project Settings → API | **geheim** |
+| `GELATO_API_KEY` | Gelato-dashboard → API keys | **geheim** |
+| `APP_SECRET` | min. 32 willekeurige tekens (bv. uit een wachtwoordbeheerder) | **geheim**; zonder dit weigert de site op Vercel (ondertekende links) |
+| `GELATO_WEBHOOK_SECRET` | zelf gekozen willekeurige tekenreeks | **geheim**; alleen nodig als je de Gelato-webhook instelt |
+| `VERCEL_AUTOMATION_BYPASS_SECRET` | **niet zelf invullen**: Vercel zet die zelf zodra je in Settings → Deployment Protection een "Protection Bypass for Automation" aanmaakt | voor de eerste test niet nodig (zie hieronder) |
+
+Laat `MOLLIE_API_KEY`, `RESEND_API_KEY`, `ANTHROPIC_API_KEY`, `TRACKING_MODE` en `ANALYTICS_MODE` leeg voor Preview.
+Na elke wijziging: opnieuw deployen (Deployments → … → Redeploy), want variabelen worden bij de build ingelezen.
+
+### 3. Database op Supabase (met jouw toestemming, eenmalig per nieuwe migratie)
+
+Op je Mac, in de projectmap:
+
+1. Zet in `.env.local` (Claude Code leest dat bestand niet):
+   `DATABASE_MIGRATION_URL=` de verbinding uit Supabase → Connect → **Session pooler** of **Direct connection** (poort
+   **5432**). Migraties werken niet via de transaction pooler (6543); het script weigert die
+   (bron: https://supabase.com/docs/guides/database/connecting-to-postgres).
+2. `npm run db:migrate:remote`. Het script toont de database (alleen de host, nooit het wachtwoord) en de migraties
+   `0000_init`, `0001_fase9_instellingen`, `0002_fase11_wachtlijst_weg`, en vraagt "ja".
+3. Na afloop: "De database kent nu 3 van de 3 migraties." Twee keer uitvoeren kan geen kwaad: wat al gedaan is, wordt
+   overgeslagen. Fase 12 voegt geen nieuwe migratie toe.
+
+Terugdraaien: er is geen automatische "down"-migratie. Vraag het eerst als er iets misgaat; er wordt niets gewist.
+
+### 4. Controle na de deploy
+
+1. Open de preview (je bent aangemeld bij Vercel) en ga naar `/beheer`. Meld je aan met de magic link.
+2. **Beheer → Systeem**: site `winkel`, winkel `test`, betalingen `mock`, mails `mock`, drukker `draft` met sleutel
+   "ja", database `postgres`, opslag `live`. Onder "Omgeving en webhooks": Vercel `ja (preview)`, nep-betaalpagina
+   `beschikbaar`. **Geen waarschuwingen.**
+3. **Beheer → Drukker: productcodes** → "Catalogus ophalen". Kies per Taper-sleutel (ook de `…-liggend`-sleutels) de
+   juiste Gelato-code en geef de lijst door. Claude Code zet ze in `lib/integrations/print/products.ts` (aparte opdracht,
+   daarna opnieuw deployen). **Zolang een code `TODO` is, maakt de site voor dat product geen conceptorder** (het beheer
+   toont "Product-UID nog TODO").
+
+### 5. Testscenario met nepbetalingen
+
+1. **Ontwerpen:** `/maak` → je eigen GPX- of FIT-bestand, een stijl, een formaat waarvan de code al ingevuld is.
+2. **Bestellen:** "Bestellen" → je eigen naam en e-mailadres, een adres in België → vink de voorwaarden aan → "Betalen".
+3. **Nep-betaalpagina:** je komt op `/dev/betaling` ("Nepmodus: dit is niet Mollie"). Kies **Betaald**.
+4. **Bedankpagina:** "Bedankt voor je bestelling", status betaald.
+5. **Beheer → Bestellingen → je bestelling:** status `betaald`; in de tijdlijn de betaling, de mails en het printbestand.
+   Download het printbestand (PDF uit Supabase Storage) en kijk het na.
+6. **Drukker:** in hetzelfde scherm staat de conceptorder bij Gelato (verzoek en antwoord). Een fout (bv. een veldnaam
+   die Gelato anders verwacht) staat er ook, met de status `drukker_onzeker` en een interne mail; er wordt niets
+   automatisch opnieuw verstuurd.
+7. **Uitgaande mails:** bestelbevestiging en de interne melding "nieuwe bestelling", met voorbeeldweergave.
+8. **Gelato-dashboard:** Orders → de conceptorder met jouw bestelnummer (`TP-2026-…`) als referentie. Controleer product,
+   formaat, richting, het printbestand (geen waarschuwing over het PDF) en het leveradres. Een concept wordt niet gedrukt
+   en kost niets; verwijder het daarna in het dashboard.
+9. **Andere uitkomsten:** herhaal met **Mislukt**, **Verlopen** en **Geannuleerd**: de bestelling krijgt de juiste status,
+   "Opnieuw betalen" werkt, en er gaat niets naar Gelato.
+10. **Productie onaangeroerd:** `https://www.taper.be/dev/betaling`, `/bestellen` en `/beheer` geven 404.
+
+Werkt de bevestiging niet (de bestelling blijft "wacht op betaling")? Kijk in Vercel → Logs. De nep-betaalpagina roept
+eerst de webhook aan; wordt die door de login van Vercel tegengehouden (401), dan verwerkt ze de betaling rechtstreeks.
+
+### 6. Later: Mollie testmodus (aparte stap)
+
+Pas na een geslaagde test met nepbetalingen.
+
+1. **Bypass aanmaken:** Vercel → Project → Settings → **Deployment Protection** → "Protection Bypass for Automation" →
+   een geheim aanmaken. Beschikbaar op alle abonnementen, ook Hobby
+   (bron: https://vercel.com/docs/deployment-protection/methods-to-bypass-deployment-protection/protection-bypass-automation).
+   Vercel zet het geheim zelf als `VERCEL_AUTOMATION_BYPASS_SECRET` in je deploys. Volgens de documentatie van Vercel moet bij Environment Variables de toegang tot de
+   systeemvariabelen aanstaan ("Enable access to System Environment Variables"); beheer → Systeem toont of het gelukt is.
+2. **Variabelen voor Preview:** `PAYMENTS_MODE=test` en `MOLLIE_API_KEY=test_…` (**geheim**). Opnieuw deployen.
+3. **Beheer → Systeem:** betalingen `test`, "Bypass van Vercel in de webhook-URL: ja", nep-betaalpagina "niet
+   beschikbaar". De webhook-URL staat er met `***` in plaats van het geheim.
+4. **Bestellen** zoals hierboven. Je komt nu op de testpagina van Mollie, waar je zelf de uitkomst kiest (betaald,
+   mislukt, verlopen, geannuleerd). Mollie roept de webhook aan; de site haalt de betaling zelf op en controleert bedrag,
+   valuta en bestelling.
+5. **Controle van de webhook:** in de tijdlijn van de bestelling staat de betaling door `mollie-webhook`, en de
+   bestelling staat op `betaald`. In Vercel → Logs zie je de POST naar `/api/webhooks/mollie` met status 200.
+6. **Zonder bypass** blijft de bestelling op "wacht op betaling" staan (de webhook krijgt de login van Vercel). Alternatief
+   als je geen bypass wil: Deployment Protection voor Preview uitzetten; dan kan iedereen met de link de preview zien
+   (zoekmachines nog steeds niet: `noindex`).
+
+Het geheim staat in de webhook-URL die Mollie bewaart. Vervangen kan altijd: nieuw geheim aanmaken in Vercel, oude
+intrekken, opnieuw deployen.
+
+### 7. Gelato-webhook op de preview (optioneel)
+
+Alleen nodig om verzendmeldingen te testen; een conceptorder wordt niet verzonden. URL in het Gelato-dashboard:
+`https://<preview-adres>/api/webhooks/gelato?x-vercel-protection-bypass=<bypass-geheim>&token=<GELATO_WEBHOOK_SECRET>`
+(beheer → Systeem toont de URL met `***`).
+
+## In te vullen door Martijn (fase 12)
+
+Op de site staan deze als gele "[in te vullen: …]"; in de code als `<Todo>` of `null`.
+
+| Wat | Waar |
+|---|---|
+| Juridische naam, adres, ondernemingsnummer, btw-nummer of vrijstelling | `lib/company.ts` (verschijnt op `/contact`, voorwaarden, privacy) |
+| E-mailadres voor klanten | `lib/company.ts` (`email`) |
+| Foto van jezelf | `app/(site)/over/page.tsx` (bestand in `public/`) |
+| Wie je bent, waarom je loopt of fietst, hoe het idee ontstond | `app/(site)/over/page.tsx` (drie plaatsen met een voorbeeldzin) |
+| Landen en levertermijn België/Nederland (na de Gelato-test) | `app/(site)/verzending-en-retour/page.tsx`, ook voorwaarden en FAQ |
+| Verzendprijs Nederland | `lib/pricing.ts` (via `docs/prijzen-aanpassen.md`) |
+| Aantal dagen om een drukfout of beschadiging te melden | `app/(site)/verzending-en-retour/page.tsx`, `app/(site)/voorwaarden/page.tsx` |
+| Wettelijke verwijzingen (herroepingsrecht, garantie) laten nakijken | `app/(site)/verzending-en-retour/page.tsx`, `app/(site)/voorwaarden/page.tsx` |
+| Bewaartermijnen (route, bestellingen, contact, printbestanden, cookiekeuze, Google/Meta) | `app/(site)/privacy/page.tsx` |
+| Regio van het Supabase-project | `app/(site)/privacy/page.tsx` |
+| Verwerkersovereenkomsten en doorgiftemechanisme per dienst | `app/(site)/privacy/page.tsx` |
+| Gekozen cookiebanner | `app/(site)/privacy/page.tsx`, `app/(site)/cookies/page.tsx` |
+| Papiergewicht, afwerking van de lijsten, glas of plexi, ophanging | `app/(site)/formaten/page.tsx` (na de keuze van de Gelato-producten) |
+| Product-UID's van Gelato (32 sleutels) | via beheer → Drukker: productcodes, daarna `lib/integrations/print/products.ts` |
+| Garmin: exacte naam van de knop voor het originele bestand | `app/(site)/je-route-exporteren/page.tsx` (zelf even nakijken in Garmin Connect) |
+
+
 ## 0. Vooraf (Martijn)
 
 | Punt | Status | Toelichting |
 |---|---|---|
 | Domein `taper.be` (en `taper.eu`) registreren | ⛔ | Kost geld; doe je zelf. |
 | Merkcheck BOIP/TMview op "Taper" | ⛔ | Briefing punt 2: vóór je geld uitgeeft aan drukwerk. |
-| Juridische teksten laten nakijken | 🟡 | `/voorwaarden`, `/privacy`, `/cookies`, `/verzending-en-retour` zijn concepten met `TODO`'s. Claude is geen jurist. |
-| Bedrijfsgegevens invullen | 🟡 | Naam, adres, ondernemingsnummer, btw-status (`components/legal/Legal.tsx`). Btw-status bepaalt ook of "incl. btw" klopt. |
+| Juridische teksten laten nakijken | 🟡 | `/voorwaarden`, `/privacy`, `/cookies`, `/verzending-en-retour` ("Levering, retour en garantie") zijn concepten met `[in te vullen]`. Claude is geen jurist. |
+| Bedrijfsgegevens invullen | 🟡 | Naam, adres, ondernemingsnummer, btw-status en e-mailadres in `lib/company.ts` (fase 12). Btw-status bepaalt ook of "incl. btw" klopt. |
 | Open prijsvragen | 🟡 | Verzending Nederland (nu € 0, TODO), cadeauverpakking, digitale versie (`lib/pricing.ts`). |
-| Tekst en foto "Over Taper" | 🟡 | Nu voorbeeldtekst. |
+| Tekst en foto "Over mij" | 🟡 | Opbouw klaar (fase 12), persoonlijke feiten en foto `[in te vullen]`. |
 | Levertermijn | ⛔ | Na keuze/test van Gelato; staat als TODO in voorwaarden en FAQ. |
 
 ## 1. Supabase
@@ -63,7 +209,7 @@ Wat de etalage doet:
 |---|---|---|
 | Project in regio EU | ⛔ | |
 | `DATABASE_URL` (transaction pooler), `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` | ⛔ | Zelf in `.env.local` en Vercel zetten. |
-| Migraties op de echte database | 🟡 | `npm run db:migrate:remote` (vraagt bevestiging). Alleen met toestemming. Fase 9 voegde migratie `0001_fase9_instellingen` toe (tabellen `settings`, `settings_events`, kolom `orders.purchase_tracked_at`). |
+| Migraties op de echte database | 🟡 | `npm run db:migrate:remote` met `DATABASE_MIGRATION_URL` (poort 5432), zie "Testkoppeling op de preview", stap 3. Alleen met toestemming. Fase 9 voegde migratie `0001_fase9_instellingen` toe (tabellen `settings`, `settings_events`, kolom `orders.purchase_tracked_at`). |
 | Privé bucket `printbestanden` | ⛔ | Naam instelbaar via `SUPABASE_STORAGE_BUCKET`. |
 | Beheerdersaccount aanmaken in Supabase Auth + `ADMIN_EMAILS` | ⛔ | Magic links werken alleen voor bestaande accounts. Redirect-URL `https://<domein>/beheer/auth/callback` toelaten. |
 | `APP_SECRET` (min. 32 willekeurige tekens) | ⛔ | Voor ondertekende links en anonieme tellers. |
@@ -89,7 +235,7 @@ Wat de etalage doet:
 | Punt | Status | Toelichting |
 |---|---|---|
 | Testsleutel `test_...` + `PAYMENTS_MODE=test` | ⛔ | Een sleutel die niet bij de modus past, valt terug op nepbetalingen. |
-| Webhook publiek bereikbaar: testen op de Vercel-preview | ⛔ | `https://<domein>/api/webhooks/mollie`. |
+| Webhook publiek bereikbaar: testen op de Vercel-preview | 🟡 | Met de bypass van Vercel, zie "Testkoppeling op de preview", stap 6. |
 | Alle testmethoden doorlopen, ook mislukt, verlopen, geannuleerd | 🟡 | Stroom volledig getest met de nep-betaalpagina. |
 
 ## 5. Gelato
@@ -97,7 +243,7 @@ Wat de etalage doet:
 | Punt | Status | Toelichting |
 |---|---|---|
 | `GELATO_API_KEY`, `PRINT_MODE=draft` | ⛔ | Met `draft` kunnen alleen conceptorders gemaakt worden. |
-| Product-UID's invullen in `lib/integrations/print/products.ts` | ⛔ | Nu allemaal `TODO`; zonder UID verstuurt de koppeling niets. |
+| Product-UID's invullen in `lib/integrations/print/products.ts` | 🟡 | Nu allemaal `TODO`; zonder UID verstuurt de koppeling niets. Opzoeken in beheer → Drukker: productcodes (fase 12). |
 | Veldnamen van de API controleren | ⛔ | De API-referentie was vanuit de container niet leesbaar; zie `TODO(fase 8)` in `gelato-body.ts`. |
 | Eén conceptorder maken en bekijken in het Gelato-dashboard | ⛔ | Controleer ook of het PDF zonder waarschuwing aanvaard wordt (PDF/X-4, zie beslissingen). |
 | Webhook instellen met header `X-Taper-Token` = `GELATO_WEBHOOK_SECRET` | ⛔ | URL `https://<domein>/api/webhooks/gelato`. |

@@ -32,11 +32,11 @@ geen Supabase-sleutels zijn. Op Vercel bestaat hij nooit.
 |---|---|
 | `npm run dev` | Lokaal starten, alles in nepmodus |
 | `npm test` | Logica-tests (Vitest): prijzen, statussen, GPX/FIT, verhaalcontrole, webhooks |
-| `npm run test:e2e` | Volledige stromen in een browser (Playwright), op desktop en mobiel |
+| `npm run test:e2e` | Volledige stromen in een browser (Playwright), op desktop en mobiel, plus de layoutcontrole op 10 schermmaten (screenshots in `test-results/screens/`) |
 | `npm run db:migrate:local` | Lokale database bijwerken |
 | `npm run db:seed` | Lokale database leegmaken en vullen met testdata |
 | `npm run db:generate` | Nieuwe migratie maken na een wijziging in `db/schema.ts` |
-| `npm run db:migrate:remote` | Migraties op de **echte** database (Supabase). Alleen met toestemming, vraagt bevestiging |
+| `npm run db:migrate:remote` | Migraties op de **echte** database (Supabase) via `DATABASE_MIGRATION_URL` (poort 5432, uit `.env.local`). Alleen met toestemming, vraagt bevestiging |
 | `npm run print:voorbeeld` | Voorbeeld-printbestand (PDF) in `.data/voorbeeld-printbestand.pdf` |
 | `npm run build` | Productiebuild (zoals op Vercel) |
 | `npm run lint` / `npm run typecheck` | Codecontrole |

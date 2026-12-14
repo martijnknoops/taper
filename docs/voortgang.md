@@ -281,3 +281,82 @@ Opdracht: `docs/opdrachten/fase-11b-zone3-parkeren.md`. Zelfde branch: `fase-11-
 - Playwright (desktop, mobiel, etalage-desktop, etalage-mobiel): `/zone-3` geeft 404; zoektest op de HTML van alle
   publieke pagina's; geen links naar Zone 3; editor zonder collectiekeuze, ook via `?collectie=zone3`; meerdere routes en
   staand/liggend werken nog. De Zone 3-tests worden overgeslagen zolang de schakelaar uit staat.
+
+## Fase 12: pagina's, UX-afwerking en testkoppeling – klaar (14 december 2026)
+
+Opdracht: `docs/opdrachten/fase-12-paginas-ux-en-testkoppeling.md`, met de aanvulling van Martijn: de eerste test op de
+preview gebeurt zonder Mollie (nepbetalingen). Branch: `fase-12-paginas-ux-testkoppeling` (niet op `main`).
+
+**Klaar: deel A (pagina's)**
+- Nieuw: `/je-route-exporteren` (Strava en Garmin Connect, met "Laatst gecontroleerd op", tips, geen logo's), `/contact`
+  (e-mail en gegevens van de verkoper, verwijzing naar `/wedstrijden`), `/formaten` (echte gegevens uit `lib/pricing.ts`,
+  onbekende specificaties `[in te vullen]`). Polar, Suunto, COROS, Wahoo, Apple en Komoot zijn weggelaten: hun officiële
+  pagina's waren niet leesbaar (zie beslissingen).
+- "Over mij" in de ik-vorm (wie ik ben, waarom ik loop of fiets, waarom Taper, wat je mag verwachten), de tekst over de
+  naam blijft; persoonlijke feiten en de foto zijn `[in te vullen]` met een voorbeeldzin.
+- Privacybeleid (concept) volgens de echte gegevensstromen: route alleen in de browser, ontvangers per dienst met doel,
+  doorgifte buiten de EU (`[in te vullen]` per dienst), rechten, klacht bij de Gegevensbeschermingsautoriteit, geen
+  wachtlijst.
+- "Levering, retour en garantie" (concept, zelfde adres): geen herroepingsrecht, wel de wettelijke garantie en een gratis
+  nieuwe poster bij een drukfout of beschadiging; termijnen en landen `[in te vullen]`.
+- TODO's tonen als "[in te vullen: …]"; bedrijfsgegevens en het contactadres in `lib/company.ts` (het nooit bevestigde
+  info@taper.be is overal weg). Footer in drie groepen (Shop, Hulp, Taper); sitemap uit dezelfde lijst; link "Hoe krijg ik
+  mijn bestand?" in de editor en in de FAQ. Geen verwijzing naar het gesloten ODR-platform.
+
+**Klaar: deel B (layout)**
+- Automatische layoutcontrole (`tests/e2e/layout.spec.ts`, eigen Playwright-project "layout") op 320, 360, 390, 414, 768,
+  1024, 1280, 1440 en 1920 px en een liggende gsm (844 × 390), in licht én donker, voor alle 15 publieke pagina's, de
+  editor (leeg, één route, meerdere routes, liggend) en de testbanner met een melding.
+- Screenshots van elke pagina op 390, 768 en 1440 px in licht en donker in `test-results/screens/` (niet in Git) en zelf
+  bekeken.
+- Gevonden en hersteld:
+  - menulinks, footerlinks, kleine knoppen (40 px), schakelaars en de knoppen per onderdeel waren te klein om aan te tikken
+    → menu onder 1024 px achter een knop "Menu" (Escape sluit), alles minstens 44 px;
+  - het webadres van de Gegevensbeschermingsautoriteit duwde de privacypagina op 320 px 2 px te breed → lange woorden
+    breken af (`hyphens: auto`, `overflow-wrap`);
+  - "€" en het bedrag kwamen soms op twee regels → vaste spatie;
+  - op een gsm verdween de poster uit beeld tijdens het aanpassen → knop "Bekijk poster" in de bestelbalk;
+  - lijsten op de nieuwe pagina's zonder opsommingstekens, te grote fotoplaats op "Over mij" op een gsm;
+  - `safe-area`-marges op iPhones (`viewport-fit=cover`).
+- Ook getest: geen layoutverschuiving bij het laden (CLS < 0,1 op home, editor en formaten), juiste `type` en
+  `autocomplete` in het contactformulier, het menu met het toetsenbord. Opgemerkt maar niet van ons: het ronde "N"-knopje
+  linksonder op de screenshots is de ontwikkelaarsknop van Next.js en bestaat alleen in `npm run dev`.
+
+**Klaar: deel C (testkoppeling op de preview)**
+- Nepmails op Vercel alleen in de database, zichtbaar in beheer → Uitgaande mails; lokaal ook nog in `.data/outbox/`.
+- Op Vercel schrijft de site niets naar schijf: zonder database, Supabase Storage of `APP_SECRET` volgt een duidelijke fout
+  (en een waarschuwing in beheer → Systeem). Een test zoekt elke schrijfactie in de code en controleert dat ze bewaakt is.
+- Webhook-URL voor Mollie met de bypass van Vercel (`x-vercel-protection-bypass`), alleen op previews, nooit gelogd.
+- Nep-betaalpagina `/dev/betaling` werkt op een preview in winkelmodus, nooit op een productie-deploy; daar kan zonder
+  echte betalingen niemand bestellen. Als de login van Vercel haar webhook-aanroep tegenhoudt, verwerkt ze de betaling
+  rechtstreeks met dezelfde code.
+- Beheer → **Drukker: productcodes**: Gelato-catalogus (alleen lezen) met kandidaten voor alle 32 sleutels, ook liggend;
+  in nepmodus herkenbaar verzonnen voorbeeldgegevens.
+- `npm run db:migrate:remote` leest nu `.env.local` zelf (voorheen niet, dan zou het altijd "DATABASE_URL ontbreekt"
+  melden), gebruikt `DATABASE_MIGRATION_URL` (poort 5432) en weigert de transaction pooler. **Niet uitgevoerd.**
+- `docs/lancering.md`: nieuwe sectie "Testkoppeling op de preview" (Supabase vooraf, variabelen voor Preview met geheim of
+  gewone instelling, migraties, controle, testscenario met nepbetalingen, de latere stap "Mollie testmodus", de
+  Gelato-webhook) en de lijst "In te vullen door Martijn".
+
+**Getest**
+- Vitest: 234 tests groen (was 205). Nieuw: `tests/unit/paginas.test.ts`, `tests/unit/testkoppeling.test.ts` (bypass
+  alleen op previews en nooit in een log, nep-betaalpagina per omgeving, bestellen geweigerd in productie zonder Mollie,
+  branch-URL, waarschuwingen, mail op Vercel zonder bestand maar met voorbeeld in de database, opslag weigert op Vercel,
+  401 op de webhook → toch één keer betaald en één bevestiging, migratie-URL, alle migraties twee keer op een lege
+  database, bewaakte schrijfacties), `tests/unit/catalogus.test.ts` (kandidaten voor alle 32 sleutels, nooit A4 of een
+  verkeerde lijst, de live client alleen naar de product-API met `X-API-KEY`, fout zonder sleutel en zonder herhaling).
+- Playwright: nieuw `tests/e2e/paginas.spec.ts` (footer, links, `[in te vullen]`, Over mij, privacy, levering, formaten,
+  geen ODR), `tests/e2e/layout.spec.ts` (43 tests: layoutcontrole op 10 schermmaten in licht en donker, screenshots,
+  "Bekijk poster", menu op mobiel, CLS, formuliervelden) en `tests/e2e/testkoppeling.spec.ts` (productcodes in nepmodus
+  zonder enige POST, mails uit de database, systeem). De nieuwe pagina's lopen ook mee in de etalagebuild.
+- Laatste volledige run op de eindstand: **265 Playwright-tests groen, 34 bewust overgeslagen, 0 gefaald** (5,9 min).
+  In een eerdere volledige run faalden er 5: vier keer de Zone 3-zoektest, omdat `/formaten` het woord "hoogtelijnen"
+  (een kaartachtergrond van Zone 2) gebruikte (tekst aangepast), en één trackingtest op een time-out onder belasting
+  (apart 8/8 groen, in de laatste run ook groen).
+- `npx next build` slaagt; typecheck en lint schoon.
+
+**Open (voor jou)**
+- De branch pushen en de stappen in `docs/lancering.md`, "Testkoppeling op de preview", volgen.
+- Met de Gelato-sleutel de productcodes kiezen in beheer → Drukker: productcodes; Claude Code zet ze daarna in de code.
+- De lijst "In te vullen door Martijn" in `docs/lancering.md`.
+- Juridische concepten laten nakijken.

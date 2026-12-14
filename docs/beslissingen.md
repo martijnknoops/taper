@@ -464,3 +464,106 @@ Weghalen zou Zone 2 veranderen. De zoektest knipt precies die twee elementen uit
 ergens anders een vermelding opduikt. Script-inhoud (de gegevens van React voor de browser) en `<template>`-tags worden
 niet doorzocht, omdat een bezoeker die niet ziet. Alternatief: de kaartachtergrond hernoemen naar "Contourlijnen" (kan
 later, als Martijn dat wil).
+
+## Fase 12: pagina's, UX-afwerking en voorbereiding van de testkoppeling
+
+### Bronnen (gecontroleerd op 14 december 2026)
+
+Vanuit de container weigerden veel officiële sites een rechtstreekse verbinding (Strava, Garmin, Polar, Suunto, COROS,
+Wahoo, Komoot, Apple, economie.fgov.be, ejustice, wetten.overheid.nl, europa.eu, gegevensbeschermingsautoriteit.be,
+dashboard.gelato.com). Waar dat zo was, is de inhoud gecontroleerd via de zoekresultaten van de officiële pagina zelf.
+Wat nergens bevestigd kon worden, is weggelaten of staat als `[in te vullen]` / "laten nakijken".
+
+| Bewering | Bron | Hoe gecontroleerd |
+|---|---|---|
+| Strava: exporteren alleen op de website, via het menu van de activiteit, "Export GPX" of "Export Original" (vaak FIT); zonder GPS een leeg bestand | https://support.strava.com/hc/en-us/articles/216918437-Exporting-your-Data-and-Bulk-Export | zoekresultaat van de officiële pagina |
+| Garmin Connect: activiteit openen, tandwiel rechtsboven, "Export to GPX"; het originele bestand is een FIT (bij een zip eerst uitpakken) | https://support.garmin.com/en-US/?faq=W1TvTPW8JZ6LfJSfK512Q8 | zoekresultaat; de exacte naam van de knop voor het originele bestand ("Export Original" of "Export File") kon niet bevestigd worden, daarom staat er "exporteer het originele bestand" |
+| Polar, Suunto, COROS, Wahoo, Apple, Komoot | – | geen officiële bron leesbaar → weggelaten (opdracht A1) |
+| Geen herroepingsrecht voor gepersonaliseerde goederen | https://economie.fgov.be/nl/themas/verkoop/reglementering/herroepingstermijnen/herroepingsrecht-bij-aankoop , https://europa.eu/youreurope/citizens/consumers/shopping/returns/index_nl.htm | zoekresultaten; het exacte artikelnummer (VI.53 WER, 6:230p BW) blijft "laten nakijken" |
+| Wettelijke garantie minstens 2 jaar vanaf levering, tegenover de verkoper; herstel of vervanging, anders prijsvermindering of terugbetaling | https://europa.eu/youreurope/citizens/consumers/shopping/guarantees/index_nl.htm | zoekresultaat; exacte formulering "laten nakijken" |
+| ODR-platform gesloten op 20 juli 2025 (Verordening (EU) 2024/3228) | https://consumer-redress.ec.europa.eu/site-relocation_en , https://eur-lex.europa.eu/eli/reg/2024/3228/oj | zoekresultaten; de site verwijst nergens naar het platform (test in `paginas.spec.ts`) |
+| Vercel: "Protection Bypass for Automation" op alle plannen (ook Hobby), header of queryparameter `x-vercel-protection-bypass`, systeemvariabele `VERCEL_AUTOMATION_BYPASS_SECRET` | https://vercel.com/docs/deployment-protection/methods-to-bypass-deployment-protection/protection-bypass-automation , https://vercel.com/docs/environment-variables/system-environment-variables | pagina's gelezen |
+| Mollie: test-checkout met keuze van status, webhook ook in testmodus, `localhost` niet als webhook | https://docs.mollie.com/docs/testing , https://docs.mollie.com/reference/webhooks | pagina's gelezen |
+| Gelato Product API v3: `GET /v3/catalogs`, `POST /v3/catalogs/{catalogUid}/products:search` (limit max. 100), attributen zoals `Orientation` (`hor`/`ver`) | https://dashboard.gelato.com/docs/products/product/search/ , https://dashboard.gelato.com/docs/products/catalog/get/ | zoekresultaten; de vorm van het antwoord wordt daarom ruim gelezen (`lib/integrations/print-catalog/live.ts`) |
+| Supabase: migraties via een directe verbinding of de session pooler (poort 5432), niet via de transaction pooler (6543) | https://supabase.com/docs/guides/database/connecting-to-postgres | zoekresultaat |
+
+### Deel A: pagina's
+
+**2026-12-14: TODO's tonen als "[in te vullen: …]".** Eén component (`components/site/Todo.tsx`) met een gele markering,
+eventueel met een voorbeeldzin. Waarom: valt op in de preview en is in de code makkelijk te vinden (`<Todo>` en
+`data-todo`). Een test controleert dat nergens nog een kaal "TODO" op een pagina staat.
+
+**2026-12-14: Bedrijfsgegevens en het contactadres op één plek: `lib/company.ts`, nu alles `null`.** Het adres
+info@taper.be stond hard in de teksten, maar is nooit bevestigd: het is overal vervangen door `<ContactEmail />`, dat
+"[in te vullen: e-mailadres voor klanten]" toont tot Martijn het invult. Foutpagina's verwijzen naar `/contact`.
+Alternatief: info@taper.be laten staan (niet gedaan: geen verzonnen gegevens).
+
+**2026-12-14: `/verzending-en-retour` houdt zijn adres; de titel wordt "Levering, retour en garantie".** Waarom: geen
+doorverwijzing nodig en bestaande links blijven werken. In de footer heet de link "Levering en retour".
+
+**2026-12-14: Footer en sitemap uit één lijst** (`components/site/nav.ts`, `FOOTER_GROUPS`). De sitemap kan zo geen pagina
+vergeten. In het menu heet "Over Taper" nu "Over mij".
+
+**2026-12-14: Privacybeleid zonder de zin "onze drukker wist printbestanden binnen 14 dagen".** Die bewering had geen
+bron in de repository; ze is vervangen door een bewaartermijn `[in te vullen]`.
+
+### Deel B: layout
+
+**2026-12-14: Eigen layoutcontrole in Playwright (`tests/e2e/layout-audit.ts`) in plaats van een extra bibliotheek.**
+De controle draait in de pagina op 10 schermmaten, licht en donker: horizontaal scrollen, inhoud buiten beeld, overlap van
+tekst en bediening, afgesneden tekst in knoppen en menu's, aanraakdoelen van 44 × 44 px onder 768 px en op een liggende
+gsm. Bewuste uitzonderingen staan bovenaan het bestand (o.a. sticky lagen, links midden in een zin, de poster-SVG, het
+verborgen anti-spamveld). Alternatief: axe-core of een visuele-regressiedienst (extra afhankelijkheid of externe dienst).
+
+**2026-12-14: Menu onder 1024 px achter een knop "Menu".** Waarom: met 44 px per link zou het menu op een gsm drie
+rijen hoog worden in een header die blijft staan. Vanaf 1024 px staan de links naast het logo; "Start je poster" pas
+vanaf 1280 px, omdat het daaronder niet op één rij past. Escape sluit het menu, de focus gaat terug naar de knop.
+Alternatief: een horizontaal scrollende menubalk (minder duidelijk dat er meer links zijn).
+
+**2026-12-14: Kleine aanpassingen in de bestaande stijl:** `.btn-sm` en schakelaars 44 px hoog (was 40), knoppen per
+onderdeel minstens 44 px, een vaste spatie tussen € en het bedrag (`formatEuro`), `hyphens: auto` en
+`overflow-wrap: break-word` voor tekst (de site heeft `lang="nl"`), `viewport-fit=cover` met `safe-area`-marges.
+Zoom tot 200 % is gedekt doordat 1280 px op 200 % overeenkomt met 640 CSS-pixels, wat tussen de geteste breedtes valt.
+
+**2026-12-14: "Bekijk poster" in de bestelbalk onder 1024 px.** Op een gsm staat de poster boven de instellingen; één tik
+scrolt terug naar de poster. Alternatief: een kleine zwevende poster (neemt op 320 px te veel plaats in).
+
+### Deel C: testkoppeling op de preview
+
+**2026-12-14: Nepmails op Vercel alleen in de database.** De weergave (`email_log.preview_html` en `preview_text`) werd
+al bewaard; alleen het bestand in `.data/outbox/` valt weg op Vercel (`process.env.VERCEL`). Lokaal blijft het bestand,
+omdat de Playwright-tests daaruit lezen. Geen databasemigratie nodig.
+
+**2026-12-14: Op Vercel nooit terugvallen op schijf.** Zonder `DATABASE_URL`, Supabase Storage of `APP_SECRET` weigert de
+code met een duidelijke fout in plaats van naar `.data/` te schrijven (dat kan daar niet, en een geheim per server zou
+links tussen servers breken). Beheer → Systeem toont waarschuwingen. Een unit-test zoekt elke schrijfactie in de code en
+controleert dat ze bewaakt is.
+
+**2026-12-14: Bypass van Vercel als queryparameter, alleen op previews.** `lib/webhooks.ts` voegt
+`x-vercel-protection-bypass=<VERCEL_AUTOMATION_BYPASS_SECRET>` toe aan de Mollie-webhook. Mollie kan geen eigen headers
+sturen, daarom de parameter (zoals Vercel aanraadt voor webhooks). Nooit in productie (die is niet afgeschermd en het
+geheim mag daar niet naar buiten). De waarde wordt nergens gelogd; schermen tonen `***`. Alternatief zonder bypass: de
+bescherming voor previews uitzetten (dan is de preview voor iedereen met de link zichtbaar).
+
+**2026-12-14: Eerste test op de preview zonder Mollie (besluit Martijn).** De nep-betaalpagina `/dev/betaling` werkt op een
+preview in winkelmodus met `PAYMENTS_MODE=mock`, maar nooit op een productie-deploy van Vercel (`VERCEL_ENV=production`):
+daar geven `/dev` en de keuzeroute 404 en weigert de server elke bestelling zolang er geen echte betalingen zijn. Mollie
+testmodus is een aparte, latere stap.
+
+**2026-12-14: De nep-betaalpagina verwerkt de betaling rechtstreeks als haar eigen webhook-aanroep tegengehouden wordt.**
+Op een afgeschermde preview zonder bypass krijgt die aanroep een 401. Dan draait dezelfde (idempotente) code als de
+webhook. Zo werkt de eerste test ook zonder bypass. Voor de echte Mollie geldt dat niet: die heeft de bypass nodig.
+
+**2026-12-14: Catalogus van Gelato als aparte integratie `lib/integrations/print-catalog/` (mock en live).** Alleen
+lezen, alleen na een klik op "Catalogus ophalen", hoogstens 10 aanvragen per catalogus, nooit opnieuw geprobeerd. Live
+alleen met sleutel én `PRINT_MODE` draft of live. De voorbeeldgegevens zijn herkenbaar verzonnen (elke code begint met
+`voorbeeld_`). De kandidaten per sleutel zijn een hulp (formaat en lijst verplicht, punten voor kleur, papier en
+richting); Martijn kiest.
+
+**2026-12-14: `npm run db:migrate:remote` leest `.env.local` zelf en gebruikt `DATABASE_MIGRATION_URL`.** Voorheen las het
+script `.env.local` niet en zou het altijd "DATABASE_URL ontbreekt" melden. Het weigert nu de transaction pooler (6543)
+en toont vóór de bevestiging welke migraties er in de code zitten. Niet uitgevoerd (CLAUDE.md punt 4). Getest: alle
+migraties lopen op een lege PGlite-database (zelfde SQL), twee keer na elkaar zonder fout.
+
+**2026-12-14: Preview zonder `NEXT_PUBLIC_SITE_URL` gebruikt `VERCEL_BRANCH_URL`.** Zo kloppen links in mails en de
+webhook-URL ook als die variabele voor Preview leeg is. Een eigen waarde gaat altijd voor.
