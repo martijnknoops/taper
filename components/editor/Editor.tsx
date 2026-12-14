@@ -24,6 +24,7 @@ import {
 } from '@/lib/poster/types';
 import { hasElevation, isFlatRoute } from '@/lib/poster/zone3';
 import { productFor } from '@/lib/poster/product';
+import { allowedCollection, availableCollections } from '@/lib/poster/collection';
 import { FORMATS, FRAMES, PRICES, formatEuro, unitPriceOrNull, type Format, type Frame, type Paper } from '@/lib/pricing';
 import { parseGpx } from '@/lib/route/gpx';
 import { DEFAULT_TRIM_M, TRIM_OPTIONS, ZONE3_ELEVATION_WEIGHT, formatDutchDate, processRaw, routeForPoster } from '@/lib/route/process';
@@ -115,10 +116,12 @@ export function Editor({ orderStop = null, etalage = false }: { orderStop?: stri
 
   // /maak?collectie=zone3 (from the Zone 3 page) starts in Zone 3. Read after mounting: the page itself stays static.
   useEffect(() => {
+    // A collection that is not available (Zone 3 while parked) is ignored: the editor stays on Zone 2.
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (new URLSearchParams(window.location.search).get('collectie') === 'zone3') setCollection('zone3');
+    setCollection(allowedCollection(new URLSearchParams(window.location.search).get('collectie')));
   }, []);
 
+  const chooseCollection = availableCollections().length > 1;
   const zone3On = collection === 'zone3';
   const eleWeight = zone3On ? ZONE3_ELEVATION_WEIGHT : 0;
   const transitions = useMemo(() => (multiKind === 'onderdelen' ? computeTransitions(legs) : []), [legs, multiKind]);
@@ -485,19 +488,21 @@ export function Editor({ orderStop = null, etalage = false }: { orderStop?: stri
 
             <section className="blk" aria-labelledby="h-stijl">
               <h2 id="h-stijl" className="mb-3.5 text-lg">
-                2. Collectie en stijl
+                {chooseCollection ? '2. Collectie en stijl' : '2. Stijl'}
               </h2>
-              <Chips
-                label="Collectie"
-                testId="collectie"
-                value={collection}
-                onChange={setCollection}
-                items={[
-                  { v: 'zone2', label: 'Zone 2: je route op de kaart' },
-                  { v: 'zone3', label: 'Zone 3: hoogtelijnen' },
-                ]}
-              />
-              <div className="mt-4">
+              {chooseCollection && (
+                <Chips
+                  label="Collectie"
+                  testId="collectie"
+                  value={collection}
+                  onChange={setCollection}
+                  items={[
+                    { v: 'zone2', label: 'Zone 2: je route op de kaart' },
+                    { v: 'zone3', label: 'Zone 3: hoogtelijnen' },
+                  ]}
+                />
+              )}
+              <div className={chooseCollection ? 'mt-4' : ''}>
                 {zone3On ? (
                   zone3Blocked ? (
                     <div role="alert" className="concept-mark grid gap-2" data-testid="geen-hoogte">

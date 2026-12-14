@@ -1,13 +1,15 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import { ZONE3_ENABLED } from '@/lib/features';
 import { Poster } from '@/components/poster/Poster';
 import { demoZone3Config } from '@/lib/poster/demo-config';
 import { PRICES, formatEuro, type Format } from '@/lib/pricing';
 
-export const metadata: Metadata = {
-  title: 'Zone 3-collectie',
-  description: 'Zone 3: het hoogteprofiel van je route als kunstwerk, in gestapelde lijnen of ringen.',
-};
+// Zone 3 is parked (phase 11b): while ZONE3_ENABLED is off this page is a 404, without its title or description.
+export const metadata: Metadata = ZONE3_ENABLED
+  ? { title: 'Zone 3-collectie', description: 'Zone 3: het hoogteprofiel van je route als kunstwerk, in gestapelde lijnen of ringen.' }
+  : {};
 
 /** "€ 49, ingelijst € 89", or "Prijs volgt." while a Zone 3 price is still TODO (lib/pricing.ts). */
 function priceText(f: Format): string {
@@ -18,6 +20,7 @@ function priceText(f: Format): string {
 }
 
 export default function Zone3Page() {
+  if (!ZONE3_ENABLED) notFound();
   const lines = demoZone3Config('trail', { style: 'lijnen', lines: 44 }, { msg: '' });
   const rings = demoZone3Config('trail', { style: 'ringen', lines: 36, background: 'donker' }, { msg: '' });
   const wide = demoZone3Config('trail', { style: 'lijnen', lines: 60, background: 'donker', silhouette: true }, { msg: '', sub: '' }, { orientation: 'liggend' });

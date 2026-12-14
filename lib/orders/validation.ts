@@ -17,6 +17,7 @@ import {
   ZONE3_STYLES,
   type PosterConfig,
 } from '@/lib/poster/types';
+import { allowedCollection } from '@/lib/poster/collection';
 import { hasElevation } from '@/lib/poster/zone3';
 import { MAX_LEG_NAME } from '@/lib/poster/limits';
 import { MAX_POINTS } from '@/lib/route/process';
@@ -99,6 +100,8 @@ const posterConfigBase = z.object({
 export const posterConfigSchema = posterConfigBase.superRefine((c, ctx) => {
   const pts = c.route.points;
   if (!c.multi && pts.length > MAX_POINTS + 500) ctx.addIssue({ code: 'custom', path: ['route', 'points'], message: 'Te veel punten voor één route.' });
+  if (c.collection && allowedCollection(c.collection) !== c.collection)
+    ctx.addIssue({ code: 'custom', path: ['collection'], message: 'Deze collectie kan je niet bestellen.' });
   if (c.collection === 'zone3' && !hasElevation(pts))
     ctx.addIssue({ code: 'custom', path: ['collection'], message: 'Zone 3 heeft een route met hoogtegegevens nodig.' });
   if (c.multi) {

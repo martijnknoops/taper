@@ -1,7 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { productKey, GELATO_PRODUCT_UIDS } from '@/lib/integrations/print/products';
 import { renderPosterPdf } from '@/lib/print/pdf';
 import { STAGES, TRIATHLON, multiConfig } from './fixtures';
+
+// Zone 3 is parked for visitors (lib/features.ts), but its code stays tested: the switch is on in this file.
+vi.mock('@/lib/features', () => ({ ZONE3_ENABLED: true }));
 
 const MM = 72 / 25.4;
 

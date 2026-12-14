@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { checkoutSchema, posterConfigSchema } from '@/lib/orders/validation';
 import { createOrder } from '@/lib/orders/checkout';
 import { LEG_COLOURS_DARK, LEG_COLOURS_LIGHT, contrast, deltaE } from '@/lib/poster/colours';
@@ -7,6 +7,9 @@ import { AUTO_PEAK, FLAT_GAIN_PER_10KM, REFERENCE_RELIEF_M, allocate, hasElevati
 import { NotForSaleError, PRICES, isForSale, priceBreakdown, unitPriceOrNull } from '@/lib/pricing';
 import { FORMATS } from '@/lib/pricing';
 import { STAGES, TRIATHLON, multiConfig, singleConfig } from './fixtures';
+
+// Zone 3 is parked for visitors (lib/features.ts), but its code stays tested: the switch is on in this file.
+vi.mock('@/lib/features', () => ({ ZONE3_ENABLED: true }));
 
 const size = posterSizeMm(FORMATS['30x40']);
 const texts = (svg: string) => [...svg.matchAll(/<text[^>]*>([^<]*)<\/text>/g)].map((m) => m[1]);
@@ -158,5 +161,14 @@ describe('staand en liggend', () => {
             expect(r.layout.overflow, `${collection} ${orientation} ${kind} ${layout} ${format}`).toBe(false);
           }
         }
+  });
+});
+
+describe('schakelaar aan (lib/features.ts)', () => {
+  it('Zone 3 is te kiezen en de server aanvaardt het ontwerp', async () => {
+    const { allowedCollection, availableCollections } = await import('@/lib/poster/collection');
+    expect(availableCollections()).toEqual(['zone2', 'zone3']);
+    expect(allowedCollection('zone3')).toBe('zone3');
+    expect(posterConfigSchema.safeParse(await singleConfig('heuvels.gpx', { collection: 'zone3' })).success).toBe(true);
   });
 });

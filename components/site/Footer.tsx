@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import Image from 'next/image';
 import type { Cmp } from '@/lib/env';
+import { ZONE3_ENABLED } from '@/lib/features';
 import { CookieSettingsLink } from './CookieSettingsLink';
 
 /** `cmp`: only set when GTM (and with it the cookie banner) is on; then the "Cookie-instellingen" link is shown. */
@@ -17,7 +18,7 @@ export function Footer({ cmp = null }: { cmp?: Cmp | null }) {
         <nav aria-label="Voettekst" className="grid content-start gap-2">
           <Link className="text-[#c3c9d4] no-underline hover:text-white" href="/maak">Maak je poster</Link>
           <Link className="text-[#c3c9d4] no-underline hover:text-white" href="/zone-2">Zone 2-collectie</Link>
-          <Link className="text-[#c3c9d4] no-underline hover:text-white" href="/zone-3">Zone 3-collectie</Link>
+          {ZONE3_ENABLED && <Link className="text-[#c3c9d4] no-underline hover:text-white" href="/zone-3">Zone 3-collectie</Link>}
           <Link className="text-[#c3c9d4] no-underline hover:text-white" href="/cadeau">Cadeau</Link>
           <Link className="text-[#c3c9d4] no-underline hover:text-white" href="/wedstrijden">Wedstrijden</Link>
         </nav>

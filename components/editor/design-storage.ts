@@ -1,3 +1,4 @@
+import { withAllowedCollection } from '@/lib/poster/collection';
 import type { PosterConfig } from '@/lib/poster/types';
 import type { ProductChoice } from '@/lib/pricing';
 
@@ -23,7 +24,10 @@ export function saveDesign(d: StoredDesign) {
 export function loadDesign(): StoredDesign | null {
   try {
     const raw = sessionStorage.getItem(KEY);
-    return raw ? (JSON.parse(raw) as StoredDesign) : null;
+    if (!raw) return null;
+    const d = JSON.parse(raw) as StoredDesign;
+    // A stored Zone 3 design while Zone 3 is parked becomes Zone 2 (the server refuses Zone 3 anyway).
+    return { ...d, config: withAllowedCollection(d.config) };
   } catch {
     return null;
   }

@@ -1,3 +1,4 @@
+import { ZONE3_ENABLED } from '@/lib/features';
 import { FORMATS, PRICES, formatEuro } from '@/lib/pricing';
 
 /** Prices always come from lib/pricing.ts. */
@@ -34,7 +35,7 @@ export function PriceTable() {
         extra. Lijsten in zwart hout, eiken of wit hout.
       </p>
       <p className="muted mt-2 text-sm" data-testid="prijzen-nieuw">
-        Zone 3 (hoogtelijnen): {zone3Text()}. Meerdere routes op één poster:{' '}
+        {ZONE3_ENABLED && <>Zone 3 (hoogtelijnen): {zone3Text()}. </>}Meerdere routes op één poster:{' '}
         {PRICES.multiRouteSurcharge === null ? 'prijs volgt' : `${formatEuro(PRICES.multiRouteSurcharge)} extra`}.
       </p>
     </>
