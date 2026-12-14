@@ -6,7 +6,7 @@ import { indexingAllowed } from '@/lib/seo';
 /** Only while the site may be indexed (SHOP_MODE=live); otherwise proxy.ts answers 404 before this runs. */
 export const dynamic = 'force-dynamic';
 
-const PAGES = ['', '/maak', '/zone-2', '/cadeau', '/wedstrijden', '/over', '/vragen', '/voorwaarden', '/privacy', '/cookies', '/verzending-en-retour'];
+const PAGES = ['', '/maak', '/zone-2', '/zone-3', '/cadeau', '/wedstrijden', '/over', '/vragen', '/voorwaarden', '/privacy', '/cookies', '/verzending-en-retour'];
 
 export default function sitemap(): MetadataRoute.Sitemap {
   if (!indexingAllowed(env())) notFound();

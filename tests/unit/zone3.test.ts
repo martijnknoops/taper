@@ -59,13 +59,16 @@ describe('schaalregels hoogtelijnen', () => {
   });
 
   it('één schaal voor alle lijnen; automatisch vult hoogstens AUTO_PEAK lijnafstanden, een vlakke route blijft subtiel', () => {
-    const s = (values: number[]) => [{ leg: 0, values }];
+    const s = (...lines: number[][]) => lines.map((values) => ({ leg: 0, values, min: Math.min(...values) }));
     const spacing = 10;
-    const hilly = verticalScale(s([0, 300]), spacing, 1);
-    expect((hilly.max - hilly.min) * hilly.unitsPerM).toBeCloseTo(AUTO_PEAK * spacing, 6);
-    const flat = verticalScale(s([0, 15]), spacing, 1);
-    expect((flat.max - flat.min) * flat.unitsPerM).toBeCloseTo((AUTO_PEAK * spacing * 15) / REFERENCE_RELIEF_M, 6);
-    expect(verticalScale(s([0, 15]), spacing, 3).unitsPerM).toBeCloseTo(flat.unitsPerM * 3, 9);
+    // The line with the most relief (80 m) reaches AUTO_PEAK spacings; the other line (40 m) exactly half: one scale.
+    const hilly = verticalScale(s([100, 180], [500, 540]), spacing, 1);
+    expect(hilly.relief).toBe(80);
+    expect(80 * hilly.unitsPerM).toBeCloseTo(AUTO_PEAK * spacing, 6);
+    expect(40 * hilly.unitsPerM).toBeCloseTo((AUTO_PEAK * spacing) / 2, 6);
+    const flat = verticalScale(s([0, 5]), spacing, 1);
+    expect(5 * flat.unitsPerM).toBeCloseTo((AUTO_PEAK * spacing * 5) / REFERENCE_RELIEF_M, 6);
+    expect(verticalScale(s([0, 5]), spacing, 3).unitsPerM).toBeCloseTo(flat.unitsPerM * 3, 9);
   });
 
   it('elke lijn is een gelijk stuk; bij meerdere onderdelen minstens één lijn per onderdeel', async () => {

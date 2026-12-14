@@ -220,8 +220,11 @@ export function renderPoster(cfg: PosterConfig, ro: RenderOptions): { svg: strin
   // ----- measure blocks -----
   const silhouette = zone3 && z3.silhouette;
   const silSize = landscape ? 120 : 150;
-  const titleSize = (fontKind === 'strak' ? 90 : 100) * (landscape ? 0.8 : 1);
   const titleW = silhouette ? CW - silSize - 30 : CW;
+  // Smaller title when its longest word would not fit the column: words are never broken in two.
+  const baseTitle = (fontKind === 'strak' ? 90 : 100) * (landscape ? 0.8 : 1);
+  const longestWord = Math.max(1, ...(t.title || ' ').split(/\s+/).map((w) => textWidth(w, roles.title, baseTitle)));
+  const titleSize = Math.max(40, Math.min(baseTitle, (baseTitle * titleW) / longestWord));
   const titleLines = wrapText(t.title || ' ', roles.title, titleSize, titleW, 3);
   const subLines = t.sub ? wrapText(t.sub, BODY, 31, titleW, 2) : [];
   const nameLines = t.name ? wrapText(t.name, roles.name, 40, titleW, 1) : [];
@@ -564,19 +567,19 @@ function renderRidges(cfg: PosterConfig, pal: Palette, colour: (i: number) => st
     let d = '';
     s.values.forEach((v, kIdx) => {
       const x = bx + (bw * kIdx) / (m - 1);
-      const yy = Math.max(by, base - (v - sc.min) * sc.unitsPerM);
+      const yy = Math.max(by, base - (v - s.min) * sc.unitsPerM);
       d += `${kIdx ? 'L' : 'M'}${n(x)} ${n(yy)}`;
     });
     const stroke = multi ? colour(s.leg) : pal.line;
     out.push(`<path d="${d}L${n(bx + bw)} ${n(base)}L${n(bx)} ${n(base)}Z" fill="${pal.paper}"/>`);
-    out.push(`<path d="${d}" fill="none" stroke="${stroke}" stroke-width="${n(sw)}" stroke-linejoin="round" stroke-linecap="round"/>`);
+    out.push(`<path d="${d}" fill="none" stroke="${stroke}" stroke-width="${n(sw)}" stroke-linejoin="round" stroke-linecap="butt"/>`);
   });
   // Start (top left) and finish (bottom right) in the accent colour.
   const first = by + (AUTO_PEAK + 0.5) * spacing;
   const lastBase = first + (count - 1) * spacing;
-  const y0 = Math.max(by, first - (list[0]!.values[0]! - sc.min) * sc.unitsPerM);
+  const y0 = Math.max(by, first - (list[0]!.values[0]! - list[0]!.min) * sc.unitsPerM);
   const lastVals = list[count - 1]!.values;
-  const y1 = Math.max(by, lastBase - (lastVals[lastVals.length - 1]! - sc.min) * sc.unitsPerM);
+  const y1 = Math.max(by, lastBase - (lastVals[lastVals.length - 1]! - list[count - 1]!.min) * sc.unitsPerM);
   out.push(accentDot(bx, y0, pal), accentDot(bx + bw, y1, pal));
   return `<g data-zone3="lijnen" data-lines="${count}" data-units-per-m="${Math.round(sc.unitsPerM * 1e4) / 1e4}">${out.join('')}</g>`;
 }
@@ -597,7 +600,7 @@ function renderRings(cfg: PosterConfig, pal: Palette, colour: (i: number) => str
   const sc = verticalScale(list, spacing, z3.gain);
   const sw = Math.min(3.5, Math.max(1.1, spacing * 0.2));
   const multi = !!cfg.multi;
-  const radius = (i: number, v: number) => Math.min(R, r0 + i * spacing + (v - sc.min) * sc.unitsPerM);
+  const radius = (i: number, v: number) => Math.min(R, r0 + i * spacing + (v - list[i]!.min) * sc.unitsPerM);
   const point = (i: number, v: number, kIdx: number, m: number) => {
     const a = -Math.PI / 2 + (2 * Math.PI * kIdx) / m;
     const r = radius(i, v);

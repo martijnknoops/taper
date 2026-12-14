@@ -1,12 +1,14 @@
 import Link from 'next/link';
 import { Poster } from '@/components/poster/Poster';
 import { PriceTable } from '@/components/site/PriceTable';
-import { demoPosterConfig } from '@/lib/poster/demo-config';
+import { demoPosterConfig, demoZone3Config } from '@/lib/poster/demo-config';
 
 export default function HomePage() {
   const ten = demoPosterConfig('ten', { style: 'ochtendloop' }, {}, 'trots');
   const half = demoPosterConfig('half', { profile: true });
   const ride = demoPosterConfig('ride', { style: 'nachtrit', colour: 'hoogte', kms: true, marks: false, showStory: false });
+  const zone2 = demoPosterConfig('half', { style: 'bospad', showStory: false, marks: false }, { sub: '' });
+  const zone3 = demoZone3Config('trail', { lines: 40 }, { sub: '', msg: '' });
 
   return (
     <>
@@ -49,6 +51,27 @@ export default function HomePage() {
           </figure>
         </div>
         <p className="muted mt-6 text-center text-[13px]">Voorbeeldposters met verzonnen routes en gegevens.</p>
+      </section>
+
+      <section className="band" aria-labelledby="h-collecties">
+        <div className="wrap">
+          <h2 id="h-collecties">Twee collecties</h2>
+          <div className="mt-7 grid gap-5 sm:grid-cols-2" data-testid="collecties">
+            {[
+              { href: '/zone-2', title: 'Zone 2', text: 'Je route op de kaart, met je cijfers en je verhaal. Vijf stijlen.', config: zone2, label: 'Voorbeeldposter Zone 2' },
+              { href: '/zone-3', title: 'Zone 3', text: 'Het hoogteprofiel van je route als kunst: gestapelde lijnen of ringen.', config: zone3, label: 'Voorbeeldposter Zone 3' },
+            ].map((c) => (
+              <Link key={c.href} href={c.href} className="blk grid grid-cols-[110px_minmax(0,1fr)] items-center gap-5 text-inherit no-underline hover:border-inkt">
+                <Poster config={c.config} label={c.label} />
+                <div>
+                  <h3 className="text-2xl">{c.title}</h3>
+                  <p className="muted mb-0 mt-1.5">{c.text}</p>
+                </div>
+              </Link>
+            ))}
+          </div>
+          <p className="muted mt-3 text-[13px]">Voorbeeldposters met verzonnen routes. Een triatlon of meerdaagse? Beide collecties kunnen meerdere routes op één poster zetten.</p>
+        </div>
       </section>
 
       <section className="band">

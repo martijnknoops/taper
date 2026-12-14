@@ -6,7 +6,8 @@ import { Poster } from '@/components/poster/Poster';
 import { loadDesign, type StoredDesign } from '@/components/editor/design-storage';
 import { createOrderAction } from '@/app/actions/checkout';
 import { STYLE_INFO } from '@/lib/poster/render';
-import { FORMATS, FRAMES, PAPERS, PRICES, formatEuro, priceBreakdown, unitPriceCents, type Country } from '@/lib/pricing';
+import { FORMATS, FRAMES, PAPERS, PRICES, formatEuro, priceBreakdown, unitPriceOrNull, type Country } from '@/lib/pricing';
+import { designSummary, productFor } from '@/lib/poster/product';
 import { pushEvent } from '@/lib/tracking/client';
 import { addPaymentInfoEvent, addShippingInfoEvent, beginCheckoutEvent } from '@/lib/tracking/datalayer';
 
@@ -32,8 +33,10 @@ export function CheckoutForm() {
 
   // dataLayer (only product and price; never the details typed in this form).
   const tracked = useRef({ checkout: false, shipping: false });
-  const orderable = design && !design.config.route.demo ? design : null;
-  const unitCents = orderable ? unitPriceCents(orderable.product) : 0;
+  // Collection and "several routes" come from the design itself. A poster without a price yet cannot be ordered.
+  const choice = design ? productFor(design.product, design.config) : null;
+  const orderable = design && !design.config.route.demo && choice && unitPriceOrNull(choice) !== null ? design : null;
+  const unitCents = orderable && choice ? unitPriceOrNull(choice)! : 0;
   useEffect(() => {
     if (!orderable || tracked.current.checkout) return;
     tracked.current.checkout = true;
@@ -47,7 +50,7 @@ export function CheckoutForm() {
   }, [orderable, detailsFilled, unitCents]);
 
   if (design === undefined) return <div className="band"><div className="wrap">Even laden…</div></div>;
-  if (design === null || design.config.route.demo)
+  if (design === null || design.config.route.demo || !orderable)
     return (
       <section className="band">
         <div className="wrap max-w-[640px]">
@@ -61,7 +64,7 @@ export function CheckoutForm() {
     );
 
   const country = isGift ? shipping.country : billing.country;
-  const price = priceBreakdown(design.product, country);
+  const price = priceBreakdown(choice!, country);
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -113,8 +116,8 @@ export function CheckoutForm() {
             <div className="blk" data-testid="overzicht">
               <h2 className="mb-3 text-lg">Overzicht</h2>
               <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-[15px]">
-                <dt className="muted">Stijl</dt>
-                <dd className="m-0 text-right">{STYLE_INFO[design.config.options.style].label}</dd>
+                <dt className="muted">Ontwerp</dt>
+                <dd className="m-0 text-right">{designSummary(design.config, STYLE_INFO[design.config.options.style].label)}</dd>
                 <dt className="muted">Formaat</dt>
                 <dd className="m-0 text-right">{FORMATS[design.product.format].label}</dd>
                 <dt className="muted">Lijst</dt>

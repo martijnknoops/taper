@@ -3,16 +3,17 @@ import type { PosterConfig, RouteFacts, RoutePoint } from './types';
 /**
  * Zone 3: art from the elevation profile (phase 11). Pure geometry, shared by the screen and the print PDF.
  *
- * Honest scaling: one vertical scale (units per metre) for ALL lines, so a higher hill always looks higher.
- * The automatic scale fills at most AUTO_PEAK line spacings, but never more than REFERENCE_RELIEF_M of relief would
- * need: a flat route therefore stays subtle. The customer's "versterking" (gain) only multiplies that scale. It never
- * touches the numbers on the poster (those come from the facts).
+ * Honest scaling: one vertical scale (units per metre) for ALL lines, so a higher climb always looks higher. Each line
+ * stands on its own baseline and shows the ups and downs within its own stretch (measured from the lowest point of that
+ * stretch), like a ridgeline drawing. The automatic scale lets the stretch with the most relief reach AUTO_PEAK line
+ * spacings, but never more than REFERENCE_RELIEF_M of relief would: a flat route therefore stays subtle. The customer's
+ * "versterking" (gain) only multiplies that scale. It never touches the numbers on the poster (those come from the facts).
  */
 export const FLAT_GAIN_PER_10KM = 30;
-/** Relief (m) that the automatic scale needs to reach the full AUTO_PEAK height. */
-export const REFERENCE_RELIEF_M = 150;
+/** Relief within one line (m) that the automatic scale needs to reach the full AUTO_PEAK height. */
+export const REFERENCE_RELIEF_M = 25;
 /** Highest peak with the automatic scale, in line spacings. */
-export const AUTO_PEAK = 3;
+export const AUTO_PEAK = 3.5;
 /** Samples per line (and per ring): enough for a smooth line, light enough for 80 lines on a phone. */
 export const SAMPLES_PER_LINE = 96;
 /** Moving average (in samples) over the elevation before drawing. Only for the drawing, never for the numbers. */
@@ -71,6 +72,8 @@ export interface Zone3Slice {
   leg: number;
   /** Smoothed elevations, SAMPLES_PER_LINE values, evenly spread over the slice. */
   values: number[];
+  /** Lowest smoothed elevation of this slice: the line's baseline. */
+  min: number;
 }
 
 /**
@@ -92,7 +95,10 @@ export function slices(points: RoutePoint[], count: number, legs: { from: number
     let last = firstKnown;
     const filled = raw.map((v) => (Number.isFinite(v) ? (last = v) : last));
     const smooth = movingAverage(filled);
-    for (let i = 0; i < n; i++) out.push({ leg, values: smooth.slice(i * samples, (i + 1) * samples) });
+    for (let i = 0; i < n; i++) {
+      const values = smooth.slice(i * samples, (i + 1) * samples);
+      out.push({ leg, values, min: Math.min(...values) });
+    }
   });
   return out;
 }
@@ -116,9 +122,9 @@ export function allocate(lengths: number[], total: number): number[] {
 }
 
 export interface Zone3Scale {
-  min: number;
-  max: number;
-  /** Drawing units per metre of elevation, after the gain. */
+  /** Largest relief within one line (m). */
+  relief: number;
+  /** Drawing units per metre of elevation, after the gain. The same for every line. */
   unitsPerM: number;
   /** Automatic units per metre (gain 1). */
   autoUnitsPerM: number;
@@ -126,15 +132,8 @@ export interface Zone3Scale {
 
 /** One vertical scale for all lines (see the top of this file). `spacing`: distance between two lines, in drawing units. */
 export function verticalScale(all: Zone3Slice[], spacing: number, gain: number): Zone3Scale {
-  let min = Infinity;
-  let max = -Infinity;
-  for (const s of all)
-    for (const v of s.values) {
-      if (v < min) min = v;
-      if (v > max) max = v;
-    }
-  if (!Number.isFinite(min)) min = max = 0;
-  const relief = Math.max(max - min, REFERENCE_RELIEF_M);
-  const autoUnitsPerM = (AUTO_PEAK * spacing) / relief;
-  return { min, max, autoUnitsPerM, unitsPerM: autoUnitsPerM * gain };
+  let relief = 0;
+  for (const s of all) for (const v of s.values) if (v - s.min > relief) relief = v - s.min;
+  const autoUnitsPerM = (AUTO_PEAK * spacing) / Math.max(relief, REFERENCE_RELIEF_M);
+  return { relief, autoUnitsPerM, unitsPerM: autoUnitsPerM * gain };
 }

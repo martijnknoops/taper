@@ -18,6 +18,7 @@ import {
   type PosterConfig,
 } from '@/lib/poster/types';
 import { hasElevation } from '@/lib/poster/zone3';
+import { MAX_LEG_NAME } from '@/lib/poster/limits';
 import { MAX_POINTS } from '@/lib/route/process';
 import { MAX_LEGS, MAX_TOTAL_POINTS } from '@/lib/route/multi';
 import { factsSchema } from '@/lib/story/service';
@@ -27,7 +28,6 @@ import { MAX_STORY_LENGTH } from '@/lib/story/check';
 const num = z.number().finite();
 const routePoint = z.tuple([num.min(-1e6).max(1e6), num.min(-1e6).max(1e6), num.min(-1000).max(10000).nullable(), num.min(0).max(1e7), num.min(0).max(1e7).nullable()]);
 
-export const MAX_LEG_NAME = 30;
 
 const legSchema = z.object({
   name: z.string().trim().min(1).max(MAX_LEG_NAME),

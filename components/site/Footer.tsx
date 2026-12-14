@@ -17,6 +17,7 @@ export function Footer({ cmp = null }: { cmp?: Cmp | null }) {
         <nav aria-label="Voettekst" className="grid content-start gap-2">
           <Link className="text-[#c3c9d4] no-underline hover:text-white" href="/maak">Maak je poster</Link>
           <Link className="text-[#c3c9d4] no-underline hover:text-white" href="/zone-2">Zone 2-collectie</Link>
+          <Link className="text-[#c3c9d4] no-underline hover:text-white" href="/zone-3">Zone 3-collectie</Link>
           <Link className="text-[#c3c9d4] no-underline hover:text-white" href="/cadeau">Cadeau</Link>
           <Link className="text-[#c3c9d4] no-underline hover:text-white" href="/wedstrijden">Wedstrijden</Link>
         </nav>
