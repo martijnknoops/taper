@@ -1,8 +1,10 @@
 import fs from 'node:fs';
 import { expect, test, type Page, type Request } from '@playwright/test';
+import { ZONE3_ENABLED } from '../../lib/features';
 
 /**
- * Phase 11: Zone 3 and several routes on one poster. Runs on desktop and mobile, in shop mode (next dev) and in
+ * Phase 11: Zone 3 and several routes on one poster. Phase 11b: Zone 3 is parked (lib/features.ts). The Zone 3 tests run
+ * only while the switch is on; the tests for the parked state only while it is off. Runs on desktop and mobile, in shop mode (next dev) and in
  * showcase mode (production build, SITE_MODE=etalage).
  */
 const F = (name: string) => `tests/fixtures/${name}`;
@@ -133,6 +135,7 @@ test('etappes: raster en één kaart', async ({ page }) => {
 });
 
 test('Zone 3: gestapelde lijnen en ringen, met "Prijs volgt" zonder bestelknop', async ({ page }) => {
+  test.skip(!ZONE3_ENABLED, 'Zone 3 is geparkeerd (lib/features.ts)');
   const requests = recordRequests(page);
   await page.goto('/maak');
   await page.getByTestId('bestand').setInputFiles(F('heuvels.gpx'));
@@ -160,6 +163,7 @@ test('Zone 3: gestapelde lijnen en ringen, met "Prijs volgt" zonder bestelknop',
 });
 
 test('Zone 3: melding bij een vlakke route en uitleg zonder hoogtegegevens', async ({ page }) => {
+  test.skip(!ZONE3_ENABLED, 'Zone 3 is geparkeerd (lib/features.ts)');
   await page.goto('/maak?collectie=zone3');
   await expect(page.getByTestId('collectie').getByRole('button', { name: /Zone 3/ })).toHaveAttribute('aria-pressed', 'true');
   await page.getByTestId('bestand').setInputFiles(F('vlak.gpx'));
@@ -187,19 +191,21 @@ test('staand en liggend: de poster en het formaat volgen de keuze', async ({ pag
   await expect(page.getByTestId('prijs')).not.toHaveText('Prijs volgt');
   if (etalage()) await expect(page.getByRole('button', { name: 'Bestellen kan binnenkort' })).toBeDisabled();
   else await expect(page.getByRole('button', { name: 'Bestellen', exact: true })).toBeEnabled();
-  // Zone 3 landscape, several routes.
-  await page.getByTestId('collectie').getByRole('button', { name: /Zone 3/ }).click();
+  // Landscape with several routes (in Zone 3 while it is on).
+  if (ZONE3_ENABLED) await page.getByTestId('collectie').getByRole('button', { name: /Zone 3/ }).click();
   await chooseSeveral(page);
   // The file you already had becomes the first part, so nothing is lost.
   await expect(page.getByTestId('onderdeel')).toHaveCount(1);
   await page.getByTestId('bestand').setInputFiles(TRIATHLON);
   await expect(page.getByTestId('onderdeel')).toHaveCount(4);
-  await expect(poster(page).locator('g[data-zone3="lijnen"]')).toHaveCount(1);
+  if (ZONE3_ENABLED) await expect(poster(page).locator('g[data-zone3="lijnen"]')).toHaveCount(1);
+  else await expect(poster(page).locator('g[data-multi="kaart"]')).toHaveAttribute('data-legs', '4');
   expect(await ratio()).toBeGreaterThan(1);
   await expectPriceToFollow(page);
 });
 
 test('pagina Zone 3, menu en startpagina', async ({ page }) => {
+  test.skip(!ZONE3_ENABLED, 'Zone 3 is geparkeerd (lib/features.ts)');
   await page.goto('/');
   await expect(page.getByTestId('collecties').getByRole('link')).toHaveCount(2);
   await page.getByRole('navigation', { name: 'Hoofdmenu' }).getByRole('link', { name: 'Zone 3' }).click();
@@ -208,4 +214,68 @@ test('pagina Zone 3, menu en startpagina', async ({ page }) => {
   await expect(page.getByTestId('zone3-prijzen')).toContainText('Prijs volgt.');
   await page.getByRole('link', { name: 'Ontwerp je Zone 3-poster' }).click();
   await expect(page.getByTestId('collectie').getByRole('button', { name: /Zone 3/ })).toHaveAttribute('aria-pressed', 'true');
+});
+
+/** Public pages, as in app/sitemap.ts, plus the old Zone 3 address. */
+const PUBLIC_PAGES = ['/', '/maak', '/zone-2', '/cadeau', '/wedstrijden', '/over', '/vragen', '/voorwaarden', '/privacy', '/cookies', '/verzending-en-retour', '/zone-3', '/robots.txt'];
+const ZONE3_WORDS = /zone[\s\u00a0-]*3|zone3|hoogtelijn/gi;
+
+/**
+ * Two older Zone 2 elements use the same words in another meaning and stay (see docs/beslissingen.md, phase 11b):
+ * the heart-rate zones chart on /zone-2 (Zone 1 to 5, explaining what Zone 2 is) and the map background "Hoogtelijnen"
+ * (contour lines) in the editor. They are cut out before searching, and only those exact elements.
+ */
+function withoutZone2Meanings(path: string, html: string): string {
+  // Not visible, so not searched: script contents (React's data for the browser) and <template> tags (in next dev the
+  // 404 carries a diagnostic stack trace with the function name there). Title, meta and Open Graph tags are searched.
+  let out = html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '').replace(/<template\b[^>]*>/gi, '');
+  if (path === '/zone-2') {
+    const before = out;
+    out = out.replace(/<figure[^>]*aria-labelledby="zones-cap"[\s\S]*?<\/figure>/, '');
+    expect(out, 'hartslagzones op /zone-2').not.toBe(before);
+  }
+  if (path === '/maak') {
+    const before = out;
+    out = out.replace(/<div role="group" aria-label="Kaartachtergrond"[\s\S]*?<\/div>/, '');
+    expect(out, 'kaartachtergrond in de editor').not.toBe(before);
+  }
+  return out;
+}
+
+test.describe('Zone 3 geparkeerd', () => {
+  test.skip(ZONE3_ENABLED, 'alleen zolang Zone 3 geparkeerd is');
+
+  test('/zone-3 geeft 404', async ({ page }) => {
+    const res = await page.goto('/zone-3');
+    expect(res!.status()).toBe(404);
+    await expect(page).not.toHaveTitle(/zone 3/i);
+  });
+
+  test('geen enkele vermelding van Zone 3 of hoogtelijnen in de HTML van de publieke pagina\'s', async ({ request }) => {
+    for (const path of PUBLIC_PAGES) {
+      const res = await request.get(path);
+      expect(res.status(), path).toBe(path === '/zone-3' ? 404 : 200);
+      const html = withoutZone2Meanings(path, await res.text());
+      expect(html.match(ZONE3_WORDS), path).toBeNull();
+    }
+  });
+
+  test('menu, footer en startpagina linken niet naar Zone 3', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.locator('a[href*="zone-3"]')).toHaveCount(0);
+    await expect(page.getByTestId('collecties')).toHaveCount(0);
+    await expect(page.getByRole('navigation', { name: 'Hoofdmenu' }).getByRole('link', { name: 'Zone 2' })).toBeVisible();
+  });
+
+  test('editor: geen keuze van collectie, ook niet via ?collectie=zone3', async ({ page }) => {
+    await page.goto('/maak?collectie=zone3');
+    await expect(page.getByRole('heading', { name: '2. Stijl' })).toBeVisible();
+    await page.getByTestId('bestand').setInputFiles(F('heuvels.gpx'));
+    await expect(poster(page)).toContainText('Heuvelloop');
+    await expect(poster(page)).toHaveAttribute('data-collection', 'zone2');
+    await expect(page.getByTestId('collectie')).toHaveCount(0);
+    await expect(page.getByTestId('zone3-opties')).toHaveCount(0);
+    await expect(poster(page).locator('[data-zone3]')).toHaveCount(0);
+    await expect(page.locator('main')).not.toContainText(/zone 3/i);
+  });
 });
