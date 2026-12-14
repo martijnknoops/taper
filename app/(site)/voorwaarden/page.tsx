@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { CompanyDetails, H, LegalPage, Todo } from '@/components/legal/Legal';
+import { CompanyDetails, ContactEmail, H, LegalPage, Todo } from '@/components/legal/Legal';
 
 export const metadata: Metadata = { title: 'Algemene voorwaarden (concept)' };
 
@@ -50,7 +50,7 @@ export default function VoorwaardenPage() {
       <H>8. Printfout of beschadiging</H>
       <p>
         Klopt je poster niet met het ontwerp dat je bestelde (printfout) of komt hij beschadigd aan, dan krijg je gratis een nieuwe poster.
-        Meld het binnen <Todo>termijn, bv. 14 dagen na levering</Todo> via info@taper.be met je bestelnummer en een foto. Je hoeft de poster
+        Meld het binnen <Todo>termijn, bv. 14 dagen na levering</Todo> via <ContactEmail /> met je bestelnummer en een foto. Je hoeft de poster
         niet terug te sturen, tenzij we dat vragen.
       </p>
 
@@ -65,7 +65,7 @@ export default function VoorwaardenPage() {
 
       <H>11. Klachten en geschillen</H>
       <p>
-        Heb je een klacht? Mail naar info@taper.be; we antwoorden zo snel mogelijk. Komen we er samen niet uit, dan kan je terecht bij de
+        Heb je een klacht? Mail naar <ContactEmail />; we antwoorden zo snel mogelijk. Komen we er samen niet uit, dan kan je terecht bij de
         Consumentenombudsdienst (België) <Todo>contactgegevens en eventuele Nederlandse geschillencommissie laten nakijken</Todo>.
       </p>
 

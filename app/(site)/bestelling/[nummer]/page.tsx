@@ -7,6 +7,7 @@ import { orderItems } from '@/db/schema';
 import { Poster } from '@/components/poster/Poster';
 import { AutoRefresh } from '@/components/checkout/AutoRefresh';
 import { retryPaymentAction } from '@/app/actions/checkout';
+import { ContactEmail } from '@/components/site/Todo';
 import { findOrderForCustomer } from '@/lib/orders/checkout';
 import { STATUS_LABELS, isPaidStatus } from '@/lib/orders/status';
 import { formatEuro } from '@/lib/pricing';
@@ -108,7 +109,7 @@ export default async function BestellingPage({
               <>
                 <h1 className="text-[clamp(30px,4vw,48px)]">Bestelling {STATUS_LABELS[s].toLowerCase()}</h1>
                 <p className="mt-4 text-lg">
-                  Vragen over deze bestelling? Mail naar info@taper.be met je bestelnummer.
+                  Vragen over deze bestelling? Mail naar <ContactEmail /> met je bestelnummer.
                 </p>
               </>
             )}

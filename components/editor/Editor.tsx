@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { Poster } from '@/components/poster/Poster';
 import { demoPosterConfig } from '@/lib/poster/demo-config';
 import { STYLE_INFO, PALETTES } from '@/lib/poster/render';
@@ -437,6 +438,11 @@ export function Editor({ orderStop = null, etalage = false }: { orderStop?: stri
                 </span>
                 <small className="muted text-[13px]">{routeMode === 'meer' ? 'De bestanden worden' : 'Het bestand wordt'} alleen in je browser gelezen en nooit verstuurd of bewaard.</small>
               </label>
+              <p className="mt-2 text-sm">
+                <Link href="/je-route-exporteren" data-testid="hoe-bestand">
+                  Hoe krijg ik mijn bestand?
+                </Link>
+              </p>
               <div className="mt-2.5 flex flex-wrap gap-2">
                 <button className="chip" type="button" disabled>
                   Koppel Strava (volgt)

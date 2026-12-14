@@ -4,9 +4,9 @@ for (const [path, title] of [
   ['/voorwaarden', 'Algemene voorwaarden'],
   ['/privacy', 'Privacybeleid'],
   ['/cookies', 'Cookiebeleid'],
-  ['/verzending-en-retour', 'Verzending en retour'],
+  ['/verzending-en-retour', 'Levering, retour en garantie'],
 ] as const) {
-  test(`${path} is duidelijk een concept met TODO's`, async ({ page }) => {
+  test(`${path} is duidelijk een concept met [in te vullen]`, async ({ page }) => {
     await page.goto(path);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(title);
     await expect(page.getByTestId('concept')).toContainText('Concept, nog niet juridisch nagekeken');

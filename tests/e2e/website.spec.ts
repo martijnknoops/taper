@@ -7,8 +7,11 @@ const PAGES: [string, RegExp][] = [
   ['/zone-2', /Zone 2/],
   ['/cadeau', /Geef iemand zijn race cadeau/],
   ['/wedstrijden', /finisherposter/],
-  ['/over', /Over Taper/],
+  ['/over', /Over mij/],
   ['/vragen', /Vragen/],
+  ['/je-route-exporteren', /Zo haal je je route uit je app/],
+  ['/contact', /Contact/],
+  ['/formaten', /Formaten, papier en lijsten/],
 ];
 
 for (const [path, heading] of PAGES) {

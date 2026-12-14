@@ -2,13 +2,13 @@ import type { MetadataRoute } from 'next';
 import { notFound } from 'next/navigation';
 import { env } from '@/lib/env';
 import { indexingAllowed } from '@/lib/seo';
-import { ZONE3_ENABLED } from '@/lib/features';
+import { PUBLIC_PAGES } from '@/components/site/nav';
 
 /** Only while the site may be indexed (SHOP_MODE=live); otherwise proxy.ts answers 404 before this runs. */
 export const dynamic = 'force-dynamic';
 
-/** Zone 3 only while ZONE3_ENABLED is on (parked in phase 11b). */
-export const PAGES = ['', '/maak', '/zone-2', ...(ZONE3_ENABLED ? ['/zone-3'] : []), '/cadeau', '/wedstrijden', '/over', '/vragen', '/voorwaarden', '/privacy', '/cookies', '/verzending-en-retour'];
+/** Same list as the footer (components/site/nav.ts); Zone 3 only while ZONE3_ENABLED is on (parked in phase 11b). */
+export const PAGES = PUBLIC_PAGES.map((p) => (p === '/' ? '' : p));
 
 export default function sitemap(): MetadataRoute.Sitemap {
   if (!indexingAllowed(env())) notFound();

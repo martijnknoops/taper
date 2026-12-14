@@ -217,7 +217,7 @@ test('pagina Zone 3, menu en startpagina', async ({ page }) => {
 });
 
 /** Public pages, as in app/sitemap.ts, plus the old Zone 3 address. */
-const PUBLIC_PAGES = ['/', '/maak', '/zone-2', '/cadeau', '/wedstrijden', '/over', '/vragen', '/voorwaarden', '/privacy', '/cookies', '/verzending-en-retour', '/zone-3', '/robots.txt'];
+const PUBLIC_PAGES = ['/', '/maak', '/zone-2', '/cadeau', '/wedstrijden', '/over', '/vragen', '/voorwaarden', '/privacy', '/cookies', '/verzending-en-retour', '/je-route-exporteren', '/contact', '/formaten', '/zone-3', '/robots.txt'];
 const ZONE3_WORDS = /zone[\s\u00a0-]*3|zone3|hoogtelijn/gi;
 
 /**

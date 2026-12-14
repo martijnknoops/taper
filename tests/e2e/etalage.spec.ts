@@ -9,7 +9,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 const DATA_DIR = path.join(process.cwd(), '.data', 'e2e-etalage');
 const NOINDEX = 'noindex, nofollow';
-const PAGES = ['/', '/maak', '/zone-2', '/cadeau', '/wedstrijden', '/over', '/vragen', '/voorwaarden', '/privacy', '/cookies', '/verzending-en-retour'];
+const PAGES = ['/', '/maak', '/zone-2', '/cadeau', '/wedstrijden', '/over', '/vragen', '/voorwaarden', '/privacy', '/cookies', '/verzending-en-retour', '/je-route-exporteren', '/contact', '/formaten'];
 
 /** Collects JavaScript errors, console errors, failed responses and every request that leaves the site. */
 function watch(page: Page) {

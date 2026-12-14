@@ -1,9 +1,18 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { CompanyDetails, H, LegalPage, Todo } from '@/components/legal/Legal';
+import { CompanyDetails, ContactEmail, H, LegalPage, Todo } from '@/components/legal/Legal';
 
 export const metadata: Metadata = { title: 'Privacybeleid (concept)' };
 
+/**
+ * Draft privacy policy. Describes the data flows as they are in the code (phase 12):
+ * - route files: parsed in the browser only (components/editor, lib/route); only the trimmed, simplified route is stored
+ *   with an order (lib/orders/validation.ts);
+ * - Gelato gets name, delivery address, e-mail and optional phone (lib/integrations/print/gelato-body.ts);
+ * - Anthropic gets computed facts, tone, place and the optional note (app/api/verhaal/route.ts), never name or address;
+ * - Mollie gets amount, description with the order number, redirect and webhook URL (lib/orders/checkout.ts).
+ * Complaint authority: https://www.gegevensbeschermingsautoriteit.be (Belgium).
+ */
 export default function PrivacyPage() {
   return (
     <LegalPage title="Privacybeleid" updated="14 december 2026">
@@ -19,21 +28,26 @@ export default function PrivacyPage() {
       </p>
       <p>
         Bestel je, dan bewaren we alleen wat nodig is om de poster te drukken: de ingekorte en vereenvoudigde vorm van de route (zonder
-        GPS-coördinaten), je cijfers (afstand, tijd, tempo, hoogtemeters, datum) en de teksten die je zelf koos.
+        GPS-coördinaten), je cijfers (afstand, tijd, tempo, hoogtemeters, datum) en de teksten die je zelf koos. Bewaartermijn:{' '}
+        <Todo>bewaartermijn van de route bij een bestelling</Todo>.
       </p>
 
       <H>3. Welke gegevens en waarom</H>
-      <ul className="m-0 pl-5">
+      <ul className="m-0 grid gap-2 pl-5">
         <li>
           <strong>Bestelling:</strong> naam, e-mail, factuur- en leveradres, optioneel telefoon, cadeauboodschap en je posterontwerp. Om je
           bestelling uit te voeren (uitvoering van de overeenkomst) en voor onze boekhouding (wettelijke plicht).
         </li>
         <li>
+          <strong>Mails over je bestelling:</strong> je e-mailadres, om je de bevestiging, betaalproblemen en de track-en-trace-link te
+          sturen (uitvoering van de overeenkomst). We sturen geen nieuwsbrief.
+        </li>
+        <li>
           <strong>Contactformulier wedstrijden en clubs:</strong> naam, organisatie, e-mail en je bericht, om je te antwoorden.
         </li>
         <li>
-          <strong>Verhaalvoorstel:</strong> klik je op &ldquo;Stel een verhaal voor&rdquo;, dan sturen we alleen je cijfers, de toon, de
-          ingevulde datum en plaats en je optionele notitie naar onze AI-dienst. Nooit je route of bestand.
+          <strong>Verhaalvoorstel:</strong> klik je op &ldquo;Stel een verhaal voor&rdquo;, dan sturen we alleen je berekende cijfers, de
+          toon, de ingevulde plaats en je optionele notitie naar onze AI-dienst. Nooit je naam, je adres, je route of je bestand.
         </li>
         <li>
           <strong>Bezoekstatistiek:</strong> als die aanstaat, tellen we per dag hoeveel keer een pagina bekeken werd. Zonder cookies, zonder
@@ -49,25 +63,49 @@ export default function PrivacyPage() {
         </li>
       </ul>
 
-      <H>4. Met wie we gegevens delen</H>
-      <p>Alleen met dienstverleners die we nodig hebben, en alleen wat zij nodig hebben:</p>
-      <ul className="m-0 pl-5">
-        <li>Mollie (betalingen) – Nederland</li>
-        <li>Gelato (drukken en verzenden; krijgt naam, leveradres, e-mail, eventueel telefoon en het printbestand) <Todo>vestiging en doorgifte buiten de EU nakijken</Todo></li>
-        <li>Resend (verzenden van e-mails) <Todo>vestiging en doorgifte buiten de EU nakijken</Todo></li>
-        <li>Supabase (database en opslag, regio EU) en Vercel (hosting) <Todo>verwerkersovereenkomsten afsluiten en regio&apos;s bevestigen</Todo></li>
-        <li>Anthropic (AI-verhaalvoorstel; alleen de cijfers en je notitie) <Todo>vestiging en doorgifte buiten de EU nakijken</Todo></li>
+      <H>4. Wie je gegevens krijgt, en waarom</H>
+      <p>Alleen dienstverleners die we nodig hebben, en alleen wat zij nodig hebben:</p>
+      <ul className="m-0 grid gap-2 pl-5">
         <li>
-          Alleen met je toestemming voor cookies: Google (Google Tag Manager, Google Analytics 4 en Google Ads) en Meta (Meta-pixel), voor
-          statistiek en het meten van advertenties. <Todo>vestiging, doel per dienst en doorgifte buiten de EU nakijken</Todo>
+          <strong>Mollie</strong> (betalingen): het bedrag en je bestelnummer; je betaalgegevens geef je rechtstreeks bij Mollie in.
         </li>
         <li>
-          De aanbieder van onze cookiebanner, die je keuze bewaart en bewijst. <Todo>naam en vestiging van de gekozen cookiebanner (Cookiebot of CookieFirst)</Todo>
+          <strong>Gelato en zijn productiepartner</strong> (drukken en verzenden): naam, leveradres, e-mail, eventueel je telefoonnummer en
+          het printbestand. Die gegevens gaan ook naar de productiepartner die je poster voor Gelato drukt en verstuurt.
+        </li>
+        <li>
+          <strong>Resend</strong> (verzenden van onze mails): je e-mailadres en de inhoud van de mail.
+        </li>
+        <li>
+          <strong>Supabase</strong> (database en opslag van printbestanden): alle bestelgegevens hierboven. Regio:{' '}
+          <Todo>regio van het Supabase-project</Todo>.
+        </li>
+        <li>
+          <strong>Vercel</strong> (hosting van de website): technische gegevens van je bezoek, zoals je IP-adres, om de site te tonen.
+        </li>
+        <li>
+          <strong>Anthropic</strong> (AI-verhaalvoorstel): alleen de berekende cijfers, de plaats en je optionele notitie. Geen naam of adres.
+        </li>
+        <li>
+          <strong>Alleen als tracking aanstaat en je toestemming geeft:</strong> Google (Google Tag Manager, Google Analytics 4 en Google Ads)
+          en Meta (Meta-pixel), voor statistiek en het meten van advertenties, en de aanbieder van onze cookiebanner, die je keuze bewaart.{' '}
+          <Todo>naam van de gekozen cookiebanner (Cookiebot of CookieFirst)</Todo>
         </li>
       </ul>
       <p>We verkopen je gegevens nooit en gebruiken ze niet voor reclame van anderen.</p>
+      <p>
+        <Todo>verwerkersovereenkomsten met elke dienst afsluiten en bevestigen</Todo>
+      </p>
 
-      <H>5. Hoe lang we gegevens bewaren</H>
+      <H>5. Doorgifte buiten de Europese Unie</H>
+      <p>
+        Sommige van deze diensten zijn gevestigd buiten de EU of werken met onderaannemers buiten de EU (bijvoorbeeld in de Verenigde
+        Staten). Dat kan gelden voor Gelato, Resend, Supabase, Vercel, Anthropic, Google en Meta. Per dienst moet nog nagekeken worden op welke
+        grond dat gebeurt (bijvoorbeeld een adequaatheidsbesluit of modelcontractbepalingen):{' '}
+        <Todo>doorgiftemechanisme per dienst laten nakijken</Todo>.
+      </p>
+
+      <H>6. Hoe lang we gegevens bewaren</H>
       <ul className="m-0 pl-5">
         <li>
           Bestellingen: <Todo>bewaartermijn, bv. zolang de boekhoudplicht duurt</Todo>
@@ -75,7 +113,9 @@ export default function PrivacyPage() {
         <li>
           Contactaanvragen: <Todo>termijn</Todo>
         </li>
-        <li>Printbestanden: <Todo>termijn na levering</Todo>. Onze drukker wist printbestanden volgens eigen zeggen binnen 14 dagen na het drukken.</li>
+        <li>
+          Printbestanden: <Todo>termijn na levering</Todo>
+        </li>
         <li>
           Gegevens in Google Analytics, Google Ads en Meta: <Todo>bewaartermijn per dienst (instelling in elk account)</Todo>
         </li>
@@ -84,14 +124,18 @@ export default function PrivacyPage() {
         </li>
       </ul>
 
-      <H>6. Je rechten</H>
+      <H>7. Je rechten</H>
       <p>
-        Je mag je gegevens inkijken, laten verbeteren of wissen, je verzetten tegen een verwerking, je toestemming intrekken en je gegevens
-        opvragen in een gangbaar formaat. Mail daarvoor naar info@taper.be. Ben je niet tevreden, dan kan je klacht indienen bij de
-        Gegevensbeschermingsautoriteit (België) of de Autoriteit Persoonsgegevens (Nederland).
+        Je mag je gegevens inkijken, laten verbeteren of wissen, de verwerking laten beperken, je verzetten tegen een verwerking, je
+        toestemming intrekken en je gegevens opvragen in een gangbaar formaat. Mail daarvoor naar <ContactEmail /> of gebruik de{' '}
+        <Link href="/contact">contactpagina</Link>.
+      </p>
+      <p>
+        Ben je niet tevreden over hoe we met je gegevens omgaan, dan kan je klacht indienen bij de Gegevensbeschermingsautoriteit
+        (gegevensbeschermingsautoriteit.be). Woon je in Nederland, dan kan je ook terecht bij de Autoriteit Persoonsgegevens.
       </p>
 
-      <H>7. Cookies</H>
+      <H>8. Cookies</H>
       <p>
         Cookies voor statistiek en advertenties zetten we alleen met je toestemming. Meer uitleg in ons <Link href="/cookies">cookiebeleid</Link>.
       </p>
