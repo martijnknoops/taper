@@ -3,6 +3,7 @@ import { getDb } from '@/db/client';
 import { orderItems, orders, payments, type Order } from '@/db/schema';
 import { payments as paymentProvider } from '@/lib/integrations/payments';
 import { priceBreakdown } from '@/lib/pricing';
+import { productFor } from '@/lib/poster/product';
 import { randomToken } from '@/lib/security/tokens';
 import { assertOrdersOpen } from '@/lib/settings/service';
 import { assertWinkel } from '@/lib/site-mode';
@@ -14,14 +15,15 @@ import type { CheckoutData } from './validation';
 
 /**
  * Creates the order (status `concept`). The price is ALWAYS recalculated here from lib/pricing.ts,
- * never taken from the browser. Refused while the order stop is on (OrderStopError).
+ * never taken from the browser. Refused while the order stop is on (OrderStopError), and for a poster whose price is
+ * still null, e.g. Zone 3 or several routes (NotForSaleError).
  */
 export async function createOrder(data: CheckoutData): Promise<Order> {
   assertWinkel();
   await assertOrdersOpen();
   const db = await getDb();
   const shipping = data.isGift && data.shipping ? data.shipping : data.billing;
-  const price = priceBreakdown(data.design.product, shipping.country, 1);
+  const price = priceBreakdown(productFor(data.design.product, data.design.config), shipping.country, 1);
   return db.transaction(async (tx) => {
     const number = await nextOrderNumber(tx);
     const [order] = await tx

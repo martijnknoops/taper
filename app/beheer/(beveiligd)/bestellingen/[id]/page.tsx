@@ -6,6 +6,8 @@ import { orderDetail } from '@/lib/admin/queries';
 import { allowedTargets, isPaidStatus, STATUS_LABELS } from '@/lib/orders/status';
 import { payments as paymentProvider } from '@/lib/integrations/payments';
 import { FORMATS, FRAMES, PAPERS, formatEuro, priceBreakdown } from '@/lib/pricing';
+import { designSummary, productFor } from '@/lib/poster/product';
+import { NotForSaleError } from '@/lib/pricing';
 import { STYLE_INFO } from '@/lib/poster/render';
 import { Poster } from '@/components/poster/Poster';
 import { StatusPill } from '@/components/admin/StatusPill';
@@ -25,7 +27,13 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
   if (!d) notFound();
   const { order: o, items, payments, events, mails, printJobs } = d;
   const item = items[0];
-  const price = item ? priceBreakdown(item, o.shippingAddress.country, item.quantity) : null;
+  let price: ReturnType<typeof priceBreakdown> | null = null;
+  try {
+    price = item ? priceBreakdown(productFor(item, item.posterConfig), o.shippingAddress.country, item.quantity) : null;
+  } catch (e) {
+    // A price that is (again) TODO: the stored amounts below still show what the customer paid.
+    if (!(e instanceof NotForSaleError)) throw e;
+  }
   const targets = allowedTargets(o.status, 'admin').filter((s) => s !== 'geannuleerd');
   const canCancel = allowedTargets(o.status, 'admin').includes('geannuleerd');
   const provider = paymentProvider();
@@ -96,11 +104,11 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
               <div>
                 <h2 className="mb-2 text-lg">Poster en prijs</h2>
                 <p className="m-0 text-[15px]">
-                  &ldquo;{item.posterConfig.texts.title}&rdquo; · stijl {STYLE_INFO[item.posterConfig.options.style].label}
+                  &ldquo;{item.posterConfig.texts.title}&rdquo; · <span data-testid="ontwerp">{designSummary(item.posterConfig, STYLE_INFO[item.posterConfig.options.style].label)}</span>
                   <br />
                   {FORMATS[item.format].label} · {FRAMES[item.frame].label} · {PAPERS[item.paper].label} · {item.quantity}×
                   <br />
-                  Privacyzone {item.posterConfig.route.trimmedM} m · verhaal: {item.posterConfig.storySource}
+                  Privacyzone {item.posterConfig.multi ? item.posterConfig.multi.legs.map((l) => `${l.trimmedStartM}/${l.trimmedEndM} m`).join(', ') : `${item.posterConfig.route.trimmedM} m`} · verhaal: {item.posterConfig.storySource}
                 </p>
                 <table className="tbl mt-3">
                   <tbody>

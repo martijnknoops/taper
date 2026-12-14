@@ -2,13 +2,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import PDFDocument from 'pdfkit';
 import SVGtoPDF from 'svg-to-pdfkit';
-import { renderPosterSvg } from '@/lib/poster/render';
-import type { PosterConfig } from '@/lib/poster/types';
+import { posterSizeMm, renderPosterSvg } from '@/lib/poster/render';
+import { orientationOf, type PosterConfig } from '@/lib/poster/types';
 import { FORMATS, type Format } from '@/lib/pricing';
 
 /**
  * Print file: a vector PDF from THE SAME SVG as the preview (lib/poster/render.ts).
- * - Exact format plus bleed on every side (Gelato asks 4 mm, see docs/beslissingen.md).
+ * - Exact format (portrait or landscape) plus bleed on every side (Gelato asks 4 mm, see docs/beslissingen.md).
  * - Text stays text with the TTF fonts embedded (subset); route and shapes stay vectors. No raster images.
  * - Colours in sRGB: Gelato recommends sRGB for posters (support.gelato.com, "design requirements for PDF uploads").
  * Docs: https://pdfkit.org/docs/text.html#fonts , https://github.com/alafr/SVG-to-PDFKit
@@ -52,7 +52,8 @@ export interface PdfResult {
 }
 
 export async function renderPosterPdf(config: PosterConfig, format: Format, bleedMm: number, title: string): Promise<PdfResult> {
-  const f = FORMATS[format];
+  // Landscape posters get a landscape page: the print file follows the customer's choice (phase 11).
+  const f = posterSizeMm(FORMATS[format], orientationOf(config));
   const widthPt = (f.widthMm + 2 * bleedMm) * MM_TO_PT;
   const heightPt = (f.heightMm + 2 * bleedMm) * MM_TO_PT;
   const svg = encodeFonts(renderPosterSvg(config, { widthMm: f.widthMm, heightMm: f.heightMm, bleedMm, title }));

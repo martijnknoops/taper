@@ -1,5 +1,7 @@
 import metricsJson from './metrics.json';
-import type { PosterConfig, PosterFont, PosterStyle, RoutePoint, Texture } from './types';
+import { collectionOf, zone3Of, ZONE3_LINES, type PosterConfig, type PosterFont, type PosterStyle, type RoutePoint, type Texture, type Zone3Background } from './types';
+import { legColours } from './colours';
+import { AUTO_PEAK, hasElevation, slices, verticalScale } from './zone3';
 import { fmtKm, fmtPace, fmtPer, fmtSpeed, fmtTime } from '@/lib/story/format';
 
 /**
@@ -31,6 +33,12 @@ export const PALETTES: Record<PosterStyle, Palette> = {
   baanronde: { paper: '#2c56b8', ink: '#ffffff', line: '#ffffff', fast: '#ffd23f', slow: '#a9bdf0', mark: '#ffd23f', markInk: '#16213a' },
   bospad: { paper: '#1f3b2d', ink: '#eef3e8', line: '#f2b134', fast: '#f2b134', slow: '#7fa38a', mark: '#f2b134', markInk: '#1f3b2d' },
   ochtendloop: { paper: '#fbe4d6', ink: '#2a1530', line: '#2a1530', fast: '#e0115f', slow: '#eea387', mark: '#e0115f', markInk: '#ffffff' },
+};
+
+/** Zone 3 (phase 11): Taper house colours, ink with yellow as the accent, on light or dark paper. */
+export const ZONE3_PALETTES: Record<Zone3Background, Palette> = {
+  licht: { paper: '#f6f4ef', ink: '#16213a', line: '#16213a', fast: '#16213a', slow: '#16213a', mark: '#ffd400', markInk: '#16213a' },
+  donker: { paper: '#16213a', ink: '#eef0f4', line: '#eef0f4', fast: '#eef0f4', slow: '#eef0f4', mark: '#ffd400', markInk: '#16213a' },
 };
 
 export const STYLE_INFO: Record<PosterStyle, { label: string; font: Exclude<PosterFont, 'auto'>; texture: Exclude<Texture, 'auto'> }> = {
@@ -166,6 +174,11 @@ export interface RenderOptions {
   title?: string;
 }
 
+/** Paper size in mm for a format and orientation (landscape: width and height swapped). */
+export function posterSizeMm(format: { widthMm: number; heightMm: number }, orientation: 'staand' | 'liggend' = 'staand'): { widthMm: number; heightMm: number } {
+  return orientation === 'liggend' ? { widthMm: format.heightMm, heightMm: format.widthMm } : { widthMm: format.widthMm, heightMm: format.heightMm };
+}
+
 export interface PosterLayout {
   width: number;
   height: number;
@@ -181,118 +194,191 @@ export function renderPoster(cfg: PosterConfig, ro: RenderOptions): { svg: strin
   const o = cfg.options;
   const t = cfg.texts;
   const f = cfg.facts;
-  const pal = PALETTES[o.style];
-  const fontKind = o.font === 'auto' ? STYLE_INFO[o.style].font : o.font;
+  const zone3 = collectionOf(cfg) === 'zone3';
+  const z3 = zone3Of(cfg);
+  const multi = cfg.multi && cfg.multi.legs.length >= 2 ? cfg.multi : null;
+  const pal = zone3 ? ZONE3_PALETTES[z3.background] : PALETTES[o.style];
+  const fontKind = o.font === 'auto' ? (zone3 ? 'strak' : STYLE_INFO[o.style].font) : o.font;
   const roles = DISPLAY[fontKind];
-  const W = 1000;
-  const H = (W * ro.heightMm) / ro.widthMm;
-  const bleed = ((ro.bleedMm ?? 0) * W) / ro.widthMm;
+  // The short side is always 1000 units, so text has the same physical size in portrait and landscape.
+  const S = Math.min(ro.widthMm, ro.heightMm);
+  const W = (1000 * ro.widthMm) / S;
+  const H = (1000 * ro.heightMm) / S;
+  const landscape = W > H;
+  const bleed = ((ro.bleedMm ?? 0) * 1000) / S;
   const PT = 70;
   const PS = 70;
   const PB = 50;
-  const CW = W - 2 * PS;
+  const artW = landscape ? Math.round((W - 2 * PS) * 0.58) : W - 2 * PS;
+  const colX = landscape ? PS + artW + 56 : PS;
+  const CW = landscape ? W - PS - colX : W - 2 * PS;
 
-  const hasT = f.durationS !== null && f.avgSecPerKm !== null;
+  const hasT = f.durationS !== null;
   const hasE = f.elevationGainM !== null && cfg.route.points.some((p) => p[2] !== null);
+  const legColour = (i: number) => legColours(pal.paper)[i % 8]!;
 
   // ----- measure blocks -----
-  const titleSize = fontKind === 'strak' ? 90 : 100;
-  const titleLines = wrapText(t.title || ' ', roles.title, titleSize, CW, 3);
-  const subLines = t.sub ? wrapText(t.sub, BODY, 31, CW, 2) : [];
-  const nameLines = t.name ? wrapText(t.name, roles.name, 40, CW, 1) : [];
-  const headH =
+  const silhouette = zone3 && z3.silhouette;
+  const silSize = landscape ? 120 : 150;
+  const titleSize = (fontKind === 'strak' ? 90 : 100) * (landscape ? 0.8 : 1);
+  const titleW = silhouette ? CW - silSize - 30 : CW;
+  const titleLines = wrapText(t.title || ' ', roles.title, titleSize, titleW, 3);
+  const subLines = t.sub ? wrapText(t.sub, BODY, 31, titleW, 2) : [];
+  const nameLines = t.name ? wrapText(t.name, roles.name, 40, titleW, 1) : [];
+  const headTextH =
     titleLines.length * titleSize * 0.98 + (subLines.length ? 14 + subLines.length * 31 * 1.3 : 0) + (nameLines.length ? 10 + 40 * 1.2 : 0);
+  const headH = silhouette ? Math.max(headTextH, silSize) : headTextH;
 
-  const showProfile = o.profile && hasE;
+  const showProfile = !zone3 && !multi && o.profile && hasE;
   const profileH = showProfile ? 70 + 16 : 0;
+
+  // Legend: one entry per leg (not in the grid, where every map has its own label).
+  const legendCols = landscape ? 1 : multi && multi.legs.length > 1 ? 2 : 1;
+  const legend = multi && !(zone3 === false && multi.layout === 'raster' && multi.kind === 'etappes') ? multi.legs : [];
+  const legendRows = Math.ceil(legend.length / legendCols);
+  const transitionText = multi && multi.kind === 'onderdelen' ? transitionsLine(multi.transitions) : '';
+  // Many legs in the narrow landscape column: a slightly smaller legend.
+  const lf = landscape && legend.length > 4 ? 21 : 25;
+  const legendRowH = lf * 1.55;
+  const legendH = legend.length ? 22 + legendRows * legendRowH + (transitionText ? legendRowH : 0) : 0;
 
   const cells: [string, string][] = [];
   if (o.showDist) cells.push([fmtKm(f.distanceM), 'kilometer']);
-  if (hasT && o.showTime) cells.push([fmtTime(f.durationS!), 'tijd']);
-  if (hasT && o.showPace) cells.push([f.isRide ? fmtSpeed(f.avgSecPerKm!) : fmtPace(f.avgSecPerKm!), f.isRide ? 'km/u gemiddeld' : 'min/km gemiddeld']);
+  if (hasT && o.showTime) cells.push([fmtTime(f.durationS!), multi && multi.kind === 'onderdelen' && transitionText ? 'tijd, wissels inbegrepen' : 'tijd']);
+  if (!multi && hasT && f.avgSecPerKm !== null && o.showPace)
+    cells.push([f.isRide ? fmtSpeed(f.avgSecPerKm) : fmtPace(f.avgSecPerKm), f.isRide ? 'km/u gemiddeld' : 'min/km gemiddeld']);
   if (hasE && o.showGain) cells.push([String(f.elevationGainM), 'hoogtemeters']);
   const statSize = fontKind === 'strak' ? 50 : 56;
-  const statsH = cells.length ? 4 + 20 + statSize + 8 + 25 * 1.3 : 0;
+  const perRow = landscape && cells.length > 3 ? 2 : cells.length;
+  const statRows = perRow ? Math.ceil(cells.length / perRow) : 0;
+  const statRowH = 20 + statSize + 8 + 25 * 1.3;
+  const statsH = cells.length ? 4 + statRows * statRowH + (statRows - 1) * 10 : 0;
 
   const notes: [number, string][] = [];
-  if (o.marks) {
+  if (!zone3 && !multi && o.marks) {
     notes.push([1, cfg.route.demo ? t.start || 'Start' : 'Start (privacyzone ingekort)']);
     if (hasT && f.fastestKm && f.slowestKm) {
       notes.push([2, `Snelste km: km ${f.fastestKm}, ${fmtPer(f.isRide, f.kmSplits[f.fastestKm - 1]!)}`]);
       notes.push([3, `Zwaarste km: km ${f.slowestKm}, ${fmtPer(f.isRide, f.kmSplits[f.slowestKm - 1]!)}`]);
     }
   }
-  const colW = (CW - 30) / 2;
+  const noteCols = landscape ? 1 : 2;
+  const colW = (CW - 30 * (noteCols - 1)) / noteCols;
   const noteText = notes.map(([, s]) => wrapText(s, BODY, 25, colW - 36 - 16, 2));
   const noteRows: number[] = [];
-  for (let i = 0; i < noteText.length; i += 2) noteRows.push(Math.max(36, ...[noteText[i], noteText[i + 1]].filter(Boolean).map((l) => l!.length * 25 * 1.3)));
+  for (let i = 0; i < noteText.length; i += noteCols)
+    noteRows.push(Math.max(36, ...noteText.slice(i, i + noteCols).map((l) => l.length * 25 * 1.3)));
   const notesH = notes.length ? 22 + noteRows.reduce((a, b) => a + b, 0) + (noteRows.length - 1) * 12 : 0;
 
-  const storyLines = o.showStory && t.story ? wrapText(t.story, BODY, 29, CW - 30, 8) : [];
-  const storyH = storyLines.length ? 24 + storyLines.length * 29 * 1.4 : 0;
   const msgLines = t.msg ? wrapText(t.msg, roles.msg, 32, CW, 2) : [];
   const msgH = msgLines.length ? 20 + msgLines.length * 32 * 1.2 : 0;
   const footH = 14 + 25;
+  // Landscape: the story gets the room that is left in the column (at most 10 lines), portrait at most 8 lines.
+  const storyRoom = landscape ? H - PT - PB - footH - 26 - headH - profileH - legendH - statsH - notesH - msgH - 24 : Infinity;
+  const storyMax = landscape ? Math.max(2, Math.min(10, Math.floor(storyRoom / (29 * 1.4)))) : 8;
+  const storyLines = o.showStory && t.story ? wrapText(t.story, BODY, 29, CW - 30, storyMax) : [];
+  const storyH = storyLines.length ? 24 + storyLines.length * 29 * 1.4 : 0;
 
-  const onder = o.titlePos === 'onder';
+  const onder = !landscape && !zone3 && o.titlePos === 'onder';
   const mapMargins = onder ? 14 + 20 : 26 + 14;
-  const fixed = PT + PB + headH + profileH + statsH + notesH + storyH + msgH + footH + mapMargins;
-  const mapH = Math.max(160, H - fixed);
-  const overflow = H - fixed < 160;
+  const blocksH = profileH + legendH + statsH + notesH + storyH + msgH;
+  let artH: number;
+  let overflow: boolean;
+  if (landscape) {
+    artH = H - PT - PB;
+    overflow = headH + 26 + blocksH + footH > H - PT - PB;
+  } else {
+    const fixed = PT + PB + headH + blocksH + footH + mapMargins;
+    artH = Math.max(160, H - fixed);
+    overflow = H - fixed < 160;
+  }
 
   // ----- draw -----
   const parts: string[] = [];
   let y = PT;
 
   const drawHead = () => {
+    const top = y;
     for (const line of titleLines) {
       y += titleSize * 0.98;
-      parts.push(textEl(PS, y - titleSize * 0.2, line, roles.title, titleSize, pal.ink, ' letter-spacing="-1"'));
+      parts.push(textEl(colX, y - titleSize * 0.2, line, roles.title, titleSize, pal.ink, ' letter-spacing="-1"'));
     }
     if (subLines.length) {
       y += 14;
       for (const line of subLines) {
         y += 31 * 1.3;
-        parts.push(textEl(PS, y - 31 * 0.3, line, BODY, 31, pal.ink, ' opacity="0.8"'));
+        parts.push(textEl(colX, y - 31 * 0.3, line, BODY, 31, pal.ink, ' opacity="0.8"'));
       }
     }
     if (nameLines.length) {
       y += 10 + 40 * 1.2;
-      parts.push(textEl(PS, y - 40 * 0.25, nameLines[0]!, roles.name, 40, pal.ink));
+      parts.push(textEl(colX, y - 40 * 0.25, nameLines[0]!, roles.name, 40, pal.ink));
+    }
+    if (silhouette) {
+      parts.push(renderSilhouette(cfg, pal, legColour, colX + CW - silSize, top, silSize));
+      y = Math.max(y, top + silSize);
     }
   };
 
-  const drawMap = (top: number) => {
-    parts.push(renderMap(cfg, pal, PS, top, CW, mapH));
+  const drawArt = (bx: number, by: number, bw: number, bh: number) => {
+    if (zone3) parts.push(z3.style === 'ringen' ? renderRings(cfg, pal, legColour, bx, by, bw, bh) : renderRidges(cfg, pal, legColour, bx, by, bw, bh));
+    else if (multi && multi.kind === 'etappes' && multi.layout === 'raster') parts.push(renderGrid(cfg, pal, legColour, bx, by, bw, bh, landscape));
+    else if (multi) parts.push(renderMultiMap(cfg, pal, legColour, bx, by, bw, bh));
+    else parts.push(renderMap(cfg, pal, bx, by, bw, bh));
   };
 
-  if (!onder) {
+  if (landscape) {
+    drawArt(PS, PT, artW, artH);
     drawHead();
     y += 26;
-    drawMap(y);
-    y += mapH + 14;
+  } else if (!onder) {
+    drawHead();
+    y += 26;
+    drawArt(PS, y, artW, artH);
+    y += artH + 14;
   } else {
-    drawMap(y);
-    y += mapH + 14;
+    drawArt(PS, y, artW, artH);
+    y += artH + 14;
     drawHead();
     y += 20;
   }
 
   if (showProfile) {
-    parts.push(renderProfile(cfg.route.points, pal, PS, y, CW, 70, f.distanceM));
+    parts.push(renderProfile(cfg.route.points, pal, colX, y, CW, 70, f.distanceM));
     y += profileH;
   }
 
+  if (legend.length) {
+    y += 22;
+    const lw = (CW - 30 * (legendCols - 1)) / legendCols;
+    legend.forEach((leg, i) => {
+      const x = colX + (i % legendCols) * (lw + 30);
+      const ly = y + Math.floor(i / legendCols) * legendRowH;
+      const value = `${fmtKm(leg.facts.distanceM)} km${leg.facts.durationS !== null ? ` · ${fmtTime(leg.facts.durationS)}` : ''}`;
+      const valueW = textWidth(value, BODY, lf);
+      const name = fitText(leg.name || `Deel ${i + 1}`, BODY_BOLD, lf, lw - 40 - valueW - 14);
+      parts.push(`<rect x="${n(x)}" y="${n(ly + lf * 0.16)}" width="26" height="10" rx="5" fill="${legColour(i)}"/>`);
+      parts.push(textEl(x + 40, ly + lf * 0.72, name, BODY_BOLD, lf, pal.ink));
+      parts.push(textEl(x + lw, ly + lf * 0.72, value, BODY, lf, pal.ink, ' text-anchor="end" opacity="0.8"'));
+    });
+    y += legendRows * legendRowH;
+    if (transitionText) {
+      parts.push(textEl(colX, y + lf * 0.72, fitText(transitionText, BODY, lf, CW), BODY, lf, pal.ink, ' opacity="0.8"'));
+      y += legendRowH;
+    }
+  }
+
   if (cells.length) {
-    parts.push(`<rect x="${PS}" y="${n(y)}" width="${CW}" height="4" fill="${pal.ink}"/>`);
+    parts.push(`<rect x="${n(colX)}" y="${n(y)}" width="${n(CW)}" height="4" fill="${pal.ink}"/>`);
     const gap = 30;
-    const cellW = (CW - gap * (cells.length - 1)) / cells.length;
+    const cellW = (CW - gap * (perRow - 1)) / perRow;
     cells.forEach(([v, label], i) => {
-      const x = PS + i * (cellW + gap);
+      const x = colX + (i % perRow) * (cellW + gap);
+      const cy = y + Math.floor(i / perRow) * (statRowH + 10);
       const valueSize = Math.min(statSize, (statSize * (cellW - 6)) / Math.max(1, textWidth(v, roles.title, statSize)));
-      parts.push(textEl(x, y + 24 + statSize * 0.8, v, roles.title, valueSize, pal.ink));
+      parts.push(textEl(x, cy + 24 + statSize * 0.8, v, roles.title, valueSize, pal.ink));
       const labelSize = Math.max(16, Math.min(25, (25 * (cellW - 6)) / Math.max(1, textWidth(label, BODY, 25))));
-      parts.push(textEl(x, y + 24 + statSize + 8 + 25, label, BODY, labelSize, pal.ink, ' opacity="0.75"'));
+      parts.push(textEl(x, cy + 24 + statSize + 8 + 25, label, BODY, labelSize, pal.ink, ' opacity="0.75"'));
     });
     y += statsH;
   }
@@ -300,11 +386,11 @@ export function renderPoster(cfg: PosterConfig, ro: RenderOptions): { svg: strin
   if (notes.length) {
     y += 22;
     for (let r = 0; r < noteRows.length; r++) {
-      for (let c = 0; c < 2; c++) {
-        const idx = r * 2 + c;
+      for (let c = 0; c < noteCols; c++) {
+        const idx = r * noteCols + c;
         const note = notes[idx];
         if (!note) continue;
-        const x = PS + c * (colW + 30);
+        const x = colX + c * (colW + 30);
         parts.push(`<circle cx="${n(x + 18)}" cy="${n(y + 18)}" r="18" fill="${pal.mark}"/>`);
         parts.push(textEl(x + 18, y + 26, String(note[0]), BODY_BOLD, 24, pal.markInk, ' text-anchor="middle"'));
         noteText[idx]!.forEach((line, li) => parts.push(textEl(x + 36 + 16, y + 25 + li * 25 * 1.3, line, BODY, 25, pal.ink)));
@@ -316,20 +402,20 @@ export function renderPoster(cfg: PosterConfig, ro: RenderOptions): { svg: strin
 
   if (storyLines.length) {
     y += 24;
-    parts.push(`<rect x="${PS}" y="${n(y)}" width="6" height="${n(storyLines.length * 29 * 1.4)}" fill="${pal.mark}"/>`);
-    storyLines.forEach((line, i) => parts.push(textEl(PS + 30, y + (i + 1) * 29 * 1.4 - 29 * 0.4, line, BODY, 29, pal.ink)));
+    parts.push(`<rect x="${n(colX)}" y="${n(y)}" width="6" height="${n(storyLines.length * 29 * 1.4)}" fill="${pal.mark}"/>`);
+    storyLines.forEach((line, i) => parts.push(textEl(colX + 30, y + (i + 1) * 29 * 1.4 - 29 * 0.4, line, BODY, 29, pal.ink)));
     y += storyLines.length * 29 * 1.4;
   }
 
   if (msgLines.length) {
     y += 20;
-    msgLines.forEach((line, i) => parts.push(textEl(PS, y + (i + 1) * 32 * 1.2 - 32 * 0.25, line, roles.msg, 32, pal.ink)));
+    msgLines.forEach((line, i) => parts.push(textEl(colX, y + (i + 1) * 32 * 1.2 - 32 * 0.25, line, roles.msg, 32, pal.ink)));
     y += msgH - 20;
   }
 
   // Footer: brand mark at the bottom right, like the test page.
   const footY = H - PB;
-  const label = 'TAPER · ZONE 2';
+  const label = zone3 ? 'TAPER · ZONE 3' : 'TAPER · ZONE 2';
   const lw = textWidth(label, FOOT, 18, 1.4);
   const markW = 22 * 1.24;
   const fx = W - PS - lw;
@@ -344,7 +430,200 @@ export function renderPoster(cfg: PosterConfig, ro: RenderOptions): { svg: strin
     `<rect x="${n(-bleed)}" y="${n(-bleed)}" width="${n(W + 2 * bleed)}" height="${n(H + 2 * bleed)}" fill="${pal.paper}"/>` +
     parts.join('') +
     `</svg>`;
-  return { svg, layout: { width: W, height: H, mapHeight: mapH, overflow } };
+  return { svg, layout: { width: W, height: H, mapHeight: artH, overflow } };
+}
+
+/** "Wissels: T1 3:05 · T2 1:40" (only the known ones; empty when none is known). */
+export function transitionsLine(transitions: (number | null)[]): string {
+  const known = transitions.map((s, i) => (s === null ? null : `T${i + 1} ${fmtTime(s)}`)).filter(Boolean);
+  return known.length ? `Wissels: ${known.join(' · ')}` : '';
+}
+
+/** Cuts a text with "…" so it fits `maxWidth`. */
+function fitText(s: string, role: FontRole, size: number, maxWidth: number): string {
+  if (textWidth(s, role, size) <= maxWidth) return s;
+  let out = s;
+  while (out.length > 1 && textWidth(out + '…', role, size) > maxWidth) out = out.slice(0, -1);
+  return out.trimEnd() + '…';
+}
+
+/** Fits points into a box (keeping proportions). */
+function fitter(pts: RoutePoint[], bx: number, by: number, bw: number, bh: number, pad: number) {
+  let x0 = Infinity;
+  let x1 = -Infinity;
+  let y0 = Infinity;
+  let y1 = -Infinity;
+  for (const p of pts) {
+    if (p[0] < x0) x0 = p[0];
+    if (p[0] > x1) x1 = p[0];
+    if (p[1] < y0) y0 = p[1];
+    if (p[1] > y1) y1 = p[1];
+  }
+  const sc = Math.min((bw - 2 * pad) / (x1 - x0 || 1), (bh - 2 * pad) / (y1 - y0 || 1));
+  const ox = bx + (bw - (x1 - x0) * sc) / 2;
+  const oy = by + (bh - (y1 - y0) * sc) / 2;
+  return { X: (p: RoutePoint) => ox + (p[0] - x0) * sc, Y: (p: RoutePoint) => oy + (p[1] - y0) * sc };
+}
+
+const legPoints = (cfg: PosterConfig, i: number) => {
+  const leg = cfg.multi!.legs[i]!;
+  return cfg.route.points.slice(leg.from, leg.to);
+};
+
+/** Zone 2, several legs on one map, each in its own colour. Numbered markers at the start of every leg. */
+function renderMultiMap(cfg: PosterConfig, pal: Palette, colour: (i: number) => string, bx: number, by: number, bw: number, bh: number): string {
+  const o = cfg.options;
+  const tex = o.texture === 'auto' ? STYLE_INFO[o.style].texture : o.texture;
+  const out: string[] = [renderTexture(tex, bx, by, bw, bh, pal.ink)];
+  const pts = cfg.route.points;
+  if (pts.length < 2) return out.join('');
+  const k = bw / 1000;
+  const { X, Y } = fitter(pts, bx, by, bw, bh, 30);
+  const lw = LINE_WIDTH[o.width] * k;
+  const lines = cfg.multi!.legs.map(
+    (_, i) => `<polyline points="${legPoints(cfg, i)
+      .map((p) => `${n(X(p))},${n(Y(p))}`)
+      .join(' ')}" stroke="${colour(i)}"/>`,
+  );
+  out.push(`<g fill="none" stroke-width="${n(lw)}" stroke-linecap="round" stroke-linejoin="round">${lines.join('')}</g>`);
+  if (o.marks)
+    cfg.multi!.legs.forEach((leg, i) => {
+      const p = pts[leg.from]!;
+      const r = (17 + LINE_WIDTH[o.width] / 3) * k;
+      out.push(
+        `<circle cx="${n(X(p))}" cy="${n(Y(p))}" r="${n(r)}" fill="${colour(i)}" stroke="${pal.paper}" stroke-width="${n(4 * k)}"/>` +
+          textEl(X(p), Y(p) + 6.5 * k, String(i + 1), BODY_BOLD, 18 * k, pal.paper, ' text-anchor="middle"'),
+      );
+    });
+  return out.join('');
+}
+
+/** Zone 2, stages in a grid: one small map per stage, each with its own scale, colour and label. */
+function renderGrid(cfg: PosterConfig, pal: Palette, colour: (i: number) => string, bx: number, by: number, bw: number, bh: number, landscape: boolean): string {
+  const o = cfg.options;
+  const legs = cfg.multi!.legs;
+  const count = legs.length;
+  const cols = landscape ? (count <= 3 ? count : count <= 6 ? 3 : 4) : count <= 2 ? count : count <= 6 ? 2 : 3;
+  const rows = Math.ceil(count / cols);
+  const gap = 24;
+  const cw = (bw - gap * (cols - 1)) / cols;
+  const ch = (bh - gap * (rows - 1)) / rows;
+  const labelH = 64;
+  const lw = LINE_WIDTH[o.width] * 0.6;
+  const out: string[] = [];
+  legs.forEach((leg, i) => {
+    const cx = bx + (i % cols) * (cw + gap);
+    const cy = by + Math.floor(i / cols) * (ch + gap);
+    const pts = legPoints(cfg, i);
+    out.push(`<rect x="${n(cx)}" y="${n(cy)}" width="${n(cw)}" height="${n(ch - labelH)}" fill="${pal.ink}" opacity="0.05"/>`);
+    const { X, Y } = fitter(pts, cx, cy, cw, ch - labelH, 16);
+    out.push(
+      `<polyline points="${pts.map((p) => `${n(X(p))},${n(Y(p))}`).join(' ')}" fill="none" stroke="${colour(i)}" stroke-width="${n(lw)}" stroke-linecap="round" stroke-linejoin="round"/>`,
+    );
+    const value = `${fmtKm(leg.facts.distanceM)} km${leg.facts.durationS !== null ? ` · ${fmtTime(leg.facts.durationS)}` : ''}`;
+    out.push(`<rect x="${n(cx)}" y="${n(cy + ch - labelH + 12)}" width="18" height="8" rx="4" fill="${colour(i)}"/>`);
+    out.push(textEl(cx + 26, cy + ch - labelH + 22, fitText(leg.name || `Etappe ${i + 1}`, BODY_BOLD, 22, cw - 26), BODY_BOLD, 22, pal.ink));
+    out.push(textEl(cx, cy + ch - labelH + 52, fitText(value, BODY, 21, cw), BODY, 21, pal.ink, ' opacity="0.8"'));
+  });
+  return out.join('');
+}
+
+/** Small outline of the whole route (Zone 3 option), in the line colour or per leg. */
+function renderSilhouette(cfg: PosterConfig, pal: Palette, colour: (i: number) => string, bx: number, by: number, size: number): string {
+  const pts = cfg.route.points;
+  if (pts.length < 2) return '';
+  const { X, Y } = fitter(pts, bx, by, size, size, 6);
+  const line = (list: RoutePoint[], c: string) =>
+    `<polyline points="${list.map((p) => `${n(X(p))},${n(Y(p))}`).join(' ')}" fill="none" stroke="${c}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`;
+  if (cfg.multi) return cfg.multi.legs.map((_, i) => line(legPoints(cfg, i), colour(i))).join('');
+  return line(pts, pal.line);
+}
+
+function zone3Slices(cfg: PosterConfig) {
+  const z3 = zone3Of(cfg);
+  const count = Math.round(Math.min(ZONE3_LINES.max, Math.max(ZONE3_LINES.min, z3.lines)));
+  return { z3, list: slices(cfg.route.points, count, cfg.multi?.legs ?? []) };
+}
+
+/**
+ * Zone 3, stacked lines: from top (start) to bottom (finish). Each line is filled with the paper colour underneath,
+ * drawn top to bottom, so every line hides what lies "behind" it: a landscape.
+ */
+function renderRidges(cfg: PosterConfig, pal: Palette, colour: (i: number) => string, bx: number, by: number, bw: number, bh: number): string {
+  if (!hasElevation(cfg.route.points)) return '';
+  const { z3, list } = zone3Slices(cfg);
+  const count = list.length;
+  const spacing = bh / (count - 1 + AUTO_PEAK + 0.5);
+  const sc = verticalScale(list, spacing, z3.gain);
+  const sw = Math.min(4, Math.max(1.3, spacing * 0.16));
+  const out: string[] = [];
+  const multi = !!cfg.multi;
+  list.forEach((s, i) => {
+    const base = by + (AUTO_PEAK + 0.5) * spacing + i * spacing;
+    const m = s.values.length;
+    let d = '';
+    s.values.forEach((v, kIdx) => {
+      const x = bx + (bw * kIdx) / (m - 1);
+      const yy = Math.max(by, base - (v - sc.min) * sc.unitsPerM);
+      d += `${kIdx ? 'L' : 'M'}${n(x)} ${n(yy)}`;
+    });
+    const stroke = multi ? colour(s.leg) : pal.line;
+    out.push(`<path d="${d}L${n(bx + bw)} ${n(base)}L${n(bx)} ${n(base)}Z" fill="${pal.paper}"/>`);
+    out.push(`<path d="${d}" fill="none" stroke="${stroke}" stroke-width="${n(sw)}" stroke-linejoin="round" stroke-linecap="round"/>`);
+  });
+  // Start (top left) and finish (bottom right) in the accent colour.
+  const first = by + (AUTO_PEAK + 0.5) * spacing;
+  const lastBase = first + (count - 1) * spacing;
+  const y0 = Math.max(by, first - (list[0]!.values[0]! - sc.min) * sc.unitsPerM);
+  const lastVals = list[count - 1]!.values;
+  const y1 = Math.max(by, lastBase - (lastVals[lastVals.length - 1]! - sc.min) * sc.unitsPerM);
+  out.push(accentDot(bx, y0, pal), accentDot(bx + bw, y1, pal));
+  return `<g data-zone3="lijnen" data-lines="${count}" data-units-per-m="${Math.round(sc.unitsPerM * 1e4) / 1e4}">${out.join('')}</g>`;
+}
+
+/**
+ * Zone 3, rings: the same slices as concentric rings around a centre, start inside and finish outside. Drawn from the
+ * outside in, each filled with the paper colour, so inner rings lie on top: a fingerprint of the ride.
+ */
+function renderRings(cfg: PosterConfig, pal: Palette, colour: (i: number) => string, bx: number, by: number, bw: number, bh: number): string {
+  if (!hasElevation(cfg.route.points)) return '';
+  const { z3, list } = zone3Slices(cfg);
+  const count = list.length;
+  const cx = bx + bw / 2;
+  const cy = by + bh / 2;
+  const R = Math.min(bw, bh) / 2;
+  const r0 = R * 0.16;
+  const spacing = (R - r0) / (count - 1 + AUTO_PEAK);
+  const sc = verticalScale(list, spacing, z3.gain);
+  const sw = Math.min(3.5, Math.max(1.1, spacing * 0.2));
+  const multi = !!cfg.multi;
+  const radius = (i: number, v: number) => Math.min(R, r0 + i * spacing + (v - sc.min) * sc.unitsPerM);
+  const point = (i: number, v: number, kIdx: number, m: number) => {
+    const a = -Math.PI / 2 + (2 * Math.PI * kIdx) / m;
+    const r = radius(i, v);
+    return [cx + Math.cos(a) * r, cy + Math.sin(a) * r] as const;
+  };
+  const out: string[] = [];
+  for (let i = count - 1; i >= 0; i--) {
+    const s = list[i]!;
+    const m = s.values.length;
+    let d = '';
+    s.values.forEach((v, kIdx) => {
+      const [x, yy] = point(i, v, kIdx, m);
+      d += `${kIdx ? 'L' : 'M'}${n(x)} ${n(yy)}`;
+    });
+    const stroke = multi ? colour(s.leg) : pal.line;
+    out.push(`<path d="${d}Z" fill="${pal.paper}" stroke="${stroke}" stroke-width="${n(sw)}" stroke-linejoin="round"/>`);
+  }
+  const [sx, sy] = point(0, list[0]!.values[0]!, 0, list[0]!.values.length);
+  const lastVals = list[count - 1]!.values;
+  const [fx, fy] = point(count - 1, lastVals[lastVals.length - 1]!, lastVals.length - 1, lastVals.length);
+  out.push(accentDot(sx, sy, pal), accentDot(fx, fy, pal));
+  return `<g data-zone3="ringen" data-lines="${count}" data-units-per-m="${Math.round(sc.unitsPerM * 1e4) / 1e4}">${out.join('')}</g>`;
+}
+
+function accentDot(x: number, y: number, pal: Palette): string {
+  return `<circle cx="${n(x)}" cy="${n(y)}" r="8" fill="${pal.mark}" stroke="${pal.markInk}" stroke-width="2"/>`;
 }
 
 /** Three chevrons getting lighter: the Taper mark (docs/logo). Height h. */

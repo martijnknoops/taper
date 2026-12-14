@@ -1,11 +1,15 @@
 import type { RouteFacts, Tone } from '@/lib/poster/types';
+import type { StoryMulti } from '@/lib/integrations/ai/types';
+import { totalIncludesTransitions } from './facts-text';
 import { fmtKm, fmtPer, fmtTime } from './format';
+import { MAX_STORY_LENGTH } from './check';
 
 /**
  * The template story from the test page (docs/Taper Zone 2.html, function story()).
  * Deterministic: every number comes straight from the facts. Used as mock and as fallback for the AI.
  */
-export function templateStory(f: RouteFacts, tone: Tone): string {
+export function templateStory(f: RouteFacts, tone: Tone, multi?: StoryMulti): string {
+  if (multi && multi.legs.length >= 2) return multiTemplate(f, tone, multi);
   const km = fmtKm(f.distanceM);
   if (f.durationS === null || f.avgSecPerKm === null) {
     return `${km} km${f.elevationGainM ? ` en ${f.elevationGainM} hoogtemeters` : ''}. Dit bestand bevat geen tijden, daarom staan er geen tempo's op deze poster.`;
@@ -37,4 +41,24 @@ export function templateStory(f: RouteFacts, tone: Tone): string {
           : ` Beide helften ${verb} je in hetzelfde tempo.`;
   }
   return t;
+}
+
+/** Several routes (phase 11). Every number comes from the totals or a leg, exactly as in factsAsText(). */
+function multiTemplate(f: RouteFacts, tone: Tone, m: StoryMulti): string {
+  const km = fmtKm(f.distanceM);
+  const time = f.durationS !== null ? fmtTime(f.durationS) : null;
+  const count = m.legs.length;
+  const word = m.kind === 'onderdelen' ? 'onderdelen' : 'etappes';
+  const gain = f.elevationGainM ? ` en ${f.elevationGainM} hoogtemeters` : '';
+  if (tone === 'kort') return time ? `${km} km in ${time}. Gedaan.` : `${km} km${gain}. Gedaan.`;
+  if (tone === 'trots') return `${count} ${word}, ${km} km${time ? `, ${time} op de klok` : gain}. Dit is het bewijs.`;
+
+  const legText = (l: StoryMulti['legs'][number]) => `${l.name} ${fmtKm(l.facts.distanceM)} km${l.facts.durationS !== null ? ` in ${fmtTime(l.facts.durationS)}` : ''}`;
+  let total: string;
+  if (m.kind === 'onderdelen') total = `Samen ${km} km${time ? ` in ${time}${totalIncludesTransitions(m) ? ', wissels inbegrepen' : ''}` : ''}.`;
+  else total = `${count} etappes, samen ${km} km${time ? ` in ${time}` : ''}${gain}.`;
+  const list = `${m.legs.map(legText).join(', ')}.`;
+  const longest = m.legs.reduce((a, b) => (b.facts.distanceM > a.facts.distanceM ? b : a));
+  const full = m.kind === 'onderdelen' ? `${list} ${total}` : `${total} De langste was ${longest.name} met ${fmtKm(longest.facts.distanceM)} km.`;
+  return full.length <= MAX_STORY_LENGTH ? full : total;
 }

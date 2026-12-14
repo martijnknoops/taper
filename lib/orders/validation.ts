@@ -1,5 +1,25 @@
 import { z } from 'zod';
-import { LINE_WIDTHS, POSTER_FONTS, POSTER_STYLES, ROUTE_COLOURS, TEXTURES, TONES, type PosterConfig } from '@/lib/poster/types';
+import {
+  COLLECTIONS,
+  LEG_SPORTS,
+  LINE_WIDTHS,
+  MULTI_KINDS,
+  MULTI_LAYOUTS,
+  ORIENTATIONS,
+  POSTER_FONTS,
+  POSTER_STYLES,
+  ROUTE_COLOURS,
+  TEXTURES,
+  TONES,
+  ZONE3_BACKGROUNDS,
+  ZONE3_GAIN,
+  ZONE3_LINES,
+  ZONE3_STYLES,
+  type PosterConfig,
+} from '@/lib/poster/types';
+import { hasElevation } from '@/lib/poster/zone3';
+import { MAX_POINTS } from '@/lib/route/process';
+import { MAX_LEGS, MAX_TOTAL_POINTS } from '@/lib/route/multi';
 import { factsSchema } from '@/lib/story/service';
 import { MAX_STORY_LENGTH } from '@/lib/story/check';
 
@@ -7,8 +27,39 @@ import { MAX_STORY_LENGTH } from '@/lib/story/check';
 const num = z.number().finite();
 const routePoint = z.tuple([num.min(-1e6).max(1e6), num.min(-1e6).max(1e6), num.min(-1000).max(10000).nullable(), num.min(0).max(1e7), num.min(0).max(1e7).nullable()]);
 
-export const posterConfigSchema = z.object({
+export const MAX_LEG_NAME = 30;
+
+const legSchema = z.object({
+  name: z.string().trim().min(1).max(MAX_LEG_NAME),
+  sport: z.enum(LEG_SPORTS),
+  from: z.number().int().min(0),
+  to: z.number().int().min(2),
+  facts: factsSchema,
+  trimmedStartM: z.number().int().min(0).max(5000),
+  trimmedEndM: z.number().int().min(0).max(5000),
+});
+
+export const multiSchema = z.object({
+  kind: z.enum(MULTI_KINDS),
+  layout: z.enum(MULTI_LAYOUTS),
+  legs: z.array(legSchema).min(2).max(MAX_LEGS, `Maximaal ${MAX_LEGS} routes op één poster.`),
+  transitions: z.array(z.number().int().min(0).max(24 * 3600).nullable()).max(MAX_LEGS - 1),
+});
+
+export const zone3Schema = z.object({
+  style: z.enum(ZONE3_STYLES),
+  lines: z.number().int().min(ZONE3_LINES.min).max(ZONE3_LINES.max),
+  gain: z.number().min(ZONE3_GAIN.min).max(ZONE3_GAIN.max),
+  background: z.enum(ZONE3_BACKGROUNDS),
+  silhouette: z.boolean(),
+});
+
+const posterConfigBase = z.object({
   version: z.literal(1),
+  collection: z.enum(COLLECTIONS).optional(),
+  orientation: z.enum(ORIENTATIONS).optional(),
+  zone3: zone3Schema.optional(),
+  multi: multiSchema.optional(),
   options: z.object({
     style: z.enum(POSTER_STYLES),
     font: z.enum(POSTER_FONTS),
@@ -36,12 +87,33 @@ export const posterConfigSchema = z.object({
   tone: z.enum(TONES),
   storySource: z.enum(['ai', 'sjabloon', 'klant']),
   route: z.object({
-    points: z.array(routePoint).min(2).max(2000),
+    // One route: at most MAX_POINTS (+ margin, as before phase 11). Several routes: MAX_TOTAL_POINTS together (checked below).
+    points: z.array(routePoint).min(2).max(MAX_TOTAL_POINTS),
     trimmedM: z.number().int().min(0).max(5000),
     // Orders with invented demo data are refused.
     demo: z.literal(false, { message: 'Upload eerst je eigen route.' }),
   }),
   facts: factsSchema,
+});
+
+export const posterConfigSchema = posterConfigBase.superRefine((c, ctx) => {
+  const pts = c.route.points;
+  if (!c.multi && pts.length > MAX_POINTS + 500) ctx.addIssue({ code: 'custom', path: ['route', 'points'], message: 'Te veel punten voor één route.' });
+  if (c.collection === 'zone3' && !hasElevation(pts))
+    ctx.addIssue({ code: 'custom', path: ['collection'], message: 'Zone 3 heeft een route met hoogtegegevens nodig.' });
+  if (c.multi) {
+    const legs = c.multi.legs;
+    // Legs must cover the route points exactly, in order, without gaps or overlap.
+    let next = 0;
+    legs.forEach((l, i) => {
+      if (l.from !== next || l.to - l.from < 2) ctx.addIssue({ code: 'custom', path: ['multi', 'legs', i], message: 'Ongeldige verdeling van de route.' });
+      next = l.to;
+    });
+    if (next !== pts.length) ctx.addIssue({ code: 'custom', path: ['multi', 'legs'], message: 'Ongeldige verdeling van de route.' });
+    const t = c.multi.transitions.length;
+    if (c.multi.kind === 'onderdelen' ? t !== legs.length - 1 : t !== 0) ctx.addIssue({ code: 'custom', path: ['multi', 'transitions'], message: 'Ongeldige wissels.' });
+    if (c.multi.layout === 'raster' && c.multi.kind !== 'etappes') ctx.addIssue({ code: 'custom', path: ['multi', 'layout'], message: 'Een raster kan alleen met etappes.' });
+  }
 }) satisfies z.ZodType<PosterConfig>;
 
 const postal = { BE: /^\d{4}$/, NL: /^\d{4}\s?[A-Za-z]{2}$/ } as const;

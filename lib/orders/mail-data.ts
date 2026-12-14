@@ -3,6 +3,7 @@ import { getDb } from '@/db/client';
 import { orderItems, type Order } from '@/db/schema';
 import { siteUrl } from '@/lib/email/send';
 import { priceBreakdown } from '@/lib/pricing';
+import { productFor } from '@/lib/poster/product';
 import type { OrderMailData } from '@/emails/OrderMails';
 
 export function orderUrl(o: Pick<Order, 'number' | 'accessToken'>): string {
@@ -16,7 +17,7 @@ export function adminOrderUrl(o: Pick<Order, 'id'>): string {
 export async function orderMailData(order: Order): Promise<OrderMailData> {
   const db = await getDb();
   const [item] = await db.select().from(orderItems).where(eq(orderItems.orderId, order.id));
-  const lines = item ? priceBreakdown(item, order.shippingAddress.country, item.quantity).lines : [];
+  const lines = item ? priceBreakdown(productFor(item, item.posterConfig), order.shippingAddress.country, item.quantity).lines : [];
   return {
     siteUrl: siteUrl(),
     number: order.number,

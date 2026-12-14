@@ -13,6 +13,60 @@ export type Texture = (typeof TEXTURES)[number];
 export const TONES = ['nuchter', 'trots', 'kort'] as const;
 export type Tone = (typeof TONES)[number];
 
+/** Poster collections (phase 11). Zone 2: the route on a map. Zone 3: art from the elevation profile. */
+export const COLLECTIONS = ['zone2', 'zone3'] as const;
+export type Collection = (typeof COLLECTIONS)[number];
+export const ORIENTATIONS = ['staand', 'liggend'] as const;
+export type Orientation = (typeof ORIENTATIONS)[number];
+export const ZONE3_STYLES = ['lijnen', 'ringen'] as const;
+export type Zone3Style = (typeof ZONE3_STYLES)[number];
+export const ZONE3_BACKGROUNDS = ['licht', 'donker'] as const;
+export type Zone3Background = (typeof ZONE3_BACKGROUNDS)[number];
+export const ZONE3_LINES = { min: 20, max: 80, default: 40 } as const;
+/** Visual exaggeration of the elevation lines. 1 = automatic. Never changes the numbers on the poster. */
+export const ZONE3_GAIN = { min: 1, max: 8, default: 1 } as const;
+
+export interface Zone3Options {
+  style: Zone3Style;
+  /** Number of stacked lines or rings. */
+  lines: number;
+  gain: number;
+  background: Zone3Background;
+  /** Small outline of the route next to the title. */
+  silhouette: boolean;
+}
+
+export const DEFAULT_ZONE3: Zone3Options = { style: 'lijnen', lines: ZONE3_LINES.default, gain: ZONE3_GAIN.default, background: 'licht', silhouette: false };
+
+/** Several routes on one print (phase 11): parts of one race (triathlon) or stages (multi-day). */
+export const MULTI_KINDS = ['onderdelen', 'etappes'] as const;
+export type MultiKind = (typeof MULTI_KINDS)[number];
+/** Zone 2 with stages: everything on one map, or a grid with one small map per stage. */
+export const MULTI_LAYOUTS = ['kaart', 'raster'] as const;
+export type MultiLayout = (typeof MULTI_LAYOUTS)[number];
+export const LEG_SPORTS = ['zwemmen', 'fietsen', 'lopen', 'anders'] as const;
+export type LegSport = (typeof LEG_SPORTS)[number];
+
+export interface PosterLeg {
+  name: string;
+  sport: LegSport;
+  /** This leg is route.points[from .. to-1]. Legs are contiguous and in order. */
+  from: number;
+  to: number;
+  /** Measured on the complete file of this leg, before trimming. */
+  facts: RouteFacts;
+  trimmedStartM: number;
+  trimmedEndM: number;
+}
+
+export interface PosterMulti {
+  kind: MultiKind;
+  layout: MultiLayout;
+  legs: PosterLeg[];
+  /** Seconds between the end of leg i and the start of leg i+1 (T1, T2, …). null when the times do not allow it. Parts only. */
+  transitions: (number | null)[];
+}
+
 /**
  * A route point in local metres, relative to an arbitrary origin (NOT lat/lon):
  * [x (east), y (south), elevation m | null, cumulative distance m, seconds since start | null]
@@ -73,9 +127,18 @@ export interface PosterRoute {
   demo: boolean;
 }
 
-/** Everything needed to draw a poster. Stored with each order item (JSON). */
+/**
+ * Everything needed to draw a poster. Stored with each order item (JSON).
+ * Phase 11 added optional fields; a config without them is a single-route Zone 2 poster, portrait (older orders).
+ * With `multi`, route.points holds all legs one after the other (one shared frame, distance keeps counting) and
+ * `facts` holds the totals.
+ */
 export interface PosterConfig {
   version: 1;
+  collection?: Collection;
+  orientation?: Orientation;
+  zone3?: Zone3Options;
+  multi?: PosterMulti;
   options: PosterOptions;
   texts: PosterTexts;
   tone: Tone;
@@ -106,3 +169,7 @@ export const DEFAULT_OPTIONS: PosterOptions = {
   showGain: true,
   showStory: true,
 };
+
+export const collectionOf = (c: Pick<PosterConfig, 'collection'>): Collection => c.collection ?? 'zone2';
+export const orientationOf = (c: Pick<PosterConfig, 'orientation'>): Orientation => c.orientation ?? 'staand';
+export const zone3Of = (c: Pick<PosterConfig, 'zone3'>): Zone3Options => ({ ...DEFAULT_ZONE3, ...c.zone3 });

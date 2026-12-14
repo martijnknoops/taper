@@ -10,6 +10,8 @@ export type Format = '30x40' | '50x70';
 export type Paper = 'mat' | 'zijdeglans';
 export type Frame = 'geen' | 'zwart' | 'eiken' | 'wit';
 export type Country = 'BE' | 'NL';
+/** Same values as COLLECTIONS in lib/poster/types.ts (kept here so pricing has no imports). */
+export type Collection = 'zone2' | 'zone3';
 
 export const FORMATS: Record<Format, { label: string; widthMm: number; heightMm: number }> = {
   '30x40': { label: '30 × 40 cm', widthMm: 300, heightMm: 400 },
@@ -41,18 +43,62 @@ export const PRICES = {
     // TODO(Martijn): shipping to the Netherlands is not in the briefing. Placeholder: same as Belgium (included).
     NL: 0,
   } satisfies Record<Country, number>,
+  /**
+   * Zone 3 (elevation art, phase 11). Same posters, frames and papers as Zone 2; zijdeglans costs the same surcharge.
+   * TODO(Martijn): prices not decided yet. null = Zone 3 can be designed, the price shows "Prijs volgt", ordering is
+   * refused (also by the server).
+   */
+  zone3: {
+    poster: { '30x40': null, '50x70': null } as Record<Format, number | null>,
+    framed: { '30x40': null, '50x70': null } as Record<Format, number | null>,
+  },
+  /**
+   * Surcharge per poster with several routes (parts of a race or stages), Zone 2 and Zone 3.
+   * TODO(Martijn): not decided yet. null = can be designed, not ordered.
+   */
+  multiRouteSurcharge: null as number | null,
 } as const;
 
 export interface ProductChoice {
   format: Format;
   paper: Paper;
   frame: Frame;
+  /** Default zone2. */
+  collection?: Collection;
+  /** Several routes on one print. Default false. */
+  multiRoute?: boolean;
 }
 
-export function unitPriceCents(p: ProductChoice): number {
-  const base = p.frame === 'geen' ? PRICES.poster[p.format] : PRICES.framed[p.format];
-  return base + (p.paper === 'zijdeglans' ? PRICES.zijdeglansSurcharge : 0);
+/** Thrown when a price is still `null` (TODO Martijn): that poster cannot be ordered yet. */
+export class NotForSaleError extends Error {
+  constructor() {
+    super('Deze poster kan je nog niet bestellen: de prijs volgt.');
+    this.name = 'NotForSaleError';
+  }
 }
+
+/** Base price of the poster (without paper surcharge), or null when it has no price yet. */
+function basePrice(p: ProductChoice): number | null {
+  const table = (p.collection ?? 'zone2') === 'zone3' ? PRICES.zone3 : PRICES;
+  return p.frame === 'geen' ? table.poster[p.format] : table.framed[p.format];
+}
+
+/** Price of one poster, or null while a price it needs is still TODO (then it cannot be ordered). */
+export function unitPriceOrNull(p: ProductChoice): number | null {
+  const base = basePrice(p);
+  if (base === null) return null;
+  if (p.multiRoute && PRICES.multiRouteSurcharge === null) return null;
+  return base + (p.paper === 'zijdeglans' ? PRICES.zijdeglansSurcharge : 0) + (p.multiRoute ? PRICES.multiRouteSurcharge! : 0);
+}
+
+/** Price of one poster. Throws NotForSaleError while a price it needs is still null. */
+export function unitPriceCents(p: ProductChoice): number {
+  const v = unitPriceOrNull(p);
+  if (v === null) throw new NotForSaleError();
+  return v;
+}
+
+export const isForSale = (p: ProductChoice) => unitPriceOrNull(p) !== null;
 
 export interface PriceBreakdown {
   lines: { label: string; cents: number }[];
@@ -61,16 +107,20 @@ export interface PriceBreakdown {
   totalCents: number;
 }
 
+/** Throws NotForSaleError while a price it needs is still null. */
 export function priceBreakdown(p: ProductChoice, country: Country = 'BE', quantity = 1): PriceBreakdown {
   if (!Number.isInteger(quantity) || quantity < 1 || quantity > 10) throw new Error('Ongeldig aantal');
-  const base = p.frame === 'geen' ? PRICES.poster[p.format] : PRICES.framed[p.format];
+  unitPriceCents(p); // refuses anything without a price
+  const base = basePrice(p)!;
+  const zone3 = (p.collection ?? 'zone2') === 'zone3';
   const lines = [
     {
-      label: `Poster ${FORMATS[p.format].label}${p.frame === 'geen' ? '' : `, ingelijst (${FRAMES[p.frame].label.toLowerCase()})`}`,
+      label: `Poster ${zone3 ? 'Zone 3 ' : ''}${FORMATS[p.format].label}${p.frame === 'geen' ? '' : `, ingelijst (${FRAMES[p.frame].label.toLowerCase()})`}`,
       cents: base * quantity,
     },
   ];
   if (p.paper === 'zijdeglans') lines.push({ label: 'Zijdeglanspapier', cents: PRICES.zijdeglansSurcharge * quantity });
+  if (p.multiRoute) lines.push({ label: 'Meerdere routes', cents: PRICES.multiRouteSurcharge! * quantity });
   const subtotalCents = lines.reduce((s, l) => s + l.cents, 0);
   const shippingCents = PRICES.shipping[country];
   return { lines, subtotalCents, shippingCents, totalCents: subtotalCents + shippingCents };
