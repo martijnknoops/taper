@@ -610,3 +610,65 @@ eigenschap maar via de catalogus, kleur eik = `natural-wood`, en toont nooit Dea
 vroeg `lib/pricing.ts` niet aan te passen, maar daar staat het label "Eiken". Daarom een apart labelbestand dat alle
 schermen, het beheer en de tracking gebruiken; `FRAMES[…].label` wordt niet meer getoond. Alternatief (eenvoudiger):
 het label in `lib/pricing.ts` zelf wijzigen, of labels helemaal uit dat bestand halen. Graag Martijns keuze.
+
+## Fase 13: socials, vindbaarheid, sfeerbeelden en opties op MAAK
+
+**2026-12-15: Socials op één plek (`lib/site.ts`, `SOCIAL_LINKS`), icoon als inline SVG.** Alleen Instagram
+(`https://www.instagram.com/taper.be/`, bevestigd door Martijn). Facebook staat er met een lege link en wordt dus nergens
+getoond; een link invullen is genoeg om hem in de footer en in `sameAs` te zetten. Geen script, lettertype of afbeelding
+van Instagram of Meta: zonder toestemming geen tracking. Alternatief: een iconenbibliotheek (extra pakket voor één icoon).
+
+**2026-12-15: Titels en beschrijvingen per pagina in één tabel (`lib/page-meta.ts`).** Uniek per pagina, Belgisch-Nederlands,
+canonieke URL en Open Graph altijd op `https://www.taper.be` (`lib/site.ts`, `SITE_URL`), ook op een preview (die blijft
+noindex). Ook de sitemap gebruikt dat domein. Next.js schrijft de canonieke URL van de homepage zonder slotstreep.
+Niet in `lib/seo.ts` omdat `next.config.ts` dat bestand laadt en daar geen `@/`-paden werken.
+
+**2026-12-15: Gestructureerde gegevens (JSON-LD) op elke pagina in elke modus.** Organization (home), Product met
+`offers` (/zone-2 en /formaten) en FAQPage (/vragen), opgebouwd in `lib/structured-data.ts`. Overal uitgeven is
+eenvoudiger dan alleen in de winkel-modus en het kan geen kwaad zolang de site noindex is; zo kan het al op de preview
+gecontroleerd worden. Prijzen komen uit `lib/pricing.ts` (basis mat; zijdeglans staat in de tekst). Beschikbaarheid
+`MadeToOrder` (elke poster wordt op bestelling gedrukt). Verzendkosten alleen voor België (inbegrepen, briefing);
+Nederland staat erin als leverland zonder tarief, want dat tarief is nog `TODO`. Geen `aggregateRating` of `review`.
+FAQPage: Google toont FAQ-resultaten sinds 2023 alleen nog voor overheids- en gezondheidssites en schrapte ze in 2026
+(https://developers.google.com/search/blog/2023/08/howto-faq-changes en de changelog van Search Central); we geven
+FAQPage toch uit omdat het geldige schema.org is die andere zoekmachines en AI-diensten lezen. De vragen staan nu in
+`content/vragen.ts`, zodat pagina en JSON-LD altijd dezelfde tekst hebben. BreadcrumbList: niet gebruikt, de site heeft
+geen kruimelpad. De Google-documentatie was vanuit de container niet te openen (fetch faalde); de vereisten komen uit
+de zoekresultaten van de officiële pagina's en zijn in de unittest nagebouwd (de echte Rich Results Test kan pas na de
+lancering, zie `docs/lancering.md`).
+
+**2026-12-15: Korte feitelijke alinea bovenaan home, /zone-2, /formaten en /vragen (`ShortFacts`).** Eén tekst,
+opgebouwd uit `lib/pricing.ts`: wat Taper is, voor wie, formaten, papier, lijsten, prijzen en "levert in België en
+Nederland". Geen levertijd (nog onbekend). AI-diensten citeren liever een rechtstreeks antwoord dan losse zinnen.
+
+**2026-12-15: Regionaal: geen stadspagina's, wel voorbeeldwedstrijden als tekst op /wedstrijden.** Genoemd
+(`content/wedstrijden.ts`): de 20 km door Brussel, de Antwerp 10 Miles, de Ronde van Vlaanderen voor wielertoeristen
+(België), de marathon van Rotterdam, de Dam tot Damloop en de Zevenheuvelenloop (Nederland). Waarom: bekende, jaarlijkse
+massa-evenementen in de twee leverlanden, samen lopen en fietsen, waar veel deelnemers een GPS-bestand van hebben. Alleen
+de naam als tekst, met de vermelding dat Taper geen partner is: geen logo's, geen organisatoren, geen sponsornamen.
+**Martijn keurt de lijst goed** (of past `content/wedstrijden.ts` aan). Alternatief: aparte pagina's per stad of
+wedstrijd; dat is bijna dezelfde tekst en ziet Google als spam.
+
+**2026-12-15: `/llms.txt` gegenereerd (`lib/llms.ts`), alleen als zoekmachines mogen indexeren.** Het nut is onzeker:
+het is een voorstel (https://llmstxt.org/) dat niet alle AI-diensten lezen. Omdat het uit dezelfde titels, beschrijvingen
+en prijzen wordt opgebouwd, kost het geen onderhoud; daarom wel gedaan. Geen bestand in `public/` (dat zou met de
+prijzen uit de pas lopen). In de etalage en de testversie een 404, net als de sitemap.
+
+**2026-12-15: Sfeerfoto's: originelen buiten Git, script zonder metadata, eigen bestanden per breedte.**
+`scripts/sfeer-verwerken.ts` (`npm run sfeer`) leest `public/sfeer/origineel/` (in `.gitignore`), draait de foto rechtop
+volgens EXIF en schrijft WebP en AVIF in 640/1080/1600/2048 px zonder enige metadata (sharp bewaart die alleen op vraag;
+de test controleert het, ook GPS). De plaats volgt uit de bestandsnaam (`home-`, `zone2-`, `formaten-`), zodat een foto
+in de map volstaat. De pagina's lezen `content/sfeer-beelden.json`; leeg = geen blok. Weergave met `getImageProps` van
+`next/image` in een `<picture>` (AVIF met WebP als terugval), met een eigen loader die de vooraf gemaakte bestanden
+kiest: geen beeldoptimalisatie per aanvraag op Vercel (die is beperkt in het gratis plan). Eerste beeld op de home niet
+lazy, de rest wel. Alt-teksten in `content/sfeer.ts`; het script zet er een TODO bij, Martijn vult ze in; zolang het
+een TODO is, toont de site de foto met `alt=""` en faalt de unittest als herinnering. `sharp` staat nu expliciet als
+dev-afhankelijkheid (zat er al via Next.js). Voor de browsertests maakt `scripts/e2e-prepare.ts` voorbeeldfoto's
+(effen vlakken) in `public/sfeer/voorbeeld/` (niet in Git), alleen met `TAPER_SFEER_VOORBEELD=1` en nooit in een
+productiebuild.
+
+**2026-12-15: MAAK: "Meer opties" verdeeld over de stappen (keuze van Martijn).** Zes stappen, altijd open: route, stijl
+(+ lettertype en kaartachtergrond), verhaal, teksten (+ cijfers op de poster), kaart en route (nieuw: kleur, lijndikte,
+markeringen, kilometermarkers, hoogteprofiel, plaats van de titel), formaat en afwerking. De verbergregels staan in
+`components/editor/steps.ts`; een lege stap (Zone 3 aan) verdwijnt en de nummers schuiven op. Elke stap heeft één regel
+uitleg onder de kop.

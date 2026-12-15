@@ -421,3 +421,32 @@ preview gebeurt zonder Mollie (nepbetalingen). Branch: `fase-12-paginas-ux-testk
 - Op de preview "Ingevulde codes controleren": elke rode regel doorgeven.
 - Houtsoort van Gelato "Natural wood" nagaan (TODO in `docs/lancering.md`).
 - Keuze: label "Eiken" in `lib/pricing.ts` laten staan (niet meer getoond) of daar ook aanpassen.
+
+## Fase 13: socials, vindbaarheid, sfeerbeelden en opties op MAAK (15 december 2026)
+
+**Klaar**
+- Footer: Instagram-link met eigen SVG-icoon (44 × 44 px, nieuw tabblad, `rel="noopener"`). Facebook klaar in
+  `lib/site.ts`, maar niet getoond zolang de link leeg is.
+- Unieke titel, beschrijving, canonieke URL (`https://www.taper.be`) en Open Graph per pagina (`lib/page-meta.ts`).
+- JSON-LD: Organization (home), Product met prijzen uit `lib/pricing.ts` (/zone-2, /formaten), FAQPage (/vragen, uit
+  dezelfde lijst als de pagina). Geen reviews of sterren.
+- Korte feitelijke alinea bovenaan home, /zone-2, /formaten en /vragen. /wedstrijden noemt België en Nederland en zes
+  bekende wedstrijden als voorbeeld (geen partners).
+- Sitemap en robots op www.taper.be; in de etalage blijft crawlen toegelaten met noindex. `/llms.txt` alleen na de lancering.
+- Sfeerfoto's: map `public/sfeer/` met README, script `npm run sfeer` (WebP/AVIF zonder metadata), blokken op home,
+  /zone-2 (galerij) en /formaten die pas verschijnen als er foto's zijn. Alt-teksten in `content/sfeer.ts`.
+- MAAK: geen "Meer opties" meer, zes open stappen met elk één regel uitleg; verbergregels blijven werken.
+- Noindex blijft: niets aan de etalage- of winkelschakelaars veranderd. `lib/pricing.ts` niet aangepast.
+
+**Getest**
+- `npm test`: alle unittests groen, nieuw `tests/unit/fase13.test.ts` (JSON-LD-vereisten, titels, sitemap/robots,
+  sfeerscript met EXIF/GPS en draaiing, stappen van de editor).
+- `npm run test:e2e`: nieuw `tests/e2e/fase13.spec.ts` (footer, metadata, JSON-LD gelijk aan de pagina, sfeerbeelden met
+  voorbeeldfoto's, alle opties zichtbaar, voorbeeld bereikbaar op 360/390/768 px); etalage zonder sfeerblokken; de
+  layouttests (10 breedtes, licht en donker) lopen nu ook over de pagina's mét voorbeeldfoto's en de nieuwe editor.
+
+**Open (Martijn)**
+- Foto's in `public/sfeer/origineel/` zetten en `npm run sfeer` draaien (of mij de foto's bezorgen), daarna alt-teksten.
+- Voorbeeldwedstrijden goedkeuren (`content/wedstrijden.ts`).
+- Titels en beschrijvingen nalezen (`lib/page-meta.ts`).
+- Na de lancering: Rich Results Test en Search Console (`docs/lancering.md`, punt 8).

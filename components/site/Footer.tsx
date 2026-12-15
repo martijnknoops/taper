@@ -3,6 +3,7 @@ import Image from 'next/image';
 import type { Cmp } from '@/lib/env';
 import { CookieSettingsLink } from './CookieSettingsLink';
 import { FOOTER_GROUPS } from './nav';
+import { SocialLinks } from './SocialLinks';
 
 const LINK = 'inline-flex min-h-11 items-center text-[#c3c9d4] no-underline hover:text-white lg:min-h-0';
 
@@ -16,6 +17,7 @@ export function Footer({ cmp = null }: { cmp?: Cmp | null }) {
             <Image src="/logo/taper-logo-op-donker-transparant.svg" alt="Taper" width={230} height={48} unoptimized className="h-12 w-auto" />
           </Link>
           <p className="mt-3 text-[#c3c9d4]">Rust is ook training. Route-posters voor lopers, fietsers en zwemmers.</p>
+          <SocialLinks />
         </div>
         {FOOTER_GROUPS.map((g) => (
           <nav key={g.title} aria-label={g.title} className="grid content-start lg:gap-2">

@@ -1,8 +1,9 @@
 import type { Metadata } from 'next';
+import { pageMetadata } from '@/lib/page-meta';
 import Link from 'next/link';
 import { PRICES, formatEuro } from '@/lib/pricing';
 
-export const metadata: Metadata = { title: 'Cadeau', description: 'Geef iemand zijn race cadeau: een Taper-poster met route, cijfers en verhaal.' };
+export const metadata: Metadata = pageMetadata('/cadeau');
 
 export default function CadeauPage() {
   return (

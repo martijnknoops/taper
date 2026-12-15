@@ -58,6 +58,9 @@ export default defineConfig({
       env: {
         TAPER_DATA_DIR: '.data/e2e',
         NEXT_PUBLIC_SITE_URL: `http://localhost:${PORT}`,
+        // Example mood photos (phase 13, lib/sfeer.ts): the blocks with photos are tested on this server; the showcase
+        // server (production build) shows that without photos nothing appears.
+        TAPER_SFEER_VOORBEELD: '1',
         ADMIN_NOTIFY_EMAIL: 'intern@taper.test',
         ADMIN_EMAILS: 'beheer@taper.test',
         TRACKING_MODE: 'off',

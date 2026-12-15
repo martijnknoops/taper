@@ -1,8 +1,9 @@
 import type { Metadata } from 'next';
+import { pageMetadata } from '@/lib/page-meta';
 import Link from 'next/link';
 import { CompanyDetails, ContactEmail, H, LegalPage, Todo } from '@/components/legal/Legal';
 
-export const metadata: Metadata = { title: 'Privacybeleid (concept)' };
+export const metadata: Metadata = pageMetadata('/privacy');
 
 /**
  * Draft privacy policy. Describes the data flows as they are in the code (phase 12):

@@ -39,6 +39,7 @@ import { saveDesign } from './design-storage';
 import { Chips, TextField, Toggle } from './controls';
 import { RouteLegs } from './RouteLegs';
 import { Zone3Controls } from './Zone3Controls';
+import { editorSteps, visibleOptions, type StepId } from './steps';
 import { OrderStopNotice } from '@/components/site/SiteNotice';
 import { pushEvent } from '@/lib/tracking/client';
 import { viewItemEvent } from '@/lib/tracking/datalayer';
@@ -340,6 +341,22 @@ export function Editor({ orderStop = null, etalage = false }: { orderStop?: stri
 
   const fontLabel = zone3On ? 'strak' : STYLE_INFO[options.style].font;
   const legWord = multiKind === 'onderdelen' ? 'onderdelen' : 'etappes';
+  const stepCtx = { zone3On, multi: !!route.multi, orientation, chooseCollection };
+  const show = visibleOptions(stepCtx);
+  const steps = editorSteps(stepCtx);
+  const step = (id: StepId) => steps.find((s) => s.id === id);
+  /** Heading with number and one line of explanation; numbers follow the steps that are shown. */
+  const heading = (id: StepId) => {
+    const s = step(id)!;
+    return (
+      <>
+        <h2 id={`h-${id}`} className="text-lg">
+          {s.number}. {s.title}
+        </h2>
+        <p className="muted mb-3.5 mt-1 text-[13px]">{s.hint}</p>
+      </>
+    );
+  };
 
   return (
     <div className="band pt-[clamp(28px,4vw,56px)]">
@@ -364,10 +381,8 @@ export function Editor({ orderStop = null, etalage = false }: { orderStop?: stri
           </div>
 
           <div className="grid gap-3.5">
-            <section className="blk" aria-labelledby="h-route">
-              <h2 id="h-route" className="mb-3.5 text-lg">
-                1. Je route
-              </h2>
+            <section className="blk" aria-labelledby="h-route" data-stap="route">
+              {heading('route')}
               <Chips
                 label="Aantal routes"
                 testId="routekeuze"
@@ -494,10 +509,8 @@ export function Editor({ orderStop = null, etalage = false }: { orderStop?: stri
               </div>
             </section>
 
-            <section className="blk" aria-labelledby="h-stijl">
-              <h2 id="h-stijl" className="mb-3.5 text-lg">
-                {chooseCollection ? '2. Collectie en stijl' : '2. Stijl'}
-              </h2>
+            <section className="blk" aria-labelledby="h-stijl" data-stap="stijl">
+              {heading('stijl')}
               {chooseCollection && (
                 <Chips
                   label="Collectie"
@@ -537,12 +550,33 @@ export function Editor({ orderStop = null, etalage = false }: { orderStop?: stri
                   </>
                 )}
               </div>
+              <div className="lab mb-2 mt-4">Lettertype</div>
+              <Chips
+                label="Lettertype"
+                value={options.font}
+                onChange={(v) => setOpt('font', v)}
+                items={[
+                  { v: 'auto', label: `Bij de stijl (${fontLabel})` },
+                  { v: 'sportief', label: 'Sportief' },
+                  { v: 'klassiek', label: 'Klassiek' },
+                  { v: 'strak', label: 'Strak' },
+                ]}
+              />
+              {show.texture && (
+                <>
+                  <div className="lab mb-2 mt-4">Kaartachtergrond</div>
+                  <Chips
+                    label="Kaartachtergrond"
+                    value={options.texture}
+                    onChange={(v) => setOpt('texture', v)}
+                    items={[{ v: 'auto', label: 'Bij de stijl' }, { v: 'punten', label: 'Puntjes' }, { v: 'lijnen', label: 'Hoogtelijnen' }, { v: 'raster', label: 'Raster' }, { v: 'leeg', label: 'Leeg' }]}
+                  />
+                </>
+              )}
             </section>
 
-            <section className="blk blk-hl" aria-labelledby="h-verhaal">
-              <h2 id="h-verhaal" className="mb-3.5 flex items-baseline gap-2.5 text-lg">
-                3. Je verhaal <span className="muted font-sans text-[13px] font-medium">het hart van je poster</span>
-              </h2>
+            <section className="blk blk-hl" aria-labelledby="h-verhaal" data-stap="verhaal">
+              {heading('verhaal')}
               <div className="lab mb-2">Toon</div>
               <Chips label="Toon" value={tone} onChange={changeTone} items={[{ v: 'nuchter', label: 'Nuchter' }, { v: 'trots', label: 'Trots' }, { v: 'kort', label: 'Kort' }]} />
               {!etalage && (
@@ -578,20 +612,57 @@ export function Editor({ orderStop = null, etalage = false }: { orderStop?: stri
               <Toggle label="Verhaal op de poster tonen" checked={options.showStory} onChange={(v) => setOpt('showStory', v)} />
             </section>
 
-            <section className="blk" aria-labelledby="h-teksten">
-              <h2 id="h-teksten" className="mb-3.5 text-lg">
-                4. Teksten
-              </h2>
+            <section className="blk" aria-labelledby="h-teksten" data-stap="teksten">
+              {heading('teksten')}
               <TextField id="title" label="Titel" max={40} value={texts.title} onChange={(v) => setText('title', v)} />
               <TextField id="sub" label="Datum en plaats" max={70} value={texts.sub} onChange={(v) => setText('sub', v)} placeholder="Bv. Zondag 15 maart 2026 · Gent" />
               <TextField id="name" label="Naam van de sporter" max={40} value={texts.name} onChange={(v) => setText('name', v)} placeholder="Bv. Lotte" />
               <TextField id="msg" label="Persoonlijke boodschap" max={90} value={texts.msg} onChange={(v) => setText('msg', v)} placeholder="Bv. Op naar de volgende!" hint="Handig als de poster een cadeau is." />
+              <div className="lab">Cijfers op de poster</div>
+              <div className="grid grid-cols-2 gap-x-3" role="group" aria-label="Cijfers op de poster">
+                <Toggle label="Afstand" checked={options.showDist} onChange={(v) => setOpt('showDist', v)} />
+                <Toggle label="Tijd" checked={options.showTime} onChange={(v) => setOpt('showTime', v)} />
+                {show.pace && <Toggle label="Tempo of snelheid" checked={options.showPace} onChange={(v) => setOpt('showPace', v)} />}
+                <Toggle label="Hoogtemeters" checked={options.showGain} onChange={(v) => setOpt('showGain', v)} />
+              </div>
             </section>
 
-            <section className="blk" aria-labelledby="h-formaat">
-              <h2 id="h-formaat" className="mb-3.5 text-lg">
-                5. Formaat en afwerking
-              </h2>
+            {step('kaart') && (
+              <section className="blk" aria-labelledby="h-kaart" data-stap="kaart">
+                {heading('kaart')}
+                <div className="grid gap-4">
+                  {show.colour && (
+                    <div>
+                      <div className="lab mb-2">Kleur van de route</div>
+                      <Chips label="Kleur van de route" value={options.colour} onChange={(v) => setOpt('colour', v)} items={[{ v: 'tempo', label: 'Volgens tempo' }, { v: 'hoogte', label: 'Volgens hoogte' }, { v: 'effen', label: 'Eén kleur' }]} />
+                    </div>
+                  )}
+                  {show.width && (
+                    <div>
+                      <div className="lab mb-2">Lijndikte</div>
+                      <Chips label="Lijndikte" value={options.width} onChange={(v) => setOpt('width', v)} items={[{ v: 'fijn', label: 'Fijn' }, { v: 'normaal', label: 'Normaal' }, { v: 'dik', label: 'Dik' }]} />
+                    </div>
+                  )}
+                  {show.marks && (
+                    <div>
+                      <div className="lab">Op de route</div>
+                      <Toggle label={route.multi ? `Nummers bij de start van elk${multiKind === 'onderdelen' ? ' onderdeel' : 'e etappe'}` : 'Markeringen: start, snelste en zwaarste km'} checked={options.marks} onChange={(v) => setOpt('marks', v)} />
+                      {show.kms && <Toggle label="Kilometermarkers" checked={options.kms} onChange={(v) => setOpt('kms', v)} />}
+                      {show.profile && <Toggle label="Hoogteprofiel" checked={options.profile} onChange={(v) => setOpt('profile', v)} />}
+                    </div>
+                  )}
+                  {show.titlePos && (
+                    <div>
+                      <div className="lab mb-2">Plaats van de titel</div>
+                      <Chips label="Plaats van de titel" value={options.titlePos} onChange={(v) => setOpt('titlePos', v)} items={[{ v: 'boven', label: 'Bovenaan' }, { v: 'onder', label: 'Onder de kaart' }]} />
+                    </div>
+                  )}
+                </div>
+              </section>
+            )}
+
+            <section className="blk" aria-labelledby="h-formaat" data-stap="formaat">
+              {heading('formaat')}
               <div className="lab mb-2">Formaat</div>
               <Chips
                 label="Formaat"
@@ -634,74 +705,6 @@ export function Editor({ orderStop = null, etalage = false }: { orderStop?: stri
                   />
                 </>
               )}
-            </section>
-
-            <section className="blk">
-              <details>
-                <summary className="flex min-h-11 cursor-pointer items-center font-semibold">Meer opties</summary>
-                <div className="grid gap-4 pt-2">
-                  {!zone3On && !route.multi && (
-                    <div>
-                      <div className="lab mb-2">Kleur van de route</div>
-                      <Chips label="Kleur van de route" value={options.colour} onChange={(v) => setOpt('colour', v)} items={[{ v: 'tempo', label: 'Volgens tempo' }, { v: 'hoogte', label: 'Volgens hoogte' }, { v: 'effen', label: 'Eén kleur' }]} />
-                    </div>
-                  )}
-                  {!zone3On && (
-                    <div>
-                      <div className="lab mb-2">Lijndikte</div>
-                      <Chips label="Lijndikte" value={options.width} onChange={(v) => setOpt('width', v)} items={[{ v: 'fijn', label: 'Fijn' }, { v: 'normaal', label: 'Normaal' }, { v: 'dik', label: 'Dik' }]} />
-                    </div>
-                  )}
-                  <div>
-                    <div className="lab mb-2">Lettertype</div>
-                    <Chips
-                      label="Lettertype"
-                      value={options.font}
-                      onChange={(v) => setOpt('font', v)}
-                      items={[
-                        { v: 'auto', label: `Bij de stijl (${fontLabel})` },
-                        { v: 'sportief', label: 'Sportief' },
-                        { v: 'klassiek', label: 'Klassiek' },
-                        { v: 'strak', label: 'Strak' },
-                      ]}
-                    />
-                  </div>
-                  {!zone3On && (
-                    <>
-                      <div>
-                        <div className="lab mb-2">Kaartachtergrond</div>
-                        <Chips
-                          label="Kaartachtergrond"
-                          value={options.texture}
-                          onChange={(v) => setOpt('texture', v)}
-                          items={[{ v: 'auto', label: 'Bij de stijl' }, { v: 'punten', label: 'Puntjes' }, { v: 'lijnen', label: 'Hoogtelijnen' }, { v: 'raster', label: 'Raster' }, { v: 'leeg', label: 'Leeg' }]}
-                        />
-                      </div>
-                      {orientation === 'staand' && (
-                        <div>
-                          <div className="lab mb-2">Titel</div>
-                          <Chips label="Plaats van de titel" value={options.titlePos} onChange={(v) => setOpt('titlePos', v)} items={[{ v: 'boven', label: 'Bovenaan' }, { v: 'onder', label: 'Onder de kaart' }]} />
-                        </div>
-                      )}
-                      <div>
-                        <div className="lab">Op de route</div>
-                        <Toggle label={route.multi ? `Nummers bij de start van elk${multiKind === 'onderdelen' ? ' onderdeel' : 'e etappe'}` : 'Markeringen: start, snelste en zwaarste km'} checked={options.marks} onChange={(v) => setOpt('marks', v)} />
-                        {!route.multi && <Toggle label="Kilometermarkers" checked={options.kms} onChange={(v) => setOpt('kms', v)} />}
-                        {!route.multi && <Toggle label="Hoogteprofiel" checked={options.profile} onChange={(v) => setOpt('profile', v)} />}
-                      </div>
-                    </>
-                  )}
-                  <div>
-                    <div className="lab">Cijfers</div>
-                    <div className="grid grid-cols-2 gap-x-3">
-                      <Toggle label="Afstand" checked={options.showDist} onChange={(v) => setOpt('showDist', v)} />
-                      <Toggle label="Tijd" checked={options.showTime} onChange={(v) => setOpt('showTime', v)} />
-                      {!route.multi && <Toggle label="Tempo of snelheid" checked={options.showPace} onChange={(v) => setOpt('showPace', v)} />}
-                      <Toggle label="Hoogtemeters" checked={options.showGain} onChange={(v) => setOpt('showGain', v)} />
-                    </div>
-                  </div>
-                </div>
-              </details>
             </section>
 
             {orderStop && <OrderStopNotice message={orderStop} />}

@@ -1,10 +1,16 @@
 import type { Metadata } from 'next';
+import { pageMetadata } from '@/lib/page-meta';
 import Link from 'next/link';
 import { Poster } from '@/components/poster/Poster';
 import { demoPosterConfig } from '@/lib/poster/demo-config';
 import { PRICES, formatEuro } from '@/lib/pricing';
+import { JsonLd } from '@/components/site/JsonLd';
+import { ShortFacts } from '@/components/site/ShortFacts';
+import { SfeerGalerij } from '@/components/site/Sfeer';
+import { zone2ProductJsonLd } from '@/lib/structured-data';
+import { sfeerImages } from '@/lib/sfeer';
 
-export const metadata: Metadata = { title: 'Zone 2-collectie', description: 'Zone 2: de zone waarin je sterker wordt. De eerste collectie van Taper.' };
+export const metadata: Metadata = pageMetadata('/zone-2');
 
 const ZONES = [
   ['Zone 5', 4, 'maximaal'],
@@ -17,13 +23,16 @@ const ZONES = [
 export default function Zone2Page() {
   const mini1 = demoPosterConfig('half', { style: 'bospad', showStory: false, marks: false }, { sub: '' });
   const mini2 = demoPosterConfig('ten', { style: 'basis', showStory: false, marks: false }, { title: 'Eerste 10 km', sub: '', name: '' });
+  const gallery = sfeerImages('zone2');
   return (
     <>
+      <JsonLd data={zone2ProductJsonLd('/zone-2')} />
       <section className="band">
         <div className="wrap grid items-center gap-[clamp(24px,5vw,80px)] md:grid-cols-2">
           <div>
             <h1>Zone 2</h1>
             <p className="slogan mb-5 mt-2 text-2xl">De zone waarin je sterker wordt.</p>
+            <ShortFacts className="mb-5 text-[15px]" />
             <p className="text-lg">
               Zone 2 is de rustige hartslagzone waarin duursporters het grootste deel van hun training doen, vaak rond 80%. Geen
               spectaculaire intervallen, wel kilometers die een basis leggen. Je merkt het niet op één dag, maar wel op de dag van je race.
@@ -72,6 +81,14 @@ export default function Zone2Page() {
           </div>
         </div>
       </section>
+      {gallery.length > 0 && (
+        <section className="band pt-0" aria-labelledby="h-sfeer" data-testid="sfeer-zone2">
+          <div className="wrap">
+            <h2 id="h-sfeer">Aan de muur</h2>
+            <SfeerGalerij images={gallery} />
+          </div>
+        </section>
+      )}
     </>
   );
 }

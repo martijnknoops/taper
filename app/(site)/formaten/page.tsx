@@ -1,15 +1,18 @@
 import type { Metadata } from 'next';
+import { pageMetadata } from '@/lib/page-meta';
 import Link from 'next/link';
 import { PriceTable } from '@/components/site/PriceTable';
 import { Todo } from '@/components/site/Todo';
 import { FORMATS, FRAMES, PAPERS, PRICES, formatEuro, type Frame } from '@/lib/pricing';
 import { FRAME_LABELS } from '@/lib/frame-labels';
 import { env } from '@/lib/env';
+import { JsonLd } from '@/components/site/JsonLd';
+import { ShortFacts } from '@/components/site/ShortFacts';
+import { SfeerBeeld } from '@/components/site/Sfeer';
+import { zone2ProductJsonLd } from '@/lib/structured-data';
+import { sfeerImages } from '@/lib/sfeer';
 
-export const metadata: Metadata = {
-  title: 'Formaten, papier en lijsten',
-  description: 'Welke formaten, papiersoorten en lijsten er zijn, staand of liggend, en wat je van de print mag verwachten.',
-};
+export const metadata: Metadata = pageMetadata('/formaten');
 
 /**
  * Real data only: sizes, papers, frames and prices from lib/pricing.ts; bleed from PRINT_BLEED_MM (lib/env.ts);
@@ -18,16 +21,25 @@ export const metadata: Metadata = {
  */
 export default function FormatenPage() {
   const frames = (Object.keys(FRAMES) as Frame[]).filter((f) => f !== 'geen');
+  const [wall] = sfeerImages('formaten');
   return (
     <section className="band">
+      <JsonLd data={zone2ProductJsonLd('/formaten')} />
       <div className="wrap max-w-[900px]">
         <h1>Formaten, papier en lijsten</h1>
         <p className="mt-4 max-w-[60ch] text-lg">
           Twee formaten, twee papiersoorten en drie lijsten. Bewust weinig keuze, zodat elke combinatie goed is.
         </p>
+        <ShortFacts className="mt-3 max-w-[68ch] text-[15px]" />
 
         <h2 className="mt-10 text-[28px]">Formaten en prijzen</h2>
         <PriceTable />
+
+        {wall && (
+          <figure className="m-0 mt-8" data-testid="sfeer-formaten">
+            <SfeerBeeld image={wall} sizes="(min-width: 960px) 900px, 92vw" className="rounded-2xl" />
+          </figure>
+        )}
 
         <div className="mt-10 grid gap-5 md:grid-cols-2">
           <div className="blk">

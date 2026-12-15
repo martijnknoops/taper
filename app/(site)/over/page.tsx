@@ -1,9 +1,10 @@
 import type { Metadata } from 'next';
+import { pageMetadata } from '@/lib/page-meta';
 import Image from 'next/image';
 import Link from 'next/link';
 import { Todo } from '@/components/site/Todo';
 
-export const metadata: Metadata = { title: 'Over mij', description: 'Wie er achter Taper zit, en waarom.' };
+export const metadata: Metadata = pageMetadata('/over');
 
 /**
  * Personal "Over mij" (phase 12). Every personal fact is a visible TODO with an example sentence: nothing about Martijn

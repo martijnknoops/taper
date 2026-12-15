@@ -131,7 +131,7 @@ test('screenshots van elke pagina (390, 768, 1440 px; licht en donker)', async (
 test('editor op een kleine gsm: "Bekijk poster" brengt de poster terug in beeld', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await page.goto('/maak');
-  await page.getByRole('heading', { name: '5. Formaat en afwerking' }).scrollIntoViewIfNeeded();
+  await page.getByRole('heading', { name: '6. Formaat en afwerking' }).scrollIntoViewIfNeeded();
   await expect(page.getByTestId('poster-preview')).not.toBeInViewport();
   await page.getByTestId('bekijk-poster').click();
   await expect(page.getByTestId('poster-preview')).toBeInViewport({ ratio: 0.5 });

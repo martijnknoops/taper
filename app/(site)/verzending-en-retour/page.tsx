@@ -1,9 +1,10 @@
 import type { Metadata } from 'next';
+import { pageMetadata } from '@/lib/page-meta';
 import Link from 'next/link';
 import { ContactEmail, H, LegalPage, Todo } from '@/components/legal/Legal';
 import { PRICES, formatEuro } from '@/lib/pricing';
 
-export const metadata: Metadata = { title: 'Levering, retour en garantie (concept)' };
+export const metadata: Metadata = pageMetadata('/verzending-en-retour');
 
 /**
  * Draft. Sources checked on 14 December 2026 (see docs/beslissingen.md):

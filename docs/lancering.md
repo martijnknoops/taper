@@ -189,6 +189,10 @@ Op de site staan deze als gele "[in te vullen: …]"; in de code als `<Todo>` of
 | Papiergewicht, afwerking van de lijsten, glas of plexi, ophanging | `app/(site)/formaten/page.tsx` (na de keuze van de Gelato-producten) |
 | Product-UID's van Gelato (32 sleutels) | via beheer → Drukker: productcodes, daarna `lib/integrations/print/products.ts` |
 | Garmin: exacte naam van de knop voor het originele bestand | `app/(site)/je-route-exporteren/page.tsx` (zelf even nakijken in Garmin Connect) |
+| Sfeerfoto's (poster aan de muur), minstens 2000 px breed, naam `home-…`, `zone2-…` of `formaten-…` (fase 13) | `public/sfeer/origineel/`, daarna `npm run sfeer` (uitleg in `public/sfeer/README.md`) |
+| Alt-tekst per sfeerfoto: wat staat erop (fase 13) | `content/sfeer.ts` |
+| Voorbeeldwedstrijden goedkeuren of aanpassen (fase 13) | `content/wedstrijden.ts` (verschijnt op `/wedstrijden`) |
+| Titels en beschrijvingen per pagina nalezen (fase 13) | `lib/page-meta.ts` |
 
 
 ## 0. Vooraf (Martijn)
@@ -268,7 +272,8 @@ Op de site staan deze als gele "[in te vullen: …]"; in de code als `<Todo>` of
 | Punt | Status | Toelichting |
 |---|---|---|
 | Mollie-bedrijfsverificatie afgerond, live sleutel, `PAYMENTS_MODE=live` | ⛔ | |
-| `SHOP_MODE=live` | ⛔ | Zet de testbanner uit en laat zoekmachines toe (geen `noindex` meer, sitemap aan). Werkt alleen als betalingen live zijn én `SITE_MODE=winkel`. |
+| `SHOP_MODE=live` | ⛔ | Zet de testbanner uit en laat zoekmachines toe (geen `noindex` meer, sitemap en `/llms.txt` aan). Werkt alleen als betalingen live zijn én `SITE_MODE=winkel`. |
+| Na de lancering: gestructureerde gegevens nakijken (fase 13) | ⛔ | Plak `https://www.taper.be/`, `/zone-2`, `/formaten` en `/vragen` in de Rich Results Test (https://search.google.com/test/rich-results) en de Schema Markup Validator (https://validator.schema.org/). Daarna de sitemap indienen in Google Search Console. |
 | `ANALYTICS_MODE=live` (optioneel) | ⛔ | Eigen telling zonder cookies. |
 | Eén echte bestelling van begin tot eind | ⛔ | |
 

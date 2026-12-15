@@ -1,10 +1,8 @@
 import type { Metadata } from 'next';
+import { pageMetadata } from '@/lib/page-meta';
 import Link from 'next/link';
 
-export const metadata: Metadata = {
-  title: 'Zo haal je je route uit je app',
-  description: 'Stap voor stap je GPX- of FIT-bestand downloaden uit Strava of Garmin Connect, om er een poster van te maken.',
-};
+export const metadata: Metadata = pageMetadata('/je-route-exporteren');
 
 /**
  * Sources (checked 14 December 2026, see docs/beslissingen.md):

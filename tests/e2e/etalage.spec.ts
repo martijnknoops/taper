@@ -163,3 +163,16 @@ test('er wordt niets geschreven: de alleen-lezen datamap blijft leeg', async ({ 
   expect(fs.readdirSync(DATA_DIR)).toEqual([]);
   expect((fs.statSync(DATA_DIR).mode & 0o222) === 0).toBe(true); // still without write permission
 });
+
+test('fase 13: zonder sfeerbeelden geen sfeerblokken (geen grijze vakken); noindex blijft; llms.txt en sitemap 404', async ({ page, request }) => {
+  for (const p of ['/', '/zone-2', '/formaten']) {
+    await page.goto(p);
+    await expect(page.locator('[data-sfeer], [data-testid^="sfeer-"]')).toHaveCount(0);
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', NOINDEX);
+    // Structured data and canonical URL are there already, on the real domain.
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', `https://www.taper.be${p === '/' ? '' : p}`);
+  }
+  expect((await request.get('/llms.txt')).status()).toBe(404);
+  expect((await request.get('/sitemap.xml')).status()).toBe(404);
+  expect((await request.get('/robots.txt')).status()).toBe(200);
+});

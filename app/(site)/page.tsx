@@ -1,8 +1,17 @@
+import type { Metadata } from 'next';
+import { pageMetadata } from '@/lib/page-meta';
 import Link from 'next/link';
 import { Poster } from '@/components/poster/Poster';
 import { PriceTable } from '@/components/site/PriceTable';
 import { demoPosterConfig, demoZone3Config } from '@/lib/poster/demo-config';
 import { ZONE3_ENABLED } from '@/lib/features';
+import { JsonLd } from '@/components/site/JsonLd';
+import { ShortFacts } from '@/components/site/ShortFacts';
+import { SfeerBeeld } from '@/components/site/Sfeer';
+import { organizationJsonLd } from '@/lib/structured-data';
+import { sfeerImages } from '@/lib/sfeer';
+
+export const metadata: Metadata = pageMetadata('/');
 
 export default function HomePage() {
   const ten = demoPosterConfig('ten', { style: 'ochtendloop' }, {}, 'trots');
@@ -34,8 +43,10 @@ export default function HomePage() {
       ]
     : null;
 
+  const [sfeer] = sfeerImages('home');
   return (
     <>
+      <JsonLd data={organizationJsonLd()} />
       <section className="band pb-0">
         <div className="wrap grid items-end gap-[clamp(20px,4vw,64px)] md:grid-cols-[1.2fr_1fr]">
           <div>
@@ -47,6 +58,7 @@ export default function HomePage() {
               Taper maakt van je eigen route een poster, met je cijfers en een kort verhaal over jouw race of rit.
               Cadeau-klaar en ingelijst als je wil.
             </p>
+            <ShortFacts className="max-w-[60ch] text-[15px]" />
             <div className="flex flex-wrap gap-3">
               <Link className="btn" href="/maak">
                 Maak je poster
@@ -79,6 +91,14 @@ export default function HomePage() {
         </div>
         <p className="muted mt-6 text-center text-[13px]">Voorbeeldposters met verzonnen routes en gegevens.</p>
       </section>
+
+      {sfeer && (
+        <section className="band pb-0" aria-label="Taper aan de muur" data-testid="sfeer-home">
+          <div className="wrap">
+            <SfeerBeeld image={sfeer} sizes="(min-width: 1280px) 1200px, 92vw" eager className="rounded-2xl" />
+          </div>
+        </section>
+      )}
 
       {collections && (
         <section className="band" aria-labelledby="h-collecties">

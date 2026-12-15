@@ -1,9 +1,10 @@
 import type { Metadata } from 'next';
+import { pageMetadata } from '@/lib/page-meta';
 import Link from 'next/link';
 import { CompanyDetails } from '@/components/legal/Legal';
 import { ContactEmail } from '@/components/site/Todo';
 
-export const metadata: Metadata = { title: 'Contact', description: 'Een vraag over je poster of je bestelling? Zo bereik je Taper.' };
+export const metadata: Metadata = pageMetadata('/contact');
 
 /** Contact details and seller identification (values in lib/company.ts; unknown ones show "[in te vullen]"). */
 export default function ContactPage() {

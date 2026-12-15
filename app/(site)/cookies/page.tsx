@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
+import { pageMetadata } from '@/lib/page-meta';
 import { H, LegalPage, Todo } from '@/components/legal/Legal';
 
-export const metadata: Metadata = { title: 'Cookiebeleid (concept)' };
+export const metadata: Metadata = pageMetadata('/cookies');
 
 export default function CookiesPage() {
   return (
