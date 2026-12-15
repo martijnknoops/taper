@@ -1,4 +1,70 @@
 {
   "base": "/sfeer",
-  "images": []
+  "images": [
+    {
+      "name": "zone2-1-de-muur",
+      "place": "zone2",
+      "width": 1136,
+      "height": 1408,
+      "widths": [
+        640,
+        1080,
+        1136
+      ]
+    },
+    {
+      "name": "zone2-2-koppenberg",
+      "place": "zone2",
+      "width": 1136,
+      "height": 1408,
+      "widths": [
+        640,
+        1080,
+        1136
+      ]
+    },
+    {
+      "name": "zone2-3-oude-kwaremont",
+      "place": "zone2",
+      "width": 1136,
+      "height": 1408,
+      "widths": [
+        640,
+        1080,
+        1136
+      ]
+    },
+    {
+      "name": "zone2-4-scheldekaaien",
+      "place": "zone2",
+      "width": 1136,
+      "height": 1408,
+      "widths": [
+        640,
+        1080,
+        1136
+      ]
+    },
+    {
+      "name": "zone2-5-vesten-brugge",
+      "place": "zone2",
+      "width": 1080,
+      "height": 1350,
+      "widths": [
+        640,
+        1080
+      ]
+    },
+    {
+      "name": "zone2-6-watersportbaan",
+      "place": "zone2",
+      "width": 1136,
+      "height": 1408,
+      "widths": [
+        640,
+        1080,
+        1136
+      ]
+    }
+  ]
 }

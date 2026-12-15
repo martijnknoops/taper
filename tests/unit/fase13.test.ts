@@ -229,11 +229,21 @@ describe('fase 13 C: sfeerbeelden', () => {
     expect(altText('bestaat-niet')).toBe('');
   });
 
-  it('sfeerbeelden: elk beeld in de lijst heeft een echte alt-tekst in content/sfeer.ts (geen TODO)', () => {
+  it('sfeerbeelden: elk beeld in de lijst heeft een regel in content/sfeer.ts; een TODO wordt alt="" (nooit de TODO-tekst)', () => {
     for (const i of (manifest as SfeerManifest).images) {
-      expect(SFEER_ALT[i.name], `alt-tekst voor ${i.name} in content/sfeer.ts`).toBeTruthy();
-      expect(SFEER_ALT[i.name], `alt-tekst voor ${i.name} in content/sfeer.ts`).not.toMatch(/^TODO/);
+      expect(SFEER_ALT[i.name], `regel voor ${i.name} in content/sfeer.ts`).toBeTruthy();
+      expect(altText(i.name)).not.toMatch(/TODO/);
     }
+  });
+
+  it('sfeerbeelden: bestanden van de lijst bestaan, nooit breder dan het origineel; voorbeeldbeelden staan er niet in', () => {
+    const m = manifest as SfeerManifest;
+    expect(m.base).toBe('/sfeer');
+    for (const i of m.images) {
+      expect(Math.max(...i.widths), i.name).toBeLessThanOrEqual(i.width);
+      for (const w of i.widths) for (const ext of ['webp', 'avif']) expect(fs.existsSync(`public/sfeer/${i.name}-${w}.${ext}`), `${i.name}-${w}.${ext}`).toBe(true);
+    }
+    expect(JSON.stringify(m)).not.toMatch(/voorbeeld/);
   });
 
   it('script: zonder metadata (EXIF, GPS), rechtop, nooit breder dan het origineel; foute namen overgeslagen', async () => {

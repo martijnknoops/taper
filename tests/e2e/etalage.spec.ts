@@ -164,14 +164,36 @@ test('er wordt niets geschreven: de alleen-lezen datamap blijft leeg', async ({ 
   expect((fs.statSync(DATA_DIR).mode & 0o222) === 0).toBe(true); // still without write permission
 });
 
-test('fase 13: zonder sfeerbeelden geen sfeerblokken (geen grijze vakken); noindex blijft; llms.txt en sitemap 404', async ({ page, request }) => {
+test('fase 13: sfeerbeelden alleen waar er foto\'s zijn, nooit de testvoorbeelden; noindex blijft; llms.txt en sitemap 404', async ({ page, request }) => {
   for (const p of ['/', '/zone-2', '/formaten']) {
     await page.goto(p);
-    await expect(page.locator('[data-sfeer], [data-testid^="sfeer-"]')).toHaveCount(0);
+    // Never the example photos of the browser tests (public/sfeer/voorbeeld/, only with TAPER_SFEER_VOORBEELD in dev).
+    expect(await page.content()).not.toContain('/sfeer/voorbeeld/');
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', NOINDEX);
     // Structured data and canonical URL are there already, on the real domain.
     await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', `https://www.taper.be${p === '/' ? '' : p}`);
   }
+  // No photos for home and formaten yet: no block at all (no grey boxes).
+  await page.goto('/');
+  await expect(page.locator('[data-sfeer], [data-testid^="sfeer-"]')).toHaveCount(0);
+  await page.goto('/formaten');
+  await expect(page.locator('[data-sfeer], [data-testid^="sfeer-"]')).toHaveCount(0);
+  // Martijn's six photos in the /zone-2 gallery, in file name order, loaded from the processed files.
+  await page.goto('/zone-2');
+  const gallery = page.getByTestId('sfeer-zone2').locator('picture');
+  await expect(gallery).toHaveCount(6);
+  expect(await gallery.evaluateAll((ps) => ps.map((p) => p.getAttribute('data-sfeer')))).toEqual([
+    'zone2-1-de-muur',
+    'zone2-2-koppenberg',
+    'zone2-3-oude-kwaremont',
+    'zone2-4-scheldekaaien',
+    'zone2-5-vesten-brugge',
+    'zone2-6-watersportbaan',
+  ]);
+  const first = gallery.first().locator('img');
+  await first.scrollIntoViewIfNeeded();
+  await expect.poll(() => first.evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0)).toBe(true);
+  expect(await first.getAttribute('srcset')).not.toMatch(/-(1600|2048)\.webp/);
   expect((await request.get('/llms.txt')).status()).toBe(404);
   expect((await request.get('/sitemap.xml')).status()).toBe(404);
   expect((await request.get('/robots.txt')).status()).toBe(200);

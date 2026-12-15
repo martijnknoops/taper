@@ -662,7 +662,7 @@ in de map volstaat. De pagina's lezen `content/sfeer-beelden.json`; leeg = geen 
 `next/image` in een `<picture>` (AVIF met WebP als terugval), met een eigen loader die de vooraf gemaakte bestanden
 kiest: geen beeldoptimalisatie per aanvraag op Vercel (die is beperkt in het gratis plan). Eerste beeld op de home niet
 lazy, de rest wel. Alt-teksten in `content/sfeer.ts`; het script zet er een TODO bij, Martijn vult ze in; zolang het
-een TODO is, toont de site de foto met `alt=""` en faalt de unittest als herinnering. `sharp` staat nu expliciet als
+een TODO is, toont de site de foto met `alt=""` (de unittest eist alleen dat elke foto een regel heeft). `sharp` staat nu expliciet als
 dev-afhankelijkheid (zat er al via Next.js). Voor de browsertests maakt `scripts/e2e-prepare.ts` voorbeeldfoto's
 (effen vlakken) in `public/sfeer/voorbeeld/` (niet in Git), alleen met `TAPER_SFEER_VOORBEELD=1` en nooit in een
 productiebuild.
