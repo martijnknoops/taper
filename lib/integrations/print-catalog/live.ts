@@ -1,20 +1,28 @@
-import type { CatalogProduct, CatalogProvider, CatalogSummary } from './types';
+import type { CatalogAttribute, CatalogInfo, CatalogProduct, CatalogProvider, CatalogSummary, Dimension, PriceRow } from './types';
 
 /**
- * Gelato Product API v3, read-only, header X-API-KEY (same key as the order API).
- * Docs (found 14 December 2026; the pages themselves refused automated reads from the build container, so the response
- * parsing below is deliberately tolerant):
- * - List catalogs:   GET  https://product.gelatoapis.com/v3/catalogs                 https://dashboard.gelato.com/docs/products/catalog/list/
- * - Get catalog:     GET  https://product.gelatoapis.com/v3/catalogs/{catalogUid}    https://dashboard.gelato.com/docs/products/catalog/get/
- * - Search products: POST https://product.gelatoapis.com/v3/catalogs/{catalogUid}/products:search
- *                    body { attributeFilters, limit (max 100), offset }              https://dashboard.gelato.com/docs/products/product/search/
+ * Gelato Product API v3, read-only, header X-API-KEY (same key as the order API). Only GET calls and the product
+ * search (a POST that reads); never anything under order.gelatoapis.com.
+ *
+ * Docs (looked up 15 December 2026; the pages themselves answer 403 to automated reads from the build container, so the
+ * shapes below come from the official pages' search excerpts and the parsing stays tolerant):
+ * - List catalogs:   GET  /v3/catalogs                                   https://dashboard.gelato.com/docs/products/catalog/list/
+ * - Get catalog:     GET  /v3/catalogs/{catalogUid}                      https://dashboard.gelato.com/docs/products/catalog/get/
+ *                    → productAttributes[{ productAttributeUid, title, values[{ productAttributeValueUid, title }] }]
+ * - Search products: POST /v3/catalogs/{catalogUid}/products:search      https://dashboard.gelato.com/docs/products/product/search/
+ *                    body { attributeFilters: { <productAttributeUid>: [<valueUid>, ...] }, limit (max 500), offset }
+ *                    → { products: [{ productUid, attributes, dimensions: { Width: { value, measureUnit }, ... } }] }
+ * - Get product:     GET  /v3/products/{productUid}                      https://dashboard.gelato.com/docs/products/product/get/
+ * - Product prices:  GET  /v3/products/{productUid}/prices?country=&currency=   https://dashboard.gelato.com/docs/products/prices/
+ *                    → [{ productUid, country, quantity, price, currency, pageCount }]
  * No retries; a time-out simply shows an error on the page.
  */
 export const GELATO_PRODUCT_API = 'https://product.gelatoapis.com/v3';
 const TIMEOUT_MS = 15_000;
-const PAGE = 100;
-/** At most 10 calls (1000 products) per catalogue per page view. */
-const MAX_PAGES = 10;
+/** Maximum page size according to the search docs. */
+export const SEARCH_PAGE = 500;
+/** Safety cap only (25 000 products); with filters a catalogue needs one or two pages. */
+const MAX_PAGES = 50;
 
 export function createGelatoCatalog(apiKey: string, fetcher: typeof fetch = fetch): CatalogProvider {
   async function call(method: 'GET' | 'POST', path: string, body?: unknown): Promise<{ ok: true; json: unknown } | { ok: false; error: string }> {
@@ -39,36 +47,77 @@ export function createGelatoCatalog(apiKey: string, fetcher: typeof fetch = fetc
       if (!r.ok) return { ok: false, data: [], error: r.error };
       return { ok: true, data: parseCatalogs(r.json), error: null };
     },
-    async listProducts(catalogUid) {
+    async getCatalog(catalogUid) {
+      const r = await call('GET', `/catalogs/${encodeURIComponent(catalogUid)}`);
+      if (!r.ok) return { ok: false, data: null, error: r.error };
+      return { ok: true, data: parseCatalog(r.json, catalogUid), error: null };
+    },
+    async searchProducts(catalogUid, filters) {
       const products: CatalogProduct[] = [];
       for (let page = 0; page < MAX_PAGES; page++) {
-        const r = await call('POST', `/catalogs/${encodeURIComponent(catalogUid)}/products:search`, { attributeFilters: {}, limit: PAGE, offset: page * PAGE });
-        if (!r.ok) return { ok: false, data: products, error: r.error, truncated: false };
+        const r = await call('POST', `/catalogs/${encodeURIComponent(catalogUid)}/products:search`, {
+          attributeFilters: filters,
+          limit: SEARCH_PAGE,
+          offset: page * SEARCH_PAGE,
+        });
+        if (!r.ok) return { ok: false, data: products, error: r.error, pages: page + 1, truncated: false };
         const batch = parseProducts(r.json);
         products.push(...batch);
-        if (batch.length < PAGE) return { ok: true, data: products, error: null, truncated: false };
+        if (batch.length < SEARCH_PAGE) return { ok: true, data: products, error: null, pages: page + 1, truncated: false };
       }
-      return { ok: true, data: products, error: null, truncated: true };
+      return { ok: true, data: products, error: null, pages: MAX_PAGES, truncated: true };
+    },
+    async getProduct(productUid) {
+      const r = await call('GET', `/products/${encodeURIComponent(productUid)}`);
+      if (!r.ok) return { ok: false, data: null, error: r.error };
+      const [p] = parseProducts({ products: [r.json] });
+      return { ok: true, data: p ?? null, error: null };
+    },
+    async getPrices(productUid, country, currency) {
+      const q = new URLSearchParams({ country, currency });
+      const r = await call('GET', `/products/${encodeURIComponent(productUid)}/prices?${q}`);
+      if (!r.ok) return { ok: false, data: [], error: r.error };
+      return { ok: true, data: parsePrices(r.json), error: null };
     },
   };
 }
 
 const str = (v: unknown) => (typeof v === 'string' ? v : typeof v === 'number' ? String(v) : null);
+const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : typeof v === 'string' && v.trim() !== '' && Number.isFinite(Number(v)) ? Number(v) : null);
+const listOf = (o: unknown, ...keys: string[]): Record<string, unknown>[] => {
+  if (Array.isArray(o)) return o as Record<string, unknown>[];
+  for (const k of keys) {
+    const v = (o as Record<string, unknown> | null)?.[k];
+    if (Array.isArray(v)) return v as Record<string, unknown>[];
+  }
+  return [];
+};
 
 /** Accepts `{ data: [...] }`, `{ catalogs: [...] }` or a bare array. */
 export function parseCatalogs(json: unknown): CatalogSummary[] {
-  const o = json as Record<string, unknown> | unknown[] | null;
-  const list = Array.isArray(o) ? o : Array.isArray(o?.data) ? o.data : Array.isArray(o?.catalogs) ? o.catalogs : [];
-  return (list as Record<string, unknown>[])
+  return listOf(json, 'data', 'catalogs')
     .map((c) => ({ catalogUid: str(c?.catalogUid) ?? str(c?.uid) ?? '', title: str(c?.title) ?? str(c?.name) ?? '' }))
     .filter((c) => c.catalogUid);
 }
 
-/** Accepts `{ products: [...] }` with `productUid` and `attributes` as an object or as a list of { uid/value } pairs. */
+/** GET /v3/catalogs/{uid}: `productAttributes` with `productAttributeUid`, `title` and `values`. */
+export function parseCatalog(json: unknown, fallbackUid: string): CatalogInfo {
+  const o = (json ?? {}) as Record<string, unknown>;
+  const attributes: CatalogAttribute[] = listOf(o, 'productAttributes', 'attributes')
+    .map((a) => ({
+      uid: str(a?.productAttributeUid) ?? str(a?.uid) ?? '',
+      title: str(a?.title) ?? str(a?.name) ?? '',
+      values: listOf(a?.values)
+        .map((v) => ({ uid: str(v?.productAttributeValueUid) ?? str(v?.uid) ?? '', title: str(v?.title) ?? str(v?.name) ?? '' }))
+        .filter((v) => v.uid),
+    }))
+    .filter((a) => a.uid);
+  return { catalogUid: str(o.catalogUid) ?? fallbackUid, title: str(o.title) ?? '', attributes };
+}
+
+/** Accepts `{ products: [...] }` with `productUid`, `attributes` (object or list of pairs) and optional `dimensions`. */
 export function parseProducts(json: unknown): CatalogProduct[] {
-  const o = json as Record<string, unknown> | null;
-  const list = Array.isArray(o?.products) ? (o.products as Record<string, unknown>[]) : [];
-  return list
+  return listOf(json, 'products')
     .map((p) => {
       const attrs: Record<string, string> = {};
       const a = p?.attributes;
@@ -84,7 +133,36 @@ export function parseProducts(json: unknown): CatalogProduct[] {
           if (s) attrs[k] = s;
         }
       }
-      return { productUid: str(p?.productUid) ?? '', attributes: attrs };
+      const out: CatalogProduct = { productUid: str(p?.productUid) ?? '', attributes: attrs };
+      const dims = parseDimensions(p?.dimensions);
+      if (dims) out.dimensions = dims;
+      return out;
     })
     .filter((p) => p.productUid);
+}
+
+/** `{ Width: { value, measureUnit } }` or `[{ name, value, measureUnit }]`. */
+function parseDimensions(d: unknown): Record<string, Dimension> | null {
+  const out: Record<string, Dimension> = {};
+  const entries: [string, unknown][] = Array.isArray(d)
+    ? (d as Record<string, unknown>[]).map((x) => [str(x?.name) ?? str(x?.type) ?? '', x])
+    : d && typeof d === 'object'
+      ? Object.entries(d as Record<string, unknown>)
+      : [];
+  for (const [k, v] of entries) {
+    const value = num((v as Record<string, unknown>)?.value) ?? num(v);
+    if (!k || value === null) continue;
+    out[k] = { value, unit: str((v as Record<string, unknown>)?.measureUnit) ?? str((v as Record<string, unknown>)?.unit) ?? '' };
+  }
+  return Object.keys(out).length ? out : null;
+}
+
+/** Accepts a bare array, `{ data: [...] }` or `{ prices: [...] }`. */
+export function parsePrices(json: unknown): PriceRow[] {
+  return listOf(json, 'data', 'prices').flatMap((r) => {
+    const price = num(r?.price);
+    const quantity = num(r?.quantity);
+    if (price === null || quantity === null) return [];
+    return [{ quantity, price, currency: str(r?.currency) ?? '', country: str(r?.country) }];
+  });
 }

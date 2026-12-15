@@ -4,10 +4,37 @@ export interface CatalogSummary {
   title: string;
 }
 
+/** One attribute of a catalogue as Gelato describes it (GET /v3/catalogs/{catalogUid} → productAttributes). */
+export interface CatalogAttribute {
+  /** productAttributeUid: the key used in product.attributes and in attributeFilters. */
+  uid: string;
+  title: string;
+  values: { uid: string; title: string }[];
+}
+
+export interface CatalogInfo extends CatalogSummary {
+  attributes: CatalogAttribute[];
+}
+
+export interface Dimension {
+  value: number;
+  unit: string;
+}
+
 export interface CatalogProduct {
   productUid: string;
   /** Attribute UID → value UID, e.g. { Orientation: 'ver', PaperFormat: '300x400-mm' }. */
   attributes: Record<string, string>;
+  /** Dimension name (as Gelato sends it, e.g. Width, Height) → value + unit. Absent when Gelato sends none. */
+  dimensions?: Record<string, Dimension>;
+}
+
+export interface PriceRow {
+  quantity: number;
+  /** In the currency below, as Gelato sends it (a decimal amount, not cents). */
+  price: number;
+  currency: string;
+  country: string | null;
 }
 
 export interface CatalogResult<T> {
@@ -17,9 +44,25 @@ export interface CatalogResult<T> {
   error: string | null;
 }
 
+/** attributeUid → allowed value UIDs, the shape of Gelato's attributeFilters. */
+export type AttributeFilters = Record<string, string[]>;
+
+export interface SearchResult extends CatalogResult<CatalogProduct[]> {
+  /** Number of search calls made. */
+  pages: number;
+  /** True only if the safety cap on pages was hit before the last page. */
+  truncated: boolean;
+}
+
 export interface CatalogProvider {
   readonly mode: 'mock' | 'live';
   listCatalogs(): Promise<CatalogResult<CatalogSummary[]>>;
-  /** All products of one catalogue (paged internally, capped so a page view never makes more than a few calls). */
-  listProducts(catalogUid: string): Promise<CatalogResult<CatalogProduct[]> & { truncated: boolean }>;
+  /** Catalogue details with its attributes and their titles (read from the API, never hard-coded). */
+  getCatalog(catalogUid: string): Promise<CatalogResult<CatalogInfo | null>>;
+  /** All products of one catalogue matching the filters, paging until the last page. */
+  searchProducts(catalogUid: string, filters: AttributeFilters): Promise<SearchResult>;
+  /** One product, including its dimensions. */
+  getProduct(productUid: string): Promise<CatalogResult<CatalogProduct | null>>;
+  /** Product prices for one country/currency; a price lookup, never an order. */
+  getPrices(productUid: string, country: string, currency: string): Promise<CatalogResult<PriceRow[]>>;
 }

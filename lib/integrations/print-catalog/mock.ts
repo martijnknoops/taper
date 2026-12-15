@@ -1,58 +1,108 @@
-import type { CatalogProduct, CatalogProvider } from './types';
+import type { CatalogInfo, CatalogProduct, CatalogProvider } from './types';
 
 /**
  * Example data for the catalogue page without a Gelato key. INVENTED on purpose and marked as such: every product UID
- * starts with "voorbeeld_" so it can never be mistaken for a real Gelato code (CLAUDE.md: no invented product IDs in
- * lib/integrations/print/products.ts). The shape follows the Gelato docs (attribute UID → value UID).
+ * and value UID starts with "voorbeeld" so it can never be mistaken for a real Gelato code. The shape follows the
+ * Gelato docs (attribute UID → value UID, with titles in the catalogue). It contains deliberate traps (a 30x40-inch
+ * size, 170 gsm paper, "Dark wood", a frame without Ready-to-hang) so the page's checks can be seen working.
+ * Product details and prices are not simulated: the check section shows "not available in mock mode".
  */
 const SIZES = [
-  { fmt: '300x400-mm', tag: '30x40' },
-  { fmt: '500x700-mm', tag: '50x70' },
-  { fmt: '210x297-mm', tag: 'a4' },
+  { uid: 'voorbeeld-300x400-mm', title: '300x400 mm (voorbeeld)' },
+  { uid: 'voorbeeld-500x700-mm', title: '500x700 mm (voorbeeld)' },
+  { uid: 'voorbeeld-30x40-inch', title: '30x40 inch (voorbeeld)' },
+  { uid: 'voorbeeld-210x297-mm', title: 'A4 (voorbeeld)' },
 ];
-const PAPERS = ['mat', 'zijdeglans'];
-const ORIENTATIONS = ['ver', 'hor'];
-const FRAMES = ['black', 'white', 'natural-wood'];
+const PAPERS = [
+  { uid: 'voorbeeld-200-gsm-uncoated', title: 'Premium mat 200 gsm (voorbeeld)' },
+  { uid: 'voorbeeld-200-gsm-coated-silk', title: 'Premium zijdeglans 200 gsm (voorbeeld)' },
+  { uid: 'voorbeeld-170-gsm-coated-silk', title: 'Classic zijdeglans 170 gsm (voorbeeld)' },
+];
+const ORIENTATIONS = [
+  { uid: 'ver', title: 'Portrait' },
+  { uid: 'hor', title: 'Landscape' },
+];
+const COLOURS = [
+  { uid: 'voorbeeld-black', title: 'Black' },
+  { uid: 'voorbeeld-white', title: 'White' },
+  { uid: 'voorbeeld-wood', title: 'Wood' },
+  { uid: 'voorbeeld-dark-wood', title: 'Dark wood' },
+];
+const ASSEMBLY = [
+  { uid: 'voorbeeld-ready-to-hang', title: 'Ready-to-hang' },
+  { uid: 'voorbeeld-loose', title: 'Not assembled' },
+];
 
-function posters(): CatalogProduct[] {
-  return SIZES.flatMap((s) =>
-    PAPERS.flatMap((p) =>
-      ORIENTATIONS.map((o) => ({
-        productUid: `voorbeeld_poster_${s.tag}_${p}_${o}`,
-        attributes: { PaperFormat: s.fmt, PaperType: `voorbeeld-${p}`, Orientation: o },
-      })),
-    ),
-  );
-}
+const CATALOGS: Record<string, CatalogInfo> = {
+  posters: {
+    catalogUid: 'posters',
+    title: 'Posters (voorbeeld)',
+    attributes: [
+      { uid: 'VoorbeeldFormaat', title: 'Formaat', values: SIZES },
+      { uid: 'VoorbeeldPapier', title: 'Papier', values: PAPERS },
+      { uid: 'VoorbeeldOrientation', title: 'Orientation', values: ORIENTATIONS },
+    ],
+  },
+  'framed-posters': {
+    catalogUid: 'framed-posters',
+    title: 'Ingelijste posters (voorbeeld)',
+    attributes: [
+      { uid: 'VoorbeeldFormaat', title: 'Formaat', values: SIZES },
+      { uid: 'VoorbeeldPapier', title: 'Papier', values: PAPERS },
+      { uid: 'VoorbeeldFrameColor', title: 'Frame color', values: COLOURS },
+      { uid: 'VoorbeeldAssembly', title: 'Frame assembly', values: ASSEMBLY },
+      { uid: 'VoorbeeldOrientation', title: 'Orientation', values: ORIENTATIONS },
+    ],
+  },
+  canvas: { catalogUid: 'canvas', title: 'Canvas (voorbeeld)', attributes: [] },
+};
 
-function framed(): CatalogProduct[] {
-  return SIZES.flatMap((s) =>
-    FRAMES.flatMap((f) =>
+const short = (uid: string) => uid.replace(/^voorbeeld-/, '');
+
+function products(catalogUid: string): CatalogProduct[] {
+  if (catalogUid === 'posters')
+    return SIZES.flatMap((s) =>
       PAPERS.flatMap((p) =>
         ORIENTATIONS.map((o) => ({
-          productUid: `voorbeeld_frame_${s.tag}_${f}_${p}_${o}`,
-          attributes: { PaperFormat: s.fmt, PaperType: `voorbeeld-${p}`, FrameColor: f, Orientation: o },
+          productUid: `voorbeeld_poster_${short(s.uid)}_${short(p.uid)}_${o.uid}`,
+          attributes: { VoorbeeldFormaat: s.uid, VoorbeeldPapier: p.uid, VoorbeeldOrientation: o.uid },
         })),
       ),
-    ),
-  );
+    );
+  if (catalogUid === 'framed-posters')
+    return SIZES.flatMap((s) =>
+      PAPERS.flatMap((p) =>
+        COLOURS.flatMap((c) =>
+          ASSEMBLY.flatMap((a) =>
+            ORIENTATIONS.map((o) => ({
+              productUid: `voorbeeld_frame_${short(s.uid)}_${short(p.uid)}_${short(c.uid)}_${short(a.uid)}_${o.uid}`,
+              attributes: { VoorbeeldFormaat: s.uid, VoorbeeldPapier: p.uid, VoorbeeldFrameColor: c.uid, VoorbeeldAssembly: a.uid, VoorbeeldOrientation: o.uid },
+            })),
+          ),
+        ),
+      ),
+    );
+  return [];
 }
+
+const NOT_IN_MOCK = 'Nepmodus: geen gegevens van Gelato (er is geen sleutel of PRINT_MODE=mock).';
 
 export const mockCatalogProvider: CatalogProvider = {
   mode: 'mock',
   async listCatalogs() {
-    return {
-      ok: true,
-      data: [
-        { catalogUid: 'posters', title: 'Posters (voorbeeld)' },
-        { catalogUid: 'framed-posters', title: 'Ingelijste posters (voorbeeld)' },
-        { catalogUid: 'canvas', title: 'Canvas (voorbeeld)' },
-      ],
-      error: null,
-    };
+    return { ok: true, data: Object.values(CATALOGS).map(({ catalogUid, title }) => ({ catalogUid, title })), error: null };
   },
-  async listProducts(catalogUid) {
-    const data = catalogUid === 'posters' ? posters() : catalogUid === 'framed-posters' ? framed() : [];
-    return { ok: true, data, error: null, truncated: false };
+  async getCatalog(catalogUid) {
+    return { ok: true, data: CATALOGS[catalogUid] ?? null, error: null };
+  },
+  async searchProducts(catalogUid, filters) {
+    const data = products(catalogUid).filter((p) => Object.entries(filters).every(([k, vs]) => vs.includes(p.attributes[k] ?? '')));
+    return { ok: true, data, error: null, pages: 1, truncated: false };
+  },
+  async getProduct() {
+    return { ok: false, data: null, error: NOT_IN_MOCK };
+  },
+  async getPrices() {
+    return { ok: false, data: [], error: NOT_IN_MOCK };
   },
 };

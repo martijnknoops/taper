@@ -19,16 +19,38 @@ test('Drukker: productcodes toont voorbeeldgegevens in nepmodus, per sleutel, oo
   await expect(page.getByTestId('catalogus-voorbeeld')).toContainText('verzonnen voorbeeldgegevens');
   await expect(page.getByTestId('productcodes')).toHaveCount(0);
   await page.getByRole('button', { name: 'Catalogus ophalen' }).click();
-  await expect(page.getByTestId('catalogus-aantal')).toContainText('producten gelezen uit posters, framed-posters');
+  const count = page.getByTestId('catalogus-aantal');
+  await expect(count).toContainText('posters: 8 producten in 1 pagina, gefilterd op Formaat (2) en Papier (2)');
+  await expect(count).toContainText('framed-posters: 64 producten');
   const table = page.getByTestId('productcodes');
   await expect(table.locator('tr[data-sleutel]')).toHaveCount(32);
-  await expect(table.locator('tr[data-sleutel="50x70-zijdeglans-eik-liggend"] li').first()).toHaveAttribute('data-kandidaat', 'voorbeeld_frame_50x70_natural-wood_zijdeglans_hor');
-  await expect(table.locator('tr[data-sleutel="30x40-mat-geen-lijst"] li').first()).toHaveAttribute('data-kandidaat', 'voorbeeld_poster_30x40_mat_ver');
-  // Only one catalogue chosen: fewer products.
+  // Every one of the 24 framed rows has exactly one exact candidate: Ready-to-hang, right colour, 200 gsm.
+  for (const row of await table.locator('tr[data-sleutel]').all()) {
+    await expect(row.locator('li[data-exact="1"]')).toHaveCount(1);
+  }
+  const eik = table.locator('tr[data-sleutel="50x70-zijdeglans-eik-liggend"] li').first();
+  await expect(eik).toHaveAttribute('data-kandidaat', 'voorbeeld_frame_500x700-mm_200-gsm-coated-silk_wood_ready-to-hang_hor');
+  await expect(eik).toContainText('200 gsm');
+  await expect(eik).toContainText('Frame color: Wood');
+  await expect(table.locator('tr[data-sleutel="30x40-mat-geen-lijst"] li').first()).toHaveAttribute(
+    'data-kandidaat',
+    'voorbeeld_poster_300x400-mm_200-gsm-uncoated_ver',
+  );
+  await expect(table.locator('tr[data-sleutel="30x40-mat-geen-lijst"] td').nth(1)).toHaveText('flat_300x400-mm-12x16-inch_200-gsm-80lb-uncoated_4-0_ver');
+  await expect(table).not.toContainText('30x40-inch');
+  // Only one catalogue chosen: no framed candidates.
   await page.getByRole('checkbox', { name: /framed-posters/ }).uncheck();
   await page.getByRole('button', { name: 'Opnieuw ophalen' }).click();
-  await expect(page.getByTestId('catalogus-aantal')).toContainText('uit posters.');
+  await expect(count).not.toContainText('framed-posters');
   await expect(table.locator('tr[data-sleutel="30x40-mat-zwart"]')).toContainText('Geen kandidaat gevonden');
+
+  // Check of the filled-in codes: 8 rows, no invented sizes or prices in mock mode.
+  await page.getByRole('button', { name: 'Ingevulde codes controleren' }).click();
+  const check = page.getByTestId('codecontrole');
+  await expect(check.locator('tr[data-sleutel]')).toHaveCount(8);
+  await expect(check.locator('tr[data-sleutel="50x70-zijdeglans-geen-lijst-liggend"]')).toContainText('Nepmodus');
+  await expect(check.locator('tr[data-sleutel="50x70-zijdeglans-geen-lijst-liggend"]')).toContainText('€ 15,27');
+  await expect(check).not.toContainText('30x40-inch');
   expect(posts).toEqual([]);
 });
 

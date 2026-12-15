@@ -35,11 +35,11 @@ describe('vector-PDF staand en liggend, Zone 2 en Zone 3 met meerdere routes', (
 });
 
 describe('printproducten', () => {
-  it('Zone 2 en Zone 3 delen de sleutels; liggend heeft eigen sleutels, voorlopig TODO', () => {
+  it('Zone 2 en Zone 3 delen de sleutels; liggend heeft eigen sleutels; zonder lijst ingevuld, met lijst nog TODO', () => {
     expect(productKey('30x40', 'mat', 'zwart')).toBe('30x40-mat-zwart');
     expect(productKey('30x40', 'mat', 'zwart', 'liggend')).toBe('30x40-mat-zwart-liggend');
     expect(productKey('50x70', 'zijdeglans', 'eiken', 'liggend')).toBe('50x70-zijdeglans-eik-liggend');
     expect(Object.keys(GELATO_PRODUCT_UIDS)).toHaveLength(32);
-    for (const v of Object.values(GELATO_PRODUCT_UIDS)) expect(v).toBe('TODO');
+    for (const [k, v] of Object.entries(GELATO_PRODUCT_UIDS)) expect(v === 'TODO', k).toBe(!k.includes('geen-lijst'));
   });
 });

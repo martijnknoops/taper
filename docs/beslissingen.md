@@ -567,3 +567,20 @@ migraties lopen op een lege PGlite-database (zelfde SQL), twee keer na elkaar zo
 
 **2026-12-14: Preview zonder `NEXT_PUBLIC_SITE_URL` gebruikt `VERCEL_BRANCH_URL`.** Zo kloppen links in mails en de
 webhook-URL ook als die variabele voor Preview leeg is. Een eigen waarde gaat altijd voor.
+
+**2026-12-15: "Drukker: productcodes" zoekt met filters uit de catalogus zelf en bladert tot de laatste pagina.** De grens
+van 1000 producten is weg. Per catalogus leest de pagina eerst de attributen (`GET /v3/catalogs/{uid}`) en filtert dan op
+de twee formaten in mm en 200 gsm, met de attribuut- en waardenamen zoals Gelato ze teruggeeft (niet vast in de code).
+Pagina's van 500 (het maximum volgens de docs), tot de laatste; een veiligheidsgrens van 50 pagina's meldt zich op het
+scherm. Vindt de filter niets, dan leest de pagina alles zonder filter. "Exact" betekent: formaat in mm (nooit
+"30x40-inch"), lijst of niet, papiersoort, 200 gsm, lijstkleur precies Black/White/Wood (niet "Dark wood"),
+Ready-to-hang en richting. Zonder exacte match toont de pagina de dichtstbijzijnde producten met wat ontbreekt.
+De docs-pagina's van Gelato weigeren automatische lezers (403); de vormen komen uit de zoekfragmenten van die officiële
+pagina's, en het inlezen blijft tolerant. Alternatief: alleen blind alle pagina's lezen (meer aanvragen, zelfde resultaat).
+
+**2026-12-15: De 8 codes zonder lijst zijn ingevuld (opgegeven door Martijn) en worden alleen-lezen gecontroleerd.** Knop
+"Ingevulde codes controleren": per code `GET /v3/products/{uid}` (afmetingen, moeten exact 300×400 of 500×700 mm zijn,
+waarschuwing bij "30x40-inch") en `GET /v3/products/{uid}/prices?country=BE&currency=EUR` (prijsopvraging, geen
+bestelling). De referentieprijzen (inkoop, product zonder verzending, BE) staan als `GELATO_REFERENCE_COST_BE_CENTS` in
+`lib/integrations/print/products.ts`: het zijn geen verkoopprijzen, die blijven alleen in `lib/pricing.ts`. In nepmodus
+toont de controle geen verzonnen maten of prijzen.

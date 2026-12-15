@@ -357,6 +357,29 @@ preview gebeurt zonder Mollie (nepbetalingen). Branch: `fase-12-paginas-ux-testk
 
 **Open (voor jou)**
 - De branch pushen en de stappen in `docs/lancering.md`, "Testkoppeling op de preview", volgen.
-- Met de Gelato-sleutel de productcodes kiezen in beheer → Drukker: productcodes; Claude Code zet ze daarna in de code.
+- Met de Gelato-sleutel de 8 ingevulde codes controleren en de 24 lijstcodes kiezen in beheer → Drukker: productcodes; Claude Code zet ze daarna in de code.
 - De lijst "In te vullen door Martijn" in `docs/lancering.md`.
 - Juridische concepten laten nakijken.
+
+### Aanvulling 15 december 2026: productcodes van de drukker
+
+**Klaar**
+- Beheer → Drukker: productcodes leest per catalogus de attributen en zoekt met filters (formaten in mm, 200 gsm), in
+  pagina's van 500 tot de laatste: de grens van 1000 producten is weg.
+- Kandidaten voor alle 32 regels, met per kandidaat het papiergewicht. Voor de 24 lijst-regels: Ready-to-hang, Black/White/Wood
+  (niet Dark wood), Premium mat of zijdeglans van 200 gsm. Geen exacte match: dichtstbij, met wat ontbreekt.
+- De 8 codes zonder lijst staan in `lib/integrations/print/products.ts`. Nieuwe knop "Ingevulde codes controleren":
+  afmetingen in mm uit Gelato, controle op exact 300×400 / 500×700 mm, waarschuwing bij "30x40-inch", en de prijs voor
+  België naast je referentieprijs (mat 12,31 / 16,02; zijdeglans 11,72 / 15,27), afwijkingen in rood. Alleen lezen.
+- `lib/pricing.ts` is niet aangepast.
+
+**Getest**
+- `npm test`: 24 bestanden, alle tests groen (nieuw in `tests/unit/catalogus.test.ts`: exacte kandidaat per regel,
+  valstrikken 30x40-inch/170 gsm/Dark wood/zonder Ready-to-hang, filters uit de catalogus, bladeren voorbij 1000,
+  maat- en prijscontrole met een nep-Gelato).
+- `npm run test:e2e`: 264 groen; de tracking-test "betaald: precies één purchase" liep één keer in een time-out onder
+  volle belasting en is apart 8/8 groen.
+- Typecheck en lint schoon.
+
+**Open**
+- Niet live getest: de container heeft geen Gelato-sleutel. De eerste echte controle doe jij op de preview.

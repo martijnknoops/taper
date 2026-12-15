@@ -111,8 +111,9 @@ Terugdraaien: er is geen automatische "down"-migratie. Vraag het eerst als er ie
 2. **Beheer → Systeem**: site `winkel`, winkel `test`, betalingen `mock`, mails `mock`, drukker `draft` met sleutel
    "ja", database `postgres`, opslag `live`. Onder "Omgeving en webhooks": Vercel `ja (preview)`, nep-betaalpagina
    `beschikbaar`. **Geen waarschuwingen.**
-3. **Beheer → Drukker: productcodes** → "Catalogus ophalen". Kies per Taper-sleutel (ook de `…-liggend`-sleutels) de
-   juiste Gelato-code en geef de lijst door. Claude Code zet ze in `lib/integrations/print/products.ts` (aparte opdracht,
+3. **Beheer → Drukker: productcodes** → eerst "Ingevulde codes controleren" (de 8 codes zonder lijst: maat in mm en prijs
+   voor België naast je referentieprijs; afwijkingen staan in rood). Daarna "Catalogus ophalen". Kies voor de 24
+   lijst-regels (ook de `…-liggend`-sleutels) de juiste Gelato-code en geef de lijst door. Claude Code zet ze in `lib/integrations/print/products.ts` (aparte opdracht,
    daarna opnieuw deployen). **Zolang een code `TODO` is, maakt de site voor dat product geen conceptorder** (het beheer
    toont "Product-UID nog TODO").
 
@@ -243,7 +244,7 @@ Op de site staan deze als gele "[in te vullen: …]"; in de code als `<Todo>` of
 | Punt | Status | Toelichting |
 |---|---|---|
 | `GELATO_API_KEY`, `PRINT_MODE=draft` | ⛔ | Met `draft` kunnen alleen conceptorders gemaakt worden. |
-| Product-UID's invullen in `lib/integrations/print/products.ts` | 🟡 | Nu allemaal `TODO`; zonder UID verstuurt de koppeling niets. Opzoeken in beheer → Drukker: productcodes (fase 12). |
+| Product-UID's invullen in `lib/integrations/print/products.ts` | 🟡 | De 8 zonder lijst zijn ingevuld (15 december); de 24 met lijst nog `TODO`, en zonder UID verstuurt de koppeling niets. Opzoeken in beheer → Drukker: productcodes. |
 | Veldnamen van de API controleren | ⛔ | De API-referentie was vanuit de container niet leesbaar; zie `TODO(fase 8)` in `gelato-body.ts`. |
 | Eén conceptorder maken en bekijken in het Gelato-dashboard | ⛔ | Controleer ook of het PDF zonder waarschuwing aanvaard wordt (PDF/X-4, zie beslissingen). |
 | Webhook instellen met header `X-Taper-Token` = `GELATO_WEBHOOK_SECRET` | ⛔ | URL `https://<domein>/api/webhooks/gelato`. |
