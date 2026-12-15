@@ -9,20 +9,14 @@ import { JsonLd } from '@/components/site/JsonLd';
 import { ShortFacts } from '@/components/site/ShortFacts';
 import { SfeerBeeld } from '@/components/site/Sfeer';
 import { organizationJsonLd } from '@/lib/structured-data';
-import { sfeerImages } from '@/lib/sfeer';
+import { homeMix, sfeerImages } from '@/lib/sfeer';
 
 export const metadata: Metadata = pageMetadata('/');
 
 export default function HomePage() {
-  const ten = demoPosterConfig('ten', { style: 'ochtendloop' }, {}, 'trots');
   const half = demoPosterConfig('half', { profile: true });
-  const ride = demoPosterConfig('ride', {
-    style: 'nachtrit',
-    colour: 'hoogte',
-    kms: true,
-    marks: false,
-    showStory: false,
-  });
+  // Two mood photos left and right of the poster (HOME_MIX in content/sfeer.ts); null = only the poster.
+  const mix = homeMix();
   // The two collections side by side only while Zone 3 is on (parked in phase 11b, see lib/features.ts).
   const collections = ZONE3_ENABLED
     ? [
@@ -72,30 +66,41 @@ export default function HomePage() {
       </section>
 
       <section
-        aria-label="Voorbeeldposters"
+        aria-label={mix ? 'Taper aan de muur en een voorbeeldposter' : 'Voorbeeldposter'}
+        data-testid="home-mix"
         className="mt-[clamp(32px,4vw,56px)] bg-muur px-[max(5vw,16px)] pb-[clamp(24px,3vw,40px)] pt-[clamp(32px,5vw,72px)]"
       >
-        <div className="mx-auto grid max-w-[1100px] grid-cols-1 items-center gap-[clamp(16px,4vw,56px)] sm:grid-cols-2 lg:grid-cols-[1fr_1.25fr_1fr]">
-          <figure className="m-0 hidden lg:block">
-            <Poster config={ten} frame="wit" label="Voorbeeldposter: eerste 10 km" />
-            <figcaption className="muted mt-3.5 text-center text-sm">Eerste 10 km · stijl Ochtendloop</figcaption>
-          </figure>
-          <figure className="m-0">
+        {/* Desktop: photo, poster, photo side by side, about the same height (the poster slightly larger). Narrow
+            screens: below each other in the same order. Photos are never cropped (their own aspect ratio). */}
+        <div
+          className={
+            mix
+              ? 'mx-auto grid max-w-[1100px] grid-cols-1 items-center gap-[clamp(24px,4vw,56px)] md:grid-cols-[1fr_1.05fr_1fr]'
+              : 'mx-auto max-w-[420px]'
+          }
+        >
+          {mix && (
+            <div className="mx-auto w-full max-w-[420px] md:max-w-none" data-testid="home-mix-beeld">
+              <SfeerBeeld image={mix[0]} sizes="(min-width: 1100px) 340px, (min-width: 768px) 30vw, (min-width: 460px) 420px, 92vw" eager className="rounded-xl" />
+            </div>
+          )}
+          <figure className="m-0 mx-auto w-full max-w-[420px] md:max-w-none" data-testid="home-mix-poster">
             <Poster config={half} frame="zwart" label="Voorbeeldposter: halve marathon" />
             <figcaption className="muted mt-3.5 text-center text-sm">Halve marathon · stijl Basis</figcaption>
+            <p className="muted mb-0 mt-1 text-center text-[13px]">Voorbeeldposter met een verzonnen route en verzonnen gegevens.</p>
           </figure>
-          <figure className="m-0 hidden sm:block">
-            <Poster config={ride} label="Voorbeeldposter: Gran Fondo" />
-            <figcaption className="muted mt-3.5 text-center text-sm">Gran Fondo · stijl Nachtrit</figcaption>
-          </figure>
+          {mix && (
+            <div className="mx-auto w-full max-w-[420px] md:max-w-none" data-testid="home-mix-beeld">
+              <SfeerBeeld image={mix[1]} sizes="(min-width: 1100px) 340px, (min-width: 768px) 30vw, (min-width: 460px) 420px, 92vw" className="rounded-xl" />
+            </div>
+          )}
         </div>
-        <p className="muted mt-6 text-center text-[13px]">Voorbeeldposters met verzonnen routes en gegevens.</p>
       </section>
 
       {sfeer && (
         <section className="band pb-0" aria-label="Taper aan de muur" data-testid="sfeer-home">
           <div className="wrap">
-            <SfeerBeeld image={sfeer} sizes="(min-width: 1280px) 1200px, 92vw" eager className="rounded-2xl" />
+            <SfeerBeeld image={sfeer} sizes="(min-width: 1280px) 1200px, 92vw" className="rounded-2xl" />
           </div>
         </section>
       )}

@@ -15,10 +15,10 @@ import sitemap from '@/app/sitemap';
 import robots from '@/app/robots';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { AI_CAPTION, MAX_PER_PLACE, PLACES, altText, fileForWidth, isAiGenerated, placeFromName, sfeerImages, type SfeerManifest } from '@/lib/sfeer';
+import { AI_CAPTION, MAX_PER_PLACE, PLACES, homeMix, altText, fileForWidth, isAiGenerated, placeFromName, sfeerImages, type SfeerManifest } from '@/lib/sfeer';
 import { SfeerBeeld } from '@/components/site/Sfeer';
 import manifest from '@/content/sfeer-beelden.json';
-import { SFEER } from '@/content/sfeer';
+import { HOME_MIX, SFEER } from '@/content/sfeer';
 import { addMissingAlts, cleanName, processSfeer } from '@/scripts/sfeer-verwerken';
 import { editorSteps, visibleOptions } from '@/components/editor/steps';
 import { EXAMPLE_RACES } from '@/content/wedstrijden';
@@ -252,6 +252,17 @@ describe('fase 13 C: sfeerbeelden', () => {
       else expect(html, i.name).not.toContain(AI_CAPTION);
     }
     expect(AI_CAPTION).toBe('Impressie, gemaakt met AI');
+  });
+
+  it('homepage: twee beelden uit HOME_MIX (ook nog in de galerij op /zone-2); ontbreekt er een, dan alleen de poster', () => {
+    const m = manifest as SfeerManifest;
+    expect(HOME_MIX).toEqual(['zone2-1-de-muur', 'zone2-6-watersportbaan']);
+    const mix = homeMix(m)!;
+    expect(mix.map((i) => i.name)).toEqual([...HOME_MIX]);
+    for (const i of mix) expect(i.aiGegenereerd).toBe(true);
+    expect(sfeerImages('zone2', m).map((i) => i.name)).toEqual(expect.arrayContaining([...HOME_MIX]));
+    expect(homeMix(m, ['zone2-1-de-muur', 'bestaat-niet'])).toBeNull();
+    expect(homeMix({ base: '/sfeer', images: [] })).toBeNull();
   });
 
   it('AI-vlag: een echte foto (false) krijgt geen bijschrift; een foto zonder regel telt voor de zekerheid als AI', () => {

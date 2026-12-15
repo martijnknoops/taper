@@ -86,6 +86,41 @@ for (const scheme of SCHEMES) {
       });
     }
 
+    test('homepage: foto · poster · foto naast elkaar vanaf 768 px, anders onder elkaar; foto\'s niet bijgesneden', async ({ page }) => {
+      await page.goto('/');
+      const problems: string[] = [];
+      for (const v of VIEWPORTS) {
+        await page.setViewportSize({ width: v.w, height: v.h });
+        await page.evaluate(() => document.fonts.ready);
+        await page.waitForTimeout(50);
+        const r = await page.evaluate(() => {
+          const box = (sel: string) => Array.from(document.querySelectorAll<HTMLElement>(sel)).map((e) => e.getBoundingClientRect());
+          const imgs = Array.from(document.querySelectorAll<HTMLImageElement>('[data-testid="home-mix-beeld"] img'));
+          return {
+            parts: box('[data-testid="home-mix-beeld"], [data-testid="home-mix-poster"]').map((b) => ({ x: b.x, y: b.y, w: b.width })),
+            imgs: box('[data-testid="home-mix-beeld"] img').map((b) => ({ w: b.width, h: b.height })),
+            poster: box('[data-testid="home-mix-poster"] > :first-child')[0],
+            natural: imgs.map((i) => i.naturalWidth / i.naturalHeight || Number(i.getAttribute('width')) / Number(i.getAttribute('height'))),
+          };
+        });
+        const at = `@${v.w}×${v.h}`;
+        if (r.parts.length !== 3) problems.push(`${at}: ${r.parts.length} delen in plaats van 3`);
+        const [a, p, b] = r.parts as [{ x: number; y: number; w: number }, { x: number; y: number; w: number }, { x: number; y: number; w: number }];
+        if (v.w >= 768) {
+          if (!(a.x < p.x && p.x < b.x)) problems.push(`${at}: niet naast elkaar in de volgorde foto, poster, foto`);
+          const ph = r.poster!.height;
+          for (const i of r.imgs) {
+            const ratio = ph / i.h;
+            if (ratio < 1 || ratio > 1.35) problems.push(`${at}: poster ${Math.round(ph)} px hoog, foto ${Math.round(i.h)} px (verhouding ${ratio.toFixed(2)})`);
+          }
+        } else if (!(a.y < p.y && p.y < b.y)) problems.push(`${at}: niet onder elkaar in de volgorde foto, poster, foto`);
+        r.imgs.forEach((i, k) => {
+          if (Math.abs(i.w / i.h - r.natural[k]!) > 0.02) problems.push(`${at}: foto ${k + 1} bijgesneden of vervormd`);
+        });
+      }
+      expect(problems).toEqual([]);
+    });
+
     test('layout testbanner en melding samen op een klein scherm', async ({ page }) => {
       // The notice is set in /beheer; here we only need the markup, so we add one the same way the layout renders it.
       await page.goto('/');

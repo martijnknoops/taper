@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import manifest from '@/content/sfeer-beelden.json';
-import { SFEER } from '@/content/sfeer';
+import { HOME_MIX, SFEER } from '@/content/sfeer';
 
 /**
  * Mood photos (posters on a wall), phase 13. Martijn puts the originals in public/sfeer/origineel/ (not in Git) and
@@ -23,6 +23,8 @@ export interface SfeerImage {
   height: number;
   /** Widths that exist as files: `${base}/${name}-${w}.webp` and `.avif`. */
   widths: number[];
+  /** URL folder for this photo only, when it differs from the manifest's (test hook below). */
+  base?: string;
 }
 
 export interface SfeerManifest {
@@ -38,15 +40,27 @@ export function placeFromName(name: string): SfeerPlace | null {
 }
 
 /**
- * Test hook for the browser tests only: with TAPER_SFEER_VOORBEELD=1 (never in a production build) the pages use
- * generated example photos from public/sfeer/voorbeeld/ (made by scripts/e2e-prepare.ts, not in Git).
+ * Test hook for the browser tests only: with TAPER_SFEER_VOORBEELD=1 (never in a production build) the pages also
+ * use generated example photos from public/sfeer/voorbeeld/ (made by scripts/e2e-prepare.ts, not in Git), next to
+ * the real ones. They fill the places that have no real photos yet (home, formaten).
  */
 function activeManifest(): SfeerManifest {
+  const real = manifest as SfeerManifest;
   if (process.env.TAPER_SFEER_VOORBEELD === '1' && process.env.NODE_ENV !== 'production') {
     const file = path.join(process.cwd(), 'public/sfeer/voorbeeld/manifest.json');
-    if (fs.existsSync(file)) return JSON.parse(fs.readFileSync(file, 'utf8')) as SfeerManifest;
+    if (fs.existsSync(file)) {
+      const ex = JSON.parse(fs.readFileSync(file, 'utf8')) as SfeerManifest;
+      const realPlaces = new Set(real.images.map((i) => i.place));
+      return {
+        base: real.base,
+        images: [
+          ...real.images.map((i) => ({ ...i, base: i.base ?? real.base })),
+          ...ex.images.filter((i) => !realPlaces.has(i.place)).map((i) => ({ ...i, base: ex.base })),
+        ],
+      };
+    }
   }
-  return manifest as SfeerManifest;
+  return real;
 }
 
 export function sfeerManifest(): SfeerManifest {
@@ -56,7 +70,7 @@ export function sfeerManifest(): SfeerManifest {
 /** Caption under every photo made with AI (AI Act art. 50(4); docs/beslissingen.md). */
 export const AI_CAPTION = 'Impressie, gemaakt met AI';
 
-export type ShownSfeerImage = SfeerImage & { base: string; alt: string; aiGegenereerd: boolean };
+export type ShownSfeerImage = Omit<SfeerImage, 'base'> & { base: string; alt: string; aiGegenereerd: boolean };
 
 /** The photos for one place, in file name order, at most MAX_PER_PLACE. */
 
@@ -65,7 +79,17 @@ export function sfeerImages(place: SfeerPlace, m: SfeerManifest = activeManifest
     .filter((i) => i.place === place)
     .sort((a, b) => a.name.localeCompare(b.name))
     .slice(0, MAX_PER_PLACE[place])
-    .map((i) => ({ ...i, base: m.base, alt: altText(i.name), aiGegenereerd: isAiGenerated(i.name) }));
+    .map((i) => shown(i, m));
+}
+
+function shown(i: SfeerImage, m: SfeerManifest): ShownSfeerImage {
+  return { ...i, base: i.base ?? m.base, alt: altText(i.name), aiGegenereerd: isAiGenerated(i.name) };
+}
+
+/** The two homepage photos (HOME_MIX in content/sfeer.ts), or null as soon as one of them is missing. */
+export function homeMix(m: SfeerManifest = activeManifest(), names: readonly [string, string] = HOME_MIX): [ShownSfeerImage, ShownSfeerImage] | null {
+  const [a, b] = names.map((n) => m.images.find((i) => i.name === n));
+  return a && b ? [shown(a, m), shown(b, m)] : null;
 }
 
 /** Alt text from content/sfeer.ts. While it is still a TODO the photo counts as decorative (alt=""). */

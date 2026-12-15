@@ -76,16 +76,30 @@ test('korte feitelijke alinea op home, zone-2, formaten en vragen; wedstrijden n
   await expect(page.locator('main')).toContainText('geen partner van deze wedstrijden');
 });
 
-test('sfeerbeelden: AVIF en WebP zonder metadata, eerste beeld niet lazy, de rest wel', async ({ page, request }) => {
+test('sfeerbeelden: AVIF en WebP zonder metadata, alleen het eerste beeld boven de vouw niet lazy', async ({ page, request }) => {
   await page.goto('/');
+  // Homepage block: photo · poster · photo (HOME_MIX), the first photo is above the fold.
+  const mix = page.getByTestId('home-mix');
+  await expect(mix).toHaveAttribute('aria-label', 'Taper aan de muur en een voorbeeldposter');
+  const parts = await mix.locator('[data-testid="home-mix-beeld"], [data-testid="home-mix-poster"]').evaluateAll((els) =>
+    els.map((e) => e.querySelector('[data-sfeer]')?.getAttribute('data-sfeer') ?? 'poster'),
+  );
+  expect(parts).toEqual(['zone2-1-de-muur', 'poster', 'zone2-6-watersportbaan']);
+  await expect(mix.getByTestId('ai-bijschrift')).toHaveCount(2);
+  await expect(mix.getByTestId('ai-bijschrift').first()).toHaveText('Impressie, gemaakt met AI');
+  await expect(mix.getByTestId('home-mix-poster')).toContainText('Voorbeeldposter met een verzonnen route en verzonnen gegevens.');
+  const mixImgs = mix.locator('img');
+  await expect(mixImgs.first()).toHaveAttribute('loading', 'eager');
+  await expect(mixImgs.last()).toHaveAttribute('loading', 'lazy');
+  await expect(mix.locator('source[type="image/avif"]').first()).toHaveAttribute('srcset', /zone2-1-de-muur-640\.avif 640w/);
+  await expect.poll(() => mixImgs.first().evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0)).toBe(true);
+  // The single home photo (example photo in the tests) sits lower on the page: lazy.
   const home = page.getByTestId('sfeer-home').locator('picture');
   await expect(home).toHaveCount(1);
-  await expect(home.locator('source[type="image/avif"]')).toHaveAttribute('srcset', /home-voorbeeld-640\.avif 640w/);
-  await expect(home.locator('img')).toHaveAttribute('loading', 'eager');
+  await expect(home.locator('img')).toHaveAttribute('loading', 'lazy');
   await expect(home.locator('img')).toHaveAttribute('sizes', /.+/);
-  await expect.poll(() => home.locator('img').evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0)).toBe(true);
   await page.goto('/zone-2');
-  await expect(page.getByTestId('sfeer-zone2').locator('picture')).toHaveCount(3);
+  await expect(page.getByTestId('sfeer-zone2').locator('[data-sfeer]')).toHaveCount(6);
   await expect(page.getByTestId('sfeer-zone2').locator('img').first()).toHaveAttribute('loading', 'lazy');
   await page.goto('/formaten');
   await expect(page.getByTestId('sfeer-formaten').locator('img')).toHaveAttribute('loading', 'lazy');

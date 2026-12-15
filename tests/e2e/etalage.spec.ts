@@ -173,9 +173,16 @@ test('fase 13: sfeerbeelden alleen waar er foto\'s zijn, nooit de testvoorbeelde
     // Structured data and canonical URL are there already, on the real domain.
     await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', `https://www.taper.be${p === '/' ? '' : p}`);
   }
-  // No photos for home and formaten yet: no block at all (no grey boxes).
+  // Homepage: the two HOME_MIX photos left and right of the poster, each with the AI caption; no separate home block.
   await page.goto('/');
-  await expect(page.locator('[data-sfeer], [data-testid^="sfeer-"]')).toHaveCount(0);
+  await expect(page.getByTestId('home-mix')).toHaveAttribute('aria-label', 'Taper aan de muur en een voorbeeldposter');
+  expect(await page.getByTestId('home-mix').locator('[data-sfeer]').evaluateAll((els) => els.map((e) => e.getAttribute('data-sfeer')))).toEqual([
+    'zone2-1-de-muur',
+    'zone2-6-watersportbaan',
+  ]);
+  await expect(page.getByTestId('home-mix').getByTestId('ai-bijschrift')).toHaveCount(2);
+  await expect(page.getByTestId('sfeer-home')).toHaveCount(0);
+  // No photos for formaten yet: no block at all (no grey boxes).
   await page.goto('/formaten');
   await expect(page.locator('[data-sfeer], [data-testid^="sfeer-"]')).toHaveCount(0);
   // Martijn's six photos in the /zone-2 gallery, in file name order, loaded from the processed files.

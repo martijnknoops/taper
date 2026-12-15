@@ -27,3 +27,10 @@ export const SFEER: Record<string, SfeerInfo> = {
   'zone2-6-watersportbaan': { alt: 'TODO(Martijn): beschrijf wat er op deze foto staat', aiGegenereerd: true },
   // sfeer:end
 };
+
+/**
+ * Homepage, block under the intro: these two mood photos left and right of the example poster (phase 13). Names from
+ * the list above (any place). Change them here to show other photos; if one of them does not exist, the homepage shows
+ * only the poster.
+ */
+export const HOME_MIX: readonly [string, string] = ['zone2-1-de-muur', 'zone2-6-watersportbaan'];
