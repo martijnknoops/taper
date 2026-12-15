@@ -383,3 +383,22 @@ preview gebeurt zonder Mollie (nepbetalingen). Branch: `fase-12-paginas-ux-testk
 
 **Open**
 - Niet live getest: de container heeft geen Gelato-sleutel. De eerste echte controle doe jij op de preview.
+
+### Aanvulling 16 december 2026: HTTP 400 bij "Catalogus ophalen"
+
+**Klaar**
+- Waarschijnlijke oorzaak weggenomen: pagina's van 100 in plaats van 500 (100 werkte eerder wel).
+- Bij een fout: het antwoord van Gelato (max. 500 tekens) en de verzonden aanvraag (URL en body), zonder sleutel of headers.
+- Terugval: een 4xx op de zoekopdracht met filters → dezelfde catalogus zonder filters, pagina per pagina, en in de code
+  filteren. De methode staat per catalogus op het scherm (met de oorspronkelijke fout in een uitklapblok).
+- Nieuw veld "Code handmatig controleren": afmetingen, papier, lijstkleur, assemblage, gsm en de BE-prijs. Alleen lezen.
+- `lib/pricing.ts` en de 8 ingevulde codes zijn niet aangeraakt.
+
+**Getest**
+- `npm test`: 250 groen; nieuw: nagebootste 400 met terugval en foutdetails (zonder sleutel), 400 zonder filters, geen
+  terugval bij 503, handmatige controle (ook ongeldige invoer en 404).
+- `tests/e2e/testkoppeling.spec.ts`: terugval zichtbaar met een voorbeeldcatalogus die op filters 400 geeft; handmatig veld.
+
+**Open**
+- Op de preview opnieuw "Catalogus ophalen". Werkt het filter nu, dan staat er "zoeken met filters bij Gelato"; zo niet,
+  dan staat de foutmelding van Gelato erbij en werkt de terugval.

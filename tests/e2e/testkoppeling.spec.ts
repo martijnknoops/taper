@@ -20,7 +20,7 @@ test('Drukker: productcodes toont voorbeeldgegevens in nepmodus, per sleutel, oo
   await expect(page.getByTestId('productcodes')).toHaveCount(0);
   await page.getByRole('button', { name: 'Catalogus ophalen' }).click();
   const count = page.getByTestId('catalogus-aantal');
-  await expect(count).toContainText('posters: 8 producten in 1 pagina, gefilterd op Formaat (2) en Papier (2)');
+  await expect(count).toContainText('posters: 8 producten in 1 aanvraag. Methode: zoeken met filters bij Gelato; filter op Formaat (2) en Papier (2)');
   await expect(count).toContainText('framed-posters: 64 producten');
   const table = page.getByTestId('productcodes');
   await expect(table.locator('tr[data-sleutel]')).toHaveCount(32);
@@ -51,6 +51,27 @@ test('Drukker: productcodes toont voorbeeldgegevens in nepmodus, per sleutel, oo
   await expect(check.locator('tr[data-sleutel="50x70-zijdeglans-geen-lijst-liggend"]')).toContainText('Nepmodus');
   await expect(check.locator('tr[data-sleutel="50x70-zijdeglans-geen-lijst-liggend"]')).toContainText('€ 15,27');
   await expect(check).not.toContainText('30x40-inch');
+
+  // Fallback: the example catalogue that answers 400 on filters is read without filters and filtered in code.
+  await page.getByRole('button', { name: 'Catalogus ophalen' }).click();
+  await page.getByRole('checkbox', { name: /voorbeeld-filterfout/ }).check();
+  await page.getByRole('button', { name: 'Opnieuw ophalen' }).click();
+  const fallback = count.locator('li[data-methode="zonder-filter-na-fout"]');
+  await expect(fallback).toContainText('voorbeeld-filterfout: 8 producten (van 24 gelezen)');
+  await expect(fallback).toContainText('filter gaf een fout: alle producten gelezen en in de code gefilterd');
+  await fallback.locator('summary').click();
+  await expect(fallback.getByTestId('gelato-fout')).toContainText('HTTP 400');
+  await expect(fallback.getByTestId('gelato-fout')).toContainText('attributeFilters niet aanvaard');
+  await expect(fallback.getByTestId('gelato-fout')).toContainText('"limit": 100');
+
+  // Manual check of one code: read-only; in mock mode no invented data.
+  await page.getByLabel('Product-UID').fill('flat_500x700-mm-20x28-inch_200-gsm-80lb-uncoated_4-0_ver');
+  await page.getByRole('button', { name: 'Controleren', exact: true }).click();
+  await expect(page.getByTestId('handmatige-controle')).toContainText('Product niet opgehaald: Nepmodus');
+  await expect(page.getByTestId('handmatige-controle')).toContainText('flat_500x700-mm-20x28-inch_200-gsm-80lb-uncoated_4-0_ver');
+  await page.getByLabel('Product-UID').fill('geen code!');
+  await page.getByRole('button', { name: 'Controleren', exact: true }).click();
+  await expect(page.getByRole('alert').filter({ hasText: 'Dit lijkt geen product-UID' })).toBeVisible();
   expect(posts).toEqual([]);
 });
 

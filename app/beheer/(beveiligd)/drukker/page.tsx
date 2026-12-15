@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { Fragment } from 'react';
 import { requireAdmin } from '@/lib/admin/auth';
 import { formatEuro } from '@/lib/pricing';
 import { GELATO_PRODUCT_UIDS } from '@/lib/integrations/print/products';
@@ -7,14 +8,16 @@ import {
   PRODUCT_KEYS,
   candidatesFor,
   catalogProvider,
+  SEARCH_METHOD_LABELS,
   checkCode,
   filledCodes,
+  inspectCode,
   isPosterCatalog,
   searchCatalog,
   type CatalogInfo,
   type ProductWithCatalog,
 } from '@/lib/integrations/print-catalog';
-import type { Candidate } from '@/lib/integrations/print-catalog';
+import type { Candidate, CodeInspection, RequestFailure } from '@/lib/integrations/print-catalog';
 
 export const metadata: Metadata = { title: 'Beheer: drukker, productcodes', robots: { index: false } };
 export const dynamic = 'force-dynamic';
@@ -24,12 +27,15 @@ export const dynamic = 'force-dynamic';
  * candidate product UIDs for every key in lib/integrations/print/products.ts (portrait and landscape). Martijn chooses;
  * Claude Code puts the chosen codes in the code in a separate task. Never creates an order.
  * - "Catalogus ophalen" (?ophalen=1): per catalogue the attributes, then a filtered search paged to the end.
+ *   A 4xx on the filtered search falls back to reading every page without filters and filtering in code.
  * - "Ingevulde codes controleren" (?controle=1): per filled-in code the product (dimensions) and the price lookup.
+ * - "Code handmatig controleren" (?code=...): any pasted product UID, same read-only lookups.
+ * Errors show Gelato's response body (max 500 characters) and the request sent, never headers or the key.
  */
 export default async function DrukkerPage({
   searchParams,
 }: {
-  searchParams: Promise<{ ophalen?: string; controle?: string; catalogus?: string | string[] }>;
+  searchParams: Promise<{ ophalen?: string; controle?: string; code?: string; catalogus?: string | string[] }>;
 }) {
   await requireAdmin();
   const sp = await searchParams;
@@ -45,6 +51,8 @@ export default async function DrukkerPage({
   const infos: Record<string, CatalogInfo | null> = Object.fromEntries(searches.map((r) => [r.uid, r.s.catalog]));
 
   const checks = checkNow ? await Promise.all(filledCodes().map((c) => checkCode(provider, c.key, c.productUid))) : [];
+  const manualCode = typeof sp.code === 'string' && sp.code.trim() ? sp.code.slice(0, 300) : null;
+  const inspection = manualCode ? await inspectCode(provider, manualCode) : null;
 
   return (
     <div className="mx-auto max-w-[1300px]">
@@ -129,6 +137,18 @@ export default async function DrukkerPage({
       </section>
 
       <section className="mt-8">
+        <h2 className="text-[22px]">Code handmatig controleren</h2>
+        <form method="get" className="mt-3 flex flex-wrap items-end gap-3">
+          <div className="fld min-w-[min(100%,560px)]">
+            <label htmlFor="code">Product-UID</label>
+            <input id="code" name="code" defaultValue={manualCode ?? ''} placeholder="flat_300x400-mm-12x16-inch_…" maxLength={300} autoComplete="off" spellCheck={false} />
+          </div>
+          <button className="btn btn-sm">Controleren</button>
+        </form>
+        {inspection && <InspectionView i={inspection} />}
+      </section>
+
+      <section className="mt-8">
         <h2 className="text-[22px]">Kandidaten zoeken</h2>
         <form className="mt-3 flex flex-wrap items-end gap-3" method="get">
           <input type="hidden" name="ophalen" value="1" />
@@ -143,16 +163,18 @@ export default async function DrukkerPage({
         </form>
 
         {catalogs && !catalogs.ok && (
-          <p role="alert" className="err mt-4">
+          <div role="alert" className="err mt-4">
             De catalogus kon niet opgehaald worden: {catalogs.error}
-          </p>
+            <FailureView f={catalogs.failure} />
+          </div>
         )}
         {searches.map(
           (r) =>
             (r.s.error || r.s.truncated) && (
-              <p key={r.uid} role="alert" className="err mt-2">
+              <div key={r.uid} role="alert" className="err mt-2" data-fout={r.uid}>
                 {r.uid}: {r.s.error ?? 'veiligheidsgrens bereikt, niet alle pagina’s gelezen.'}
-              </p>
+                <FailureView f={r.s.failure} />
+              </div>
             ),
         )}
 
@@ -160,16 +182,21 @@ export default async function DrukkerPage({
           <>
             <ul className="muted mt-4 text-sm" data-testid="catalogus-aantal">
               {searches.map((r) => (
-                <li key={r.uid}>
-                  {r.uid}: {r.s.products.length} producten in {r.s.pages} {r.s.pages === 1 ? 'pagina' : 'pagina’s'}
-                  {Object.keys(r.s.filters).length > 0 && !r.s.fellBack
-                    ? `, gefilterd op ${Object.entries(r.s.filters)
-                        .map(([k, v]) => `${r.s.catalog?.attributes.find((a) => a.uid === k)?.title || k} (${v.length})`)
-                        .join(' en ')}`
-                    : r.s.fellBack
-                      ? ', filter vond niets: alle producten gelezen'
-                      : ', zonder filter: alle producten gelezen'}
+                <li key={r.uid} data-methode={r.s.method}>
+                  {r.uid}: {r.s.products.length} producten
+                  {r.s.method !== 'filter' && r.s.method !== 'zonder-filter' ? ` (van ${r.s.read} gelezen)` : ''} in {r.s.pages}{' '}
+                  {r.s.pages === 1 ? 'aanvraag' : 'aanvragen'}. Methode: {SEARCH_METHOD_LABELS[r.s.method]}
+                  {Object.keys(r.s.filters).length > 0 &&
+                    `; filter op ${Object.entries(r.s.filters)
+                      .map(([k, v]) => `${r.s.catalog?.attributes.find((a) => a.uid === k)?.title || k} (${v.length})`)
+                      .join(' en ')}`}
                   .
+                  {r.s.filterFailure && (
+                    <details className="mt-1">
+                      <summary>Fout van de zoekopdracht met filters (HTTP {r.s.filterFailure.status ?? 'geen antwoord'})</summary>
+                      <FailureView f={r.s.filterFailure} />
+                    </details>
+                  )}
                 </li>
               ))}
               {searches.length === 0 && <li>Geen catalogus gekozen.</li>}
@@ -230,5 +257,94 @@ function CandidateList({ items }: { items: Candidate[] }) {
         </li>
       ))}
     </ul>
+  );
+}
+
+/** What was sent and what Gelato answered. Built from RequestFailure, which never holds headers or the API key. */
+function FailureView({ f }: { f: RequestFailure | null | undefined }) {
+  if (!f) return null;
+  return (
+    <div className="mt-1 text-[13px]" data-testid="gelato-fout">
+      <div>
+        Verzonden: <code className="break-all">{f.request.method} {f.request.url}</code>
+      </div>
+      {f.request.body != null && <pre className="m-0 overflow-x-auto whitespace-pre-wrap break-all">{JSON.stringify(f.request.body, null, 2)}</pre>}
+      <div>Antwoord van Gelato{f.status !== null ? ` (HTTP ${f.status})` : ''}:</div>
+      <pre className="m-0 overflow-x-auto whitespace-pre-wrap break-all">{f.responseBody || '(leeg)'}</pre>
+    </div>
+  );
+}
+
+const HIGHLIGHT_LABELS: Record<CodeInspection['highlights'][number]['label'], string> = {
+  formaat: 'Formaat',
+  papier: 'Papier',
+  lijstkleur: 'Lijstkleur',
+  assemblage: 'Assemblage',
+  richting: 'Richting',
+};
+
+function InspectionView({ i }: { i: CodeInspection }) {
+  if (i.invalid)
+    return (
+      <p role="alert" className="err mt-3">
+        {i.invalid}
+      </p>
+    );
+  return (
+    <div className="mt-3" data-testid="handmatige-controle">
+      <p>
+        <code className="break-all">{i.productUid}</code>
+      </p>
+      {i.inchWarning && (
+        <p role="alert" className="err">
+          Let op: deze code bevat &ldquo;30x40-inch&rdquo;. Dat is 76 × 102 cm, niet 30 × 40 cm.
+        </p>
+      )}
+      {i.productError ? (
+        <div role="alert" className="err">
+          Product niet opgehaald: {i.productError}
+          <FailureView f={i.productFailure} />
+        </div>
+      ) : (
+        <dl className="mt-2 grid gap-x-4 gap-y-1 text-sm" style={{ gridTemplateColumns: 'max-content 1fr' }}>
+          <dt className="font-semibold">Afmetingen</dt>
+          <dd className="m-0">
+            {i.sizeMm
+              ? `${i.sizeMm.width} × ${i.sizeMm.height} mm`
+              : Object.keys(i.dimensions).length
+                ? Object.entries(i.dimensions).map(([n, d]) => `${n} ${d.value} ${d.unit}`).join(', ')
+                : 'Gelato gaf geen afmetingen.'}
+          </dd>
+          <dt className="font-semibold">Papiergewicht</dt>
+          <dd className="m-0">{i.gsm !== null ? `${i.gsm} gsm` : 'onbekend'}</dd>
+          {i.highlights.map((h) => (
+            <Fragment key={h.attribute}>
+              <dt className="font-semibold">
+                {HIGHLIGHT_LABELS[h.label]}
+              </dt>
+              <dd className="m-0">
+                {h.value} <span className="muted">({h.attribute})</span>
+              </dd>
+            </Fragment>
+          ))}
+          <dt className="font-semibold">Prijs BE (1 stuk)</dt>
+          <dd className="m-0">
+            {i.priceCents !== null ? formatEuro(i.priceCents) : <span className="muted">{i.priceNote}</span>}
+            <FailureView f={i.priceFailure} />
+          </dd>
+          <dt className="font-semibold">Alle attributen</dt>
+          <dd className="m-0 muted">
+            {Object.entries(i.attributes)
+              .map(([k, v]) => `${k}: ${v}`)
+              .join(' · ') || 'geen'}
+          </dd>
+        </dl>
+      )}
+      {i.productError && (
+        <p className="mt-1 text-sm">
+          Prijs BE (1 stuk): {i.priceCents !== null ? formatEuro(i.priceCents) : <span className="muted">{i.priceNote}</span>}
+        </p>
+      )}
+    </div>
   );
 }

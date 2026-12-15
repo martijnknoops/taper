@@ -3,9 +3,9 @@ import { FORMATS, type Format, type Paper } from '@/lib/pricing';
 import { GELATO_PRODUCT_UIDS, GELATO_REFERENCE_COST_BE_CENTS, type ProductKey } from '@/lib/integrations/print/products';
 import { createGelatoCatalog } from './live';
 import { mockCatalogProvider } from './mock';
-import type { AttributeFilters, CatalogInfo, CatalogProduct, CatalogProvider, Dimension } from './types';
+import type { AttributeFilters, CatalogInfo, CatalogProduct, CatalogProvider, Dimension, RequestFailure } from './types';
 
-export type { AttributeFilters, CatalogInfo, CatalogProduct, CatalogProvider, CatalogSummary, PriceRow } from './types';
+export type { AttributeFilters, RequestFailure, CatalogInfo, CatalogProduct, CatalogProvider, CatalogSummary, PriceRow } from './types';
 
 /** Live only with a Gelato key and PRINT_MODE draft or live; otherwise example data (lib/env.ts: no key = mock). */
 export function catalogProvider(): CatalogProvider {
@@ -183,31 +183,87 @@ export function narrowingFilters(catalog: CatalogInfo | null): AttributeFilters 
   return filters;
 }
 
+/**
+ * How the products were read:
+ * - filter: Gelato searched with our filters;
+ * - zonder-filter: the catalogue has no recognisable size/paper attributes, so everything was read;
+ * - zonder-filter-geen-resultaat: the filtered search found nothing, so everything was read and filtered in code;
+ * - zonder-filter-na-fout: the filtered search gave a 4xx, so everything was read and filtered in code.
+ */
+export type SearchMethod = 'filter' | 'zonder-filter' | 'zonder-filter-geen-resultaat' | 'zonder-filter-na-fout';
+
+export const SEARCH_METHOD_LABELS: Record<SearchMethod, string> = {
+  filter: 'zoeken met filters bij Gelato',
+  'zonder-filter': 'alle producten gelezen (geen filter mogelijk)',
+  'zonder-filter-geen-resultaat': 'filter vond niets: alle producten gelezen en in de code gefilterd',
+  'zonder-filter-na-fout': 'filter gaf een fout: alle producten gelezen en in de code gefilterd',
+};
+
 export interface CatalogSearch {
   catalog: CatalogInfo | null;
   filters: AttributeFilters;
   products: CatalogProduct[];
-  /** True when the filtered search found nothing and we fell back to all products. */
-  fellBack: boolean;
+  /** Products read from Gelato before filtering in code (equal to products.length for method 'filter'). */
+  read: number;
+  method: SearchMethod;
   pages: number;
   truncated: boolean;
+  /** Final error, if the catalogue could not be read at all (or only partly). */
   error: string | null;
+  failure: RequestFailure | null;
+  /** The error of the filtered search that made us fall back; shown so the cause can be fixed. */
+  filterFailure: RequestFailure | null;
 }
 
-/** Reads one catalogue: attributes first, then a filtered search; if that finds nothing, every page without filters. */
+/** Same narrowing as the Gelato filter, in code: a product is dropped only when it has the attribute with another value. */
+export function applyFilters(products: CatalogProduct[], filters: AttributeFilters): CatalogProduct[] {
+  return products.filter((p) => Object.entries(filters).every(([k, vs]) => !(k in p.attributes) || vs.includes(p.attributes[k]!)));
+}
+
+/**
+ * Reads one catalogue: attributes first, then a filtered search. If that gives a 4xx or nothing, every page without
+ * filters (limit/offset until the last page), then the same filters applied in code.
+ */
 export async function searchCatalog(provider: CatalogProvider, catalogUid: string): Promise<CatalogSearch> {
   const info = await provider.getCatalog(catalogUid);
   const catalog = info.ok ? info.data : null;
   const filters = narrowingFilters(catalog);
-  let res = await provider.searchProducts(catalogUid, filters);
-  let pages = res.pages;
-  let fellBack = false;
-  if (res.ok && res.data.length === 0 && Object.keys(filters).length) {
-    res = await provider.searchProducts(catalogUid, {});
-    pages += res.pages;
-    fellBack = true;
+  const hasFilters = Object.keys(filters).length > 0;
+  const infoFailure = info.ok ? null : (info.failure ?? null);
+
+  const first = await provider.searchProducts(catalogUid, filters);
+  const status = first.failure?.status ?? null;
+  const clientError = !first.ok && status !== null && status >= 400 && status < 500;
+  const empty = first.ok && first.data.length === 0;
+
+  if (!hasFilters || (!clientError && !empty)) {
+    return {
+      catalog,
+      filters,
+      products: first.data,
+      read: first.data.length,
+      method: hasFilters ? 'filter' : 'zonder-filter',
+      pages: first.pages,
+      truncated: first.truncated,
+      error: first.error ?? (info.ok ? null : info.error),
+      failure: first.failure ?? infoFailure,
+      filterFailure: null,
+    };
   }
-  return { catalog, filters, products: res.data, fellBack, pages, truncated: res.truncated, error: res.error ?? (info.ok ? null : info.error) };
+
+  const all = await provider.searchProducts(catalogUid, {});
+  return {
+    catalog,
+    filters,
+    products: applyFilters(all.data, filters),
+    read: all.data.length,
+    method: clientError ? 'zonder-filter-na-fout' : 'zonder-filter-geen-resultaat',
+    pages: first.pages + all.pages,
+    truncated: all.truncated,
+    error: all.error,
+    failure: all.failure ?? null,
+    filterFailure: first.failure ?? null,
+  };
 }
 
 /* ------------------------------------------------------------------ verification of chosen codes */
@@ -292,4 +348,91 @@ export function filledCodes(): { key: ProductKey; productUid: string }[] {
     const v = GELATO_PRODUCT_UIDS[key];
     return v && v !== 'TODO' ? [{ key, productUid: v }] : [];
   });
+}
+
+/* ------------------------------------------------------------------ manual check of one code */
+
+/** Product UIDs are letters, digits, dots, dashes and underscores; anything else is refused before calling Gelato. */
+export const PRODUCT_UID_RE = /^[A-Za-z0-9._-]{3,200}$/;
+
+export interface CodeInspection {
+  productUid: string;
+  /** Null when the input is not a plausible product UID (then Gelato is not called). */
+  invalid: string | null;
+  inchWarning: boolean;
+  attributes: Record<string, string>;
+  /** Attributes that describe paper, frame colour and assembly, picked by their names as Gelato returns them. */
+  highlights: { label: 'papier' | 'lijstkleur' | 'assemblage' | 'formaat' | 'richting'; attribute: string; value: string }[];
+  gsm: number | null;
+  sizeMm: { width: number; height: number } | null;
+  dimensions: Record<string, Dimension>;
+  productError: string | null;
+  productFailure: RequestFailure | null;
+  priceCents: number | null;
+  priceNote: string | null;
+  priceFailure: RequestFailure | null;
+}
+
+const HIGHLIGHTS: [CodeInspection['highlights'][number]['label'], RegExp][] = [
+  ['formaat', /format|size/i],
+  ['papier', /paper|coating|substrate/i],
+  ['lijstkleur', /frame.*colou?r|colou?r/i],
+  ['assemblage', /assembl|hang|mount/i],
+  ['richting', /orientation/i],
+];
+
+/** Read-only look at any product UID: product details and the BE price. Never creates an order. */
+export async function inspectCode(provider: CatalogProvider, raw: string): Promise<CodeInspection> {
+  const productUid = raw.trim();
+  const out: CodeInspection = {
+    productUid,
+    invalid: null,
+    inchWarning: INCH_TRAP.test(productUid),
+    attributes: {},
+    highlights: [],
+    gsm: null,
+    sizeMm: null,
+    dimensions: {},
+    productError: null,
+    productFailure: null,
+    priceCents: null,
+    priceNote: null,
+    priceFailure: null,
+  };
+  if (!PRODUCT_UID_RE.test(productUid)) {
+    out.invalid = 'Dit lijkt geen product-UID (alleen letters, cijfers, punt, streepje en liggend streepje).';
+    return out;
+  }
+  const [prod, prices] = await Promise.all([provider.getProduct(productUid), provider.getPrices(productUid, 'BE', 'EUR')]);
+  if (!prod.ok || !prod.data) {
+    out.productError = prod.error ?? 'Onbekend product.';
+    out.productFailure = prod.failure ?? null;
+  } else {
+    out.attributes = prod.data.attributes;
+    out.dimensions = prod.data.dimensions ?? {};
+    for (const [label, re] of HIGHLIGHTS) {
+      for (const [k, v] of Object.entries(prod.data.attributes)) {
+        if (re.test(k) && !out.highlights.some((h) => h.attribute === k)) out.highlights.push({ label, attribute: k, value: v });
+      }
+    }
+    out.gsm = paperGsm(
+      Object.entries(prod.data.attributes).map(([k, v]) => ({ attributeUid: k, attributeTitle: k, valueUid: v, valueTitle: v })),
+      productUid,
+    );
+    if (Object.values(prod.data.attributes).some((v) => INCH_TRAP.test(v))) out.inchWarning = true;
+    const w = dim(prod.data.dimensions, /^width$/i);
+    const h = dim(prod.data.dimensions, /^height$/i);
+    const wm = w && toMm(w);
+    const hm = h && toMm(h);
+    if (wm != null && hm != null) out.sizeMm = { width: Math.round(wm * 10) / 10, height: Math.round(hm * 10) / 10 };
+  }
+  if (!prices.ok) {
+    out.priceNote = `Prijs niet opgehaald: ${prices.error}`;
+    out.priceFailure = prices.failure ?? null;
+  } else {
+    const row = prices.data.find((r) => r.quantity === 1 && (!r.country || r.country === 'BE') && r.currency.toUpperCase() === 'EUR');
+    if (row) out.priceCents = Math.round(row.price * 100);
+    else out.priceNote = 'Gelato gaf geen prijs voor 1 stuk in EUR voor België.';
+  }
+  return out;
 }

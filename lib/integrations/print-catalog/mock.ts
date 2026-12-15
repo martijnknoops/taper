@@ -56,11 +56,13 @@ const CATALOGS: Record<string, CatalogInfo> = {
   },
   canvas: { catalogUid: 'canvas', title: 'Canvas (voorbeeld)', attributes: [] },
 };
+/** Same as "posters", but every search with filters answers HTTP 400: shows the fallback in mock mode. */
+CATALOGS['voorbeeld-filterfout'] = { ...CATALOGS.posters!, catalogUid: 'voorbeeld-filterfout', title: 'Filterfout (voorbeeld)' };
 
 const short = (uid: string) => uid.replace(/^voorbeeld-/, '');
 
 function products(catalogUid: string): CatalogProduct[] {
-  if (catalogUid === 'posters')
+  if (catalogUid === 'posters' || catalogUid === 'voorbeeld-filterfout')
     return SIZES.flatMap((s) =>
       PAPERS.flatMap((p) =>
         ORIENTATIONS.map((o) => ({
@@ -96,6 +98,17 @@ export const mockCatalogProvider: CatalogProvider = {
     return { ok: true, data: CATALOGS[catalogUid] ?? null, error: null };
   },
   async searchProducts(catalogUid, filters) {
+    if (catalogUid === 'voorbeeld-filterfout' && Object.keys(filters).length) {
+      const responseBody = '{"message":"voorbeeld: attributeFilters niet aanvaard"}';
+      return {
+        ok: false,
+        data: [],
+        error: 'Gelato antwoordde HTTP 400',
+        failure: { status: 400, responseBody, request: { method: 'POST', url: `voorbeeld://catalogs/${catalogUid}/products:search`, body: { attributeFilters: filters, limit: 100, offset: 0 } } },
+        pages: 1,
+        truncated: false,
+      };
+    }
     const data = products(catalogUid).filter((p) => Object.entries(filters).every(([k, vs]) => vs.includes(p.attributes[k] ?? '')));
     return { ok: true, data, error: null, pages: 1, truncated: false };
   },

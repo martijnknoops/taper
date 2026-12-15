@@ -584,3 +584,15 @@ waarschuwing bij "30x40-inch") en `GET /v3/products/{uid}/prices?country=BE&curr
 bestelling). De referentieprijzen (inkoop, product zonder verzending, BE) staan als `GELATO_REFERENCE_COST_BE_CENTS` in
 `lib/integrations/print/products.ts`: het zijn geen verkoopprijzen, die blijven alleen in `lib/pricing.ts`. In nepmodus
 toont de controle geen verzonnen maten of prijzen.
+
+**2026-12-16: Zoeken in de Gelato-catalogus met pagina's van 100, met terugval zonder filters bij een 4xx.** Op de preview
+gaf elke zoekopdracht HTTP 400. Verschil met de versie die wel werkte: `limit` 500 in plaats van 100 (500 kwam uit een
+zoekfragment van de docs). We gaan terug naar 100, wat bewezen werkt. Geeft de zoekopdracht met filters toch een 4xx (of
+vindt ze niets), dan leest de pagina dezelfde catalogus zonder filters, pagina per pagina tot de laatste, en past
+dezelfde filters in de code toe. De gebruikte methode staat per catalogus op het scherm. Bij een 5xx of time-out valt de
+pagina niet terug: bij een storing geen extra reeks aanvragen. Bij elke fout toont de pagina het antwoord van Gelato
+(ingekort tot 500 tekens; de sleutel zou gemaskeerd worden mocht Gelato hem ooit terugsturen) en de verzonden aanvraag
+(methode, URL, body), nooit headers. Nieuw: "Code handmatig controleren" voor één geplakte product-UID (alleen GET:
+product en BE-prijs); invoer die geen product-UID kan zijn, wordt geweigerd zonder Gelato te bellen.
+Let op: zonder filters kan een grote catalogus veel aanvragen vragen (100 per aanvraag). Duurt dat te lang voor de
+functie op Vercel, dan zie je een time-out; de foutdetails tonen dan welke aanvraag het was.

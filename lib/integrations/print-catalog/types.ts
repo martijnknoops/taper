@@ -37,11 +37,20 @@ export interface PriceRow {
   country: string | null;
 }
 
+/** What was sent and what Gelato answered, for display on the admin page. Never headers or the API key. */
+export interface RequestFailure {
+  status: number | null;
+  /** Response body, cut to 500 characters, with the key masked should it ever be echoed. */
+  responseBody: string;
+  request: { method: 'GET' | 'POST'; url: string; body: unknown };
+}
+
 export interface CatalogResult<T> {
   ok: boolean;
   data: T;
   /** Never contains the API key. */
   error: string | null;
+  failure?: RequestFailure | null;
 }
 
 /** attributeUid → allowed value UIDs, the shape of Gelato's attributeFilters. */

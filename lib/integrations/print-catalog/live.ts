@@ -1,4 +1,4 @@
-import type { CatalogAttribute, CatalogInfo, CatalogProduct, CatalogProvider, CatalogSummary, Dimension, PriceRow } from './types';
+import type { CatalogAttribute, RequestFailure, CatalogInfo, CatalogProduct, CatalogProvider, CatalogSummary, Dimension, PriceRow } from './types';
 
 /**
  * Gelato Product API v3, read-only, header X-API-KEY (same key as the order API). Only GET calls and the product
@@ -10,7 +10,7 @@ import type { CatalogAttribute, CatalogInfo, CatalogProduct, CatalogProvider, Ca
  * - Get catalog:     GET  /v3/catalogs/{catalogUid}                      https://dashboard.gelato.com/docs/products/catalog/get/
  *                    → productAttributes[{ productAttributeUid, title, values[{ productAttributeValueUid, title }] }]
  * - Search products: POST /v3/catalogs/{catalogUid}/products:search      https://dashboard.gelato.com/docs/products/product/search/
- *                    body { attributeFilters: { <productAttributeUid>: [<valueUid>, ...] }, limit (max 500), offset }
+ *                    body { attributeFilters: { <productAttributeUid>: [<valueUid>, ...] }, limit, offset }
  *                    → { products: [{ productUid, attributes, dimensions: { Width: { value, measureUnit }, ... } }] }
  * - Get product:     GET  /v3/products/{productUid}                      https://dashboard.gelato.com/docs/products/product/get/
  * - Product prices:  GET  /v3/products/{productUid}/prices?country=&currency=   https://dashboard.gelato.com/docs/products/prices/
@@ -19,24 +19,36 @@ import type { CatalogAttribute, CatalogInfo, CatalogProduct, CatalogProvider, Ca
  */
 export const GELATO_PRODUCT_API = 'https://product.gelatoapis.com/v3';
 const TIMEOUT_MS = 15_000;
-/** Maximum page size according to the search docs. */
-export const SEARCH_PAGE = 500;
-/** Safety cap only (25 000 products); with filters a catalogue needs one or two pages. */
-const MAX_PAGES = 50;
+/**
+ * Page size 100: proven to work against the live API (phase 12). A docs excerpt mentioned 500 as maximum, but on the
+ * preview every search with limit 500 answered HTTP 400 (16 December 2026), so we stay with what works.
+ */
+export const SEARCH_PAGE = 100;
+/** Safety cap only (20 000 products); shown on the page when hit. */
+const MAX_PAGES = 200;
+const BODY_MAX = 500;
 
 export function createGelatoCatalog(apiKey: string, fetcher: typeof fetch = fetch): CatalogProvider {
-  async function call(method: 'GET' | 'POST', path: string, body?: unknown): Promise<{ ok: true; json: unknown } | { ok: false; error: string }> {
+  type Fail = { ok: false; error: string; failure: RequestFailure };
+  const mask = (t: string) => (apiKey ? t.split(apiKey).join('***') : t);
+  async function call(method: 'GET' | 'POST', path: string, body?: unknown): Promise<{ ok: true; json: unknown } | Fail> {
+    const url = `${GELATO_PRODUCT_API}${path}`;
+    const request = { method, url, body: body ?? null };
     try {
-      const res = await fetcher(`${GELATO_PRODUCT_API}${path}`, {
+      const res = await fetcher(url, {
         method,
         headers: { 'X-API-KEY': apiKey, 'Content-Type': 'application/json' },
         body: body ? JSON.stringify(body) : undefined,
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });
-      if (!res.ok) return { ok: false, error: `Gelato antwoordde HTTP ${res.status}` };
+      if (!res.ok) {
+        const text = mask(await res.text().catch(() => '')).slice(0, BODY_MAX);
+        return { ok: false, error: `Gelato antwoordde HTTP ${res.status}`, failure: { status: res.status, responseBody: text, request } };
+      }
       return { ok: true, json: await res.json() };
     } catch (e) {
-      return { ok: false, error: e instanceof Error ? e.message : String(e) };
+      const msg = mask(e instanceof Error ? e.message : String(e));
+      return { ok: false, error: msg, failure: { status: null, responseBody: msg.slice(0, BODY_MAX), request } };
     }
   }
 
@@ -44,12 +56,12 @@ export function createGelatoCatalog(apiKey: string, fetcher: typeof fetch = fetc
     mode: 'live',
     async listCatalogs() {
       const r = await call('GET', '/catalogs');
-      if (!r.ok) return { ok: false, data: [], error: r.error };
+      if (!r.ok) return { ok: false, data: [], error: r.error, failure: r.failure };
       return { ok: true, data: parseCatalogs(r.json), error: null };
     },
     async getCatalog(catalogUid) {
       const r = await call('GET', `/catalogs/${encodeURIComponent(catalogUid)}`);
-      if (!r.ok) return { ok: false, data: null, error: r.error };
+      if (!r.ok) return { ok: false, data: null, error: r.error, failure: r.failure };
       return { ok: true, data: parseCatalog(r.json, catalogUid), error: null };
     },
     async searchProducts(catalogUid, filters) {
@@ -60,7 +72,7 @@ export function createGelatoCatalog(apiKey: string, fetcher: typeof fetch = fetc
           limit: SEARCH_PAGE,
           offset: page * SEARCH_PAGE,
         });
-        if (!r.ok) return { ok: false, data: products, error: r.error, pages: page + 1, truncated: false };
+        if (!r.ok) return { ok: false, data: products, error: r.error, failure: r.failure, pages: page + 1, truncated: false };
         const batch = parseProducts(r.json);
         products.push(...batch);
         if (batch.length < SEARCH_PAGE) return { ok: true, data: products, error: null, pages: page + 1, truncated: false };
@@ -69,14 +81,14 @@ export function createGelatoCatalog(apiKey: string, fetcher: typeof fetch = fetc
     },
     async getProduct(productUid) {
       const r = await call('GET', `/products/${encodeURIComponent(productUid)}`);
-      if (!r.ok) return { ok: false, data: null, error: r.error };
+      if (!r.ok) return { ok: false, data: null, error: r.error, failure: r.failure };
       const [p] = parseProducts({ products: [r.json] });
       return { ok: true, data: p ?? null, error: null };
     },
     async getPrices(productUid, country, currency) {
       const q = new URLSearchParams({ country, currency });
       const r = await call('GET', `/products/${encodeURIComponent(productUid)}/prices?${q}`);
-      if (!r.ok) return { ok: false, data: [], error: r.error };
+      if (!r.ok) return { ok: false, data: [], error: r.error, failure: r.failure };
       return { ok: true, data: parsePrices(r.json), error: null };
     },
   };

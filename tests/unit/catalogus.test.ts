@@ -2,8 +2,10 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   PRODUCT_KEYS,
   candidatesFor,
+  applyFilters,
   checkCode,
   filledCodes,
+  inspectCode,
   narrowingFilters,
   searchCatalog,
   type CatalogInfo,
@@ -90,6 +92,47 @@ describe('kandidaten per Taper-sleutel', () => {
   });
 });
 
+describe('code handmatig controleren (alleen lezen)', () => {
+  it('toont afmetingen, papier, lijstkleur, assemblage, gsm en de BE-prijs', async () => {
+    const calls: string[] = [];
+    const fetcher = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+      calls.push(`${init?.method ?? 'GET'} ${String(url)}`);
+      if (String(url).includes('/prices')) return Response.json([{ country: 'BE', quantity: 1, price: 40.1, currency: 'EUR' }]);
+      return Response.json({
+        productUid: 'framed_poster_x',
+        attributes: { PaperType: '200-gsm-80lb-uncoated', FrameColor: 'black', FrameAssembling: 'ready-to-hang', Orientation: 'ver' },
+        dimensions: { Width: { value: 300, measureUnit: 'mm' }, Height: { value: 400, measureUnit: 'mm' } },
+      });
+    }) as unknown as typeof fetch;
+    const i = await inspectCode(createGelatoCatalog('k', fetcher), '  framed_poster_x ');
+    expect(i.productUid).toBe('framed_poster_x');
+    expect(i.sizeMm).toEqual({ width: 300, height: 400 });
+    expect(i.gsm).toBe(200);
+    expect(i.priceCents).toBe(4010);
+    expect(i.highlights.map((h) => [h.label, h.value])).toEqual([
+      ['papier', '200-gsm-80lb-uncoated'],
+      ['lijstkleur', 'black'],
+      ['assemblage', 'ready-to-hang'],
+      ['richting', 'ver'],
+    ]);
+    expect(calls.every((c) => c.startsWith('GET '))).toBe(true);
+  });
+
+  it('weigert iets wat geen product-UID is, zonder Gelato te bellen', async () => {
+    const fetcher = vi.fn() as unknown as typeof fetch;
+    const i = await inspectCode(createGelatoCatalog('k', fetcher), 'flat_a b/../x');
+    expect(i.invalid).toMatch(/geen product-UID/);
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+
+  it('een 404 toont het antwoord van Gelato', async () => {
+    const fetcher = vi.fn(async () => new Response('{"message":"Product not found"}', { status: 404 })) as unknown as typeof fetch;
+    const i = await inspectCode(createGelatoCatalog('k', fetcher), 'bestaat_niet');
+    expect(i.productError).toBe('Gelato antwoordde HTTP 404');
+    expect(i.productFailure).toMatchObject({ status: 404, responseBody: '{"message":"Product not found"}', request: { method: 'GET', body: null } });
+  });
+});
+
 describe('controle van ingevulde codes (alleen lezen)', () => {
   function fakeProvider(dims: Record<string, unknown> | null, prices: unknown): CatalogProvider {
     const fetcher = vi.fn(async (url: string | URL | Request) => {
@@ -153,12 +196,12 @@ describe('Gelato-catalogus (live client, met een nep-fetch)', () => {
           ],
         });
       const offset = body!.offset as number;
-      const n = offset < 3 * SEARCH_PAGE ? SEARCH_PAGE : 7; // 4 pages: 1507 products
+      const n = offset < 11 * SEARCH_PAGE ? SEARCH_PAGE : 7; // 12 pages: 1107 products, past the old cap of 1000
       return Response.json({ products: Array.from({ length: n }, (_, i) => ({ productUid: `p_${offset + i}`, attributes: { Orientation: 'ver' } })) });
     }) as unknown as typeof fetch;
     const s = await searchCatalog(createGelatoCatalog('sleutel-test', fetcher), 'posters');
-    expect(s.products).toHaveLength(1507);
-    expect(s.pages).toBe(4);
+    expect(s.products).toHaveLength(1107);
+    expect(s.pages).toBe(12);
     expect(s.truncated).toBe(false);
     expect(s.filters).toEqual({ PaperFormat: ['300x400-mm-12x16-inch'], PaperType: ['200-gsm-80lb-uncoated'] });
     expect(calls[1]).toMatchObject({ method: 'POST', body: { attributeFilters: s.filters, limit: SEARCH_PAGE, offset: 0 } });
@@ -175,12 +218,98 @@ describe('Gelato-catalogus (live client, met een nep-fetch)', () => {
       return Response.json({ products: Object.keys(body.attributeFilters).length ? [] : [{ productUid: 'a', attributes: {} }] });
     }) as unknown as typeof fetch;
     const s = await searchCatalog(createGelatoCatalog('k', fetcher), 'c');
-    expect(s.fellBack).toBe(true);
+    expect(s.method).toBe('zonder-filter-geen-resultaat');
     expect(s.products).toHaveLength(1);
     expect(bodies).toEqual([
       { attributeFilters: { Size: ['500x700-mm'] }, limit: SEARCH_PAGE, offset: 0 },
       { attributeFilters: {}, limit: SEARCH_PAGE, offset: 0 },
     ]);
+  });
+
+  it('een 400 op de zoekopdracht met filters: alles zonder filter, pagina per pagina, daarna in de code gefilterd', async () => {
+    const bodies: Record<string, unknown>[] = [];
+    const fetcher = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+      if (!init?.body)
+        return Response.json({
+          productAttributes: [
+            { productAttributeUid: 'PaperFormat', values: [{ productAttributeValueUid: '300x400-mm-12x16-inch' }, { productAttributeValueUid: '210x297-mm-a4' }] },
+          ],
+        });
+      const body = JSON.parse(String(init.body));
+      bodies.push(body);
+      if (Object.keys(body.attributeFilters).length)
+        return new Response(JSON.stringify({ code: 'invalid_argument', message: 'x'.repeat(800), echo: 'sleutel-geheim' }), { status: 400 });
+      const offset = body.offset as number;
+      const n = offset < 2 * SEARCH_PAGE ? SEARCH_PAGE : 3; // 3 pages, 203 products
+      return Response.json({
+        products: Array.from({ length: n }, (_, i) => ({ productUid: `p_${offset + i}`, attributes: { PaperFormat: (offset + i) % 2 ? '210x297-mm-a4' : '300x400-mm-12x16-inch' } })),
+      });
+    }) as unknown as typeof fetch;
+    const s = await searchCatalog(createGelatoCatalog('sleutel-geheim', fetcher), 'posters');
+    expect(s.method).toBe('zonder-filter-na-fout');
+    expect(s.read).toBe(203);
+    expect(s.products).toHaveLength(102);
+    expect(s.products.every((p) => p.attributes.PaperFormat === '300x400-mm-12x16-inch')).toBe(true);
+    expect(s.error).toBeNull();
+    expect(s.pages).toBe(4);
+    expect(bodies.map((b) => [Object.keys(b.attributeFilters as object).length, b.limit, b.offset])).toEqual([
+      [1, SEARCH_PAGE, 0],
+      [0, SEARCH_PAGE, 0],
+      [0, SEARCH_PAGE, SEARCH_PAGE],
+      [0, SEARCH_PAGE, 2 * SEARCH_PAGE],
+    ]);
+    // What was sent and what Gelato said, without headers or the key.
+    const f = s.filterFailure!;
+    expect(f.status).toBe(400);
+    expect(f.request).toEqual({
+      method: 'POST',
+      url: `${GELATO_PRODUCT_API}/catalogs/posters/products:search`,
+      body: { attributeFilters: { PaperFormat: ['300x400-mm-12x16-inch'] }, limit: SEARCH_PAGE, offset: 0 },
+    });
+    expect(f.responseBody).toHaveLength(500);
+    expect(f.responseBody).toContain('invalid_argument');
+    expect(JSON.stringify(s)).not.toContain('sleutel-geheim');
+    expect(JSON.stringify(s)).not.toMatch(/X-API-KEY/i);
+  });
+
+  it('een 400 zonder filters: de fout met verzonden aanvraag en antwoord, geen tweede poging', async () => {
+    const fetcher = vi.fn(async (url: string | URL | Request, init?: RequestInit) =>
+      init?.body ? new Response('{"message":"limit too high"}', { status: 400 }) : Response.json({ productAttributes: [] }),
+    ) as unknown as typeof fetch;
+    const s = await searchCatalog(createGelatoCatalog('k', fetcher), 'canvas');
+    expect(s.method).toBe('zonder-filter');
+    expect(s.error).toBe('Gelato antwoordde HTTP 400');
+    expect(s.failure).toMatchObject({ status: 400, responseBody: '{"message":"limit too high"}', request: { method: 'POST' } });
+    expect(fetcher).toHaveBeenCalledTimes(2); // catalogue + one search
+  });
+
+  it('een 5xx of time-out op de filter valt niet terug (geen extra aanvragen bij een storing)', async () => {
+    const fetcher = vi.fn(async (url: string | URL | Request, init?: RequestInit) =>
+      init?.body ? new Response('kapot', { status: 503 }) : Response.json({ productAttributes: [{ productAttributeUid: 'S', values: [{ productAttributeValueUid: '500x700-mm' }] }] }),
+    ) as unknown as typeof fetch;
+    const s = await searchCatalog(createGelatoCatalog('k', fetcher), 'c');
+    expect(s.method).toBe('filter');
+    expect(s.failure?.status).toBe(503);
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  });
+
+  it('in nepmodus toont de voorbeeldcatalogus met filterfout de terugval', async () => {
+    const s = await searchCatalog(mockCatalogProvider, 'voorbeeld-filterfout');
+    expect(s.method).toBe('zonder-filter-na-fout');
+    expect(s.products.length).toBeGreaterThan(0);
+    expect(s.filterFailure?.status).toBe(400);
+  });
+
+  it('applyFilters laat producten zonder het attribuut staan', () => {
+    const r = applyFilters(
+      [
+        { productUid: 'a', attributes: { F: 'x' } },
+        { productUid: 'b', attributes: { F: 'y' } },
+        { productUid: 'c', attributes: {} },
+      ],
+      { F: ['x'] },
+    );
+    expect(r.map((p) => p.productUid)).toEqual(['a', 'c']);
   });
 
   it('product en prijs: alleen GET, prijs met land en munt in de query', async () => {
