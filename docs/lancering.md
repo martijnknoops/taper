@@ -191,6 +191,7 @@ Op de site staan deze als gele "[in te vullen: …]"; in de code als `<Todo>` of
 | Garmin: exacte naam van de knop voor het originele bestand | `app/(site)/je-route-exporteren/page.tsx` (zelf even nakijken in Garmin Connect) |
 | Sfeerfoto's (poster aan de muur), minstens 2000 px breed, naam `home-…`, `zone2-…` of `formaten-…` (fase 13) | `public/sfeer/origineel/`, daarna `npm run sfeer` (uitleg in `public/sfeer/README.md`) |
 | Alt-tekst per sfeerfoto: wat staat erop (fase 13) | `content/sfeer.ts` |
+| TODO: AI-sfeerbeelden vervangen door echte foto's van een geprinte poster. | Originelen in `public/sfeer/origineel/`, `npm run sfeer`, daarna in `content/sfeer.ts` `aiGegenereerd: false` zetten (dan verdwijnt het bijschrift "Impressie, gemaakt met AI"). Nu: de zes beelden op `/zone-2` zijn met AI gemaakt (Canva). |
 | Voorbeeldwedstrijden goedkeuren of aanpassen (fase 13) | `content/wedstrijden.ts` (verschijnt op `/wedstrijden`) |
 | Titels en beschrijvingen per pagina nalezen (fase 13) | `lib/page-meta.ts` |
 

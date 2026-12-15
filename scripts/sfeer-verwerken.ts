@@ -75,14 +75,17 @@ export async function processSfeer({ inDir, outDir, base }: { inDir: string; out
   return { manifest: { base, images }, skipped, warnings };
 }
 
-/** Adds a TODO alt text to content/sfeer.ts for every photo that has none yet. Returns the names added. */
+/**
+ * Adds a line to content/sfeer.ts for every photo that has none yet: TODO alt text and aiGegenereerd true (to be safe,
+ * until Martijn says it is a real photo). Returns the names added.
+ */
 export function addMissingAlts(altFile: string, names: string[]): string[] {
   const src = fs.readFileSync(altFile, 'utf8');
   const missing = names.filter((n) => !src.includes(`'${n}':`));
   if (!missing.length) return [];
-  const marker = '  // sfeer:alt-end';
+  const marker = '  // sfeer:end';
   if (!src.includes(marker)) throw new Error(`Markering "${marker.trim()}" niet gevonden in ${altFile}`);
-  const lines = missing.map((n) => `  '${n}': 'TODO(Martijn): beschrijf wat er op deze foto staat',\n`).join('');
+  const lines = missing.map((n) => `  '${n}': { alt: 'TODO(Martijn): beschrijf wat er op deze foto staat', aiGegenereerd: true },\n`).join('');
   fs.writeFileSync(altFile, src.replace(marker, `${lines}${marker}`));
   return missing;
 }
@@ -95,7 +98,8 @@ async function main() {
   for (const i of result.manifest.images) console.log(`✓ ${i.name} (${i.place}, ${i.width} × ${i.height}, breedtes ${i.widths.join(', ')})`);
   for (const s of result.skipped) console.log(`✗ overgeslagen: ${s}`);
   for (const w of result.warnings) console.log(`! ${w}`);
-  if (added.length) console.log(`\nVul de beschrijving (alt-tekst) in voor: ${added.join(', ')} in content/sfeer.ts.`);
+  if (added.length)
+    console.log(`\nVul in content/sfeer.ts de beschrijving (alt) in voor: ${added.join(', ')}. Echte foto? Zet dan aiGegenereerd op false.`);
   if (!result.manifest.images.length) console.log('Geen foto\'s gevonden in public/sfeer/origineel/: de sfeerblokken blijven verborgen.');
 }
 

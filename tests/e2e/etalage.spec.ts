@@ -180,8 +180,11 @@ test('fase 13: sfeerbeelden alleen waar er foto\'s zijn, nooit de testvoorbeelde
   await expect(page.locator('[data-sfeer], [data-testid^="sfeer-"]')).toHaveCount(0);
   // Martijn's six photos in the /zone-2 gallery, in file name order, loaded from the processed files.
   await page.goto('/zone-2');
-  const gallery = page.getByTestId('sfeer-zone2').locator('picture');
+  const gallery = page.getByTestId('sfeer-zone2').locator('[data-sfeer]');
   await expect(gallery).toHaveCount(6);
+  // Made with AI: a visible caption under every photo, not only in the alt text.
+  await expect(page.getByTestId('sfeer-zone2').getByTestId('ai-bijschrift')).toHaveCount(6);
+  await expect(page.getByTestId('sfeer-zone2').getByTestId('ai-bijschrift').first()).toHaveText('Impressie, gemaakt met AI');
   expect(await gallery.evaluateAll((ps) => ps.map((p) => p.getAttribute('data-sfeer')))).toEqual([
     'zone2-1-de-muur',
     'zone2-2-koppenberg',
@@ -190,6 +193,9 @@ test('fase 13: sfeerbeelden alleen waar er foto\'s zijn, nooit de testvoorbeelde
     'zone2-5-vesten-brugge',
     'zone2-6-watersportbaan',
   ]);
+  const caption = page.getByTestId('sfeer-zone2').getByTestId('ai-bijschrift').first();
+  await caption.scrollIntoViewIfNeeded();
+  await expect(caption).toBeVisible();
   const first = gallery.first().locator('img');
   await first.scrollIntoViewIfNeeded();
   await expect.poll(() => first.evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0)).toBe(true);

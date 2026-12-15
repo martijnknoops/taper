@@ -672,3 +672,16 @@ productiebuild.
 markeringen, kilometermarkers, hoogteprofiel, plaats van de titel), formaat en afwerking. De verbergregels staan in
 `components/editor/steps.ts`; een lege stap (Zone 3 aan) verdwijnt en de nummers schuiven op. Elke stap heeft één regel
 uitleg onder de kop.
+
+**2026-12-15: Zichtbaar bijschrift "Impressie, gemaakt met AI" onder AI-sfeerbeelden.** De zes sfeerbeelden op
+`/zone-2` zijn met AI gemaakt in Canva. Bij vijf staat dat in de metadata (`Canva:AI-generation-source="GENERATE_IMAGE"`).
+Bij `zone2-5-vesten-brugge` staat het er niet, maar het geldt ook voor dat beeld tot Martijn anders zegt. Reden: de
+AI-verordening (EU 2024/1689), art. 50(4), geldt sinds 2 augustus 2026. Wie een AI-systeem gebruikt om beelden te maken
+die echt kunnen lijken (hier een poster aan de muur van een herkenbare plek), moet bekendmaken dat ze kunstmatig zijn.
+Een vermelding alleen in de alt-tekst ziet een gewone bezoeker niet. Daarom staat er onder elk beeld een klein maar
+leesbaar bijschrift (de `muted`-kleur, dezelfde als andere kleine tekst, met voldoende contrast in licht en donker).
+Uitvoering: per beeld een veld `aiGegenereerd` in `content/sfeer.ts`. Een nieuw beeld (via `npm run sfeer`) en een beeld
+zonder regel krijgen voor de zekerheid `true`; alleen een echte foto zet Martijn op `false`. Een unittest controleert
+dat elk beeld met `true` het bijschrift toont. Het bijschrift is ook eerlijk tegenover klanten: de beelden tonen geen
+echte geprinte Taper-poster. Ze worden vervangen door echte foto's (TODO in `docs/lancering.md`).
+Alternatief: geen AI-beelden gebruiken tot er echte foto's zijn (strikter, maar dan geen galerij).

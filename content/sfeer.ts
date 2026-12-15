@@ -1,18 +1,29 @@
 /**
- * Alt texts of the mood photos (public/sfeer/), one per photo, by file name without extension.
+ * Per mood photo (public/sfeer/), by file name without extension:
+ * - `alt`: what is on the photo, one short sentence.
+ *   TODO(Martijn): fill these in, e.g. "Poster van 50 × 70 cm in een zwarte lijst boven een zetel". Only you know
+ *   what is on the photo, so they are not filled in for you. While a text starts with "TODO", the photo is shown
+ *   without a description (alt=""). The open TODOs are listed in docs/lancering.md ("In te vullen door Martijn").
+ * - `aiGegenereerd`: true = made with AI. The site then shows the visible caption "Impressie, gemaakt met AI" under the
+ *   photo (AI Act art. 50(4), see docs/beslissingen.md, 2026-12-15). Only set it to false for a real photo.
  *
- * TODO(Martijn): describe per photo in one short sentence what is on it, e.g. "Poster van 50 × 70 cm in een zwarte
- * lijst boven een zetel". Only you know what is on the photo, so these are not filled in for you. `npm run sfeer` adds
- * a TODO line here for every new photo; while a text starts with "TODO", the photo is shown without a description
- * (alt=""). The open TODOs are listed in docs/lancering.md ("In te vullen door Martijn").
+ * `npm run sfeer` adds a line for every new photo, with a TODO alt text and `aiGegenereerd: true` (to be safe, until
+ * Martijn says it is a real photo).
  */
-export const SFEER_ALT: Record<string, string> = {
-  // sfeer:alt-start (npm run sfeer adds new photos above the end marker)
-  'zone2-1-de-muur': 'TODO(Martijn): beschrijf wat er op deze foto staat',
-  'zone2-2-koppenberg': 'TODO(Martijn): beschrijf wat er op deze foto staat',
-  'zone2-3-oude-kwaremont': 'TODO(Martijn): beschrijf wat er op deze foto staat',
-  'zone2-4-scheldekaaien': 'TODO(Martijn): beschrijf wat er op deze foto staat',
-  'zone2-5-vesten-brugge': 'TODO(Martijn): beschrijf wat er op deze foto staat',
-  'zone2-6-watersportbaan': 'TODO(Martijn): beschrijf wat er op deze foto staat',
-  // sfeer:alt-end
+export interface SfeerInfo {
+  alt: string;
+  aiGegenereerd: boolean;
+}
+
+export const SFEER: Record<string, SfeerInfo> = {
+  // sfeer:start (npm run sfeer adds new photos above the end marker)
+  // The six photos of 15 December 2026 were made with AI in Canva (five say so in their metadata; vesten-brugge too,
+  // until Martijn says otherwise).
+  'zone2-1-de-muur': { alt: 'TODO(Martijn): beschrijf wat er op deze foto staat', aiGegenereerd: true },
+  'zone2-2-koppenberg': { alt: 'TODO(Martijn): beschrijf wat er op deze foto staat', aiGegenereerd: true },
+  'zone2-3-oude-kwaremont': { alt: 'TODO(Martijn): beschrijf wat er op deze foto staat', aiGegenereerd: true },
+  'zone2-4-scheldekaaien': { alt: 'TODO(Martijn): beschrijf wat er op deze foto staat', aiGegenereerd: true },
+  'zone2-5-vesten-brugge': { alt: 'TODO(Martijn): beschrijf wat er op deze foto staat', aiGegenereerd: true },
+  'zone2-6-watersportbaan': { alt: 'TODO(Martijn): beschrijf wat er op deze foto staat', aiGegenereerd: true },
+  // sfeer:end
 };

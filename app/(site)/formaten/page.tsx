@@ -36,9 +36,9 @@ export default function FormatenPage() {
         <PriceTable />
 
         {wall && (
-          <figure className="m-0 mt-8" data-testid="sfeer-formaten">
+          <div className="mt-8" data-testid="sfeer-formaten">
             <SfeerBeeld image={wall} sizes="(min-width: 960px) 900px, 92vw" className="rounded-2xl" />
-          </figure>
+          </div>
         )}
 
         <div className="mt-10 grid gap-5 md:grid-cols-2">

@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import manifest from '@/content/sfeer-beelden.json';
-import { SFEER_ALT } from '@/content/sfeer';
+import { SFEER } from '@/content/sfeer';
 
 /**
  * Mood photos (posters on a wall), phase 13. Martijn puts the originals in public/sfeer/origineel/ (not in Git) and
@@ -53,19 +53,30 @@ export function sfeerManifest(): SfeerManifest {
   return activeManifest();
 }
 
+/** Caption under every photo made with AI (AI Act art. 50(4); docs/beslissingen.md). */
+export const AI_CAPTION = 'Impressie, gemaakt met AI';
+
+export type ShownSfeerImage = SfeerImage & { base: string; alt: string; aiGegenereerd: boolean };
+
 /** The photos for one place, in file name order, at most MAX_PER_PLACE. */
-export function sfeerImages(place: SfeerPlace, m: SfeerManifest = activeManifest()): (SfeerImage & { base: string; alt: string })[] {
+
+export function sfeerImages(place: SfeerPlace, m: SfeerManifest = activeManifest()): ShownSfeerImage[] {
   return m.images
     .filter((i) => i.place === place)
     .sort((a, b) => a.name.localeCompare(b.name))
     .slice(0, MAX_PER_PLACE[place])
-    .map((i) => ({ ...i, base: m.base, alt: altText(i.name) }));
+    .map((i) => ({ ...i, base: m.base, alt: altText(i.name), aiGegenereerd: isAiGenerated(i.name) }));
 }
 
 /** Alt text from content/sfeer.ts. While it is still a TODO the photo counts as decorative (alt=""). */
 export function altText(name: string): string {
-  const alt = SFEER_ALT[name]?.trim() ?? '';
+  const alt = SFEER[name]?.alt.trim() ?? '';
   return alt.startsWith('TODO') ? '' : alt;
+}
+
+/** Made with AI? A photo without a line in content/sfeer.ts counts as AI-made: better a caption too many than one too few. */
+export function isAiGenerated(name: string): boolean {
+  return SFEER[name]?.aiGegenereerd ?? true;
 }
 
 /** File for a requested width: the smallest generated width that is at least as wide, else the widest. */

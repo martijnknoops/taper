@@ -13,9 +13,12 @@ import { faqPageJsonLd, jsonLdString, organizationJsonLd, schemaPrice, shortFact
 import { llmsText } from '@/lib/llms';
 import sitemap from '@/app/sitemap';
 import robots from '@/app/robots';
-import { MAX_PER_PLACE, altText, fileForWidth, placeFromName, sfeerImages, type SfeerManifest } from '@/lib/sfeer';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { AI_CAPTION, MAX_PER_PLACE, PLACES, altText, fileForWidth, isAiGenerated, placeFromName, sfeerImages, type SfeerManifest } from '@/lib/sfeer';
+import { SfeerBeeld } from '@/components/site/Sfeer';
 import manifest from '@/content/sfeer-beelden.json';
-import { SFEER_ALT } from '@/content/sfeer';
+import { SFEER } from '@/content/sfeer';
 import { addMissingAlts, cleanName, processSfeer } from '@/scripts/sfeer-verwerken';
 import { editorSteps, visibleOptions } from '@/components/editor/steps';
 import { EXAMPLE_RACES } from '@/content/wedstrijden';
@@ -231,9 +234,30 @@ describe('fase 13 C: sfeerbeelden', () => {
 
   it('sfeerbeelden: elk beeld in de lijst heeft een regel in content/sfeer.ts; een TODO wordt alt="" (nooit de TODO-tekst)', () => {
     for (const i of (manifest as SfeerManifest).images) {
-      expect(SFEER_ALT[i.name], `regel voor ${i.name} in content/sfeer.ts`).toBeTruthy();
+      expect(SFEER[i.name], `regel voor ${i.name} in content/sfeer.ts`).toBeDefined();
       expect(altText(i.name)).not.toMatch(/TODO/);
     }
+  });
+
+  it('AI-beelden: de zes beelden van 15 december staan op aiGegenereerd; elk AI-beeld toont het zichtbare bijschrift', () => {
+    const m = manifest as SfeerManifest;
+    for (const n of ['zone2-1-de-muur', 'zone2-2-koppenberg', 'zone2-3-oude-kwaremont', 'zone2-4-scheldekaaien', 'zone2-5-vesten-brugge', 'zone2-6-watersportbaan'])
+      expect(SFEER[n]?.aiGegenereerd, n).toBe(true);
+    const shown = PLACES.flatMap((p) => sfeerImages(p, m));
+    expect(shown.length).toBe(m.images.length);
+    for (const i of shown) {
+      expect(i.aiGegenereerd, i.name).toBe(SFEER[i.name]!.aiGegenereerd);
+      const html = renderToStaticMarkup(createElement(SfeerBeeld, { image: i, sizes: '100vw' }));
+      if (i.aiGegenereerd) expect(html, i.name).toContain(`<figcaption class="muted mt-1.5 text-[13px]" data-testid="ai-bijschrift">${AI_CAPTION}</figcaption>`);
+      else expect(html, i.name).not.toContain(AI_CAPTION);
+    }
+    expect(AI_CAPTION).toBe('Impressie, gemaakt met AI');
+  });
+
+  it('AI-vlag: een echte foto (false) krijgt geen bijschrift; een foto zonder regel telt voor de zekerheid als AI', () => {
+    expect(isAiGenerated('bestaat-niet')).toBe(true);
+    const real = { name: 'home-echt', place: 'home' as const, width: 100, height: 100, widths: [100], base: '/sfeer', alt: 'Echte foto', aiGegenereerd: false };
+    expect(renderToStaticMarkup(createElement(SfeerBeeld, { image: real, sizes: '100vw' }))).not.toContain(AI_CAPTION);
   });
 
   it('sfeerbeelden: bestanden van de lijst bestaan, nooit breder dan het origineel; voorbeeldbeelden staan er niet in', () => {
@@ -287,7 +311,7 @@ describe('fase 13 C: sfeerbeelden', () => {
     fs.copyFileSync('content/sfeer.ts', alt);
     expect(addMissingAlts(alt, ['home-woonkamer'])).toEqual(['home-woonkamer']);
     expect(addMissingAlts(alt, ['home-woonkamer'])).toEqual([]);
-    expect(fs.readFileSync(alt, 'utf8')).toContain("'home-woonkamer': 'TODO(Martijn)");
+    expect(fs.readFileSync(alt, 'utf8')).toContain("'home-woonkamer': { alt: 'TODO(Martijn): beschrijf wat er op deze foto staat', aiGegenereerd: true },");
     fs.rmSync(dir, { recursive: true, force: true });
   });
 
