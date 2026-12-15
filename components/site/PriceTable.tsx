@@ -32,7 +32,7 @@ export function PriceTable() {
       </div>
       <p className="muted mt-3 text-sm">
         Voorlopige prijzen voor de Zone 2-collectie, incl. btw en levering in België. Zijdeglanspapier: {formatEuro(PRICES.zijdeglansSurcharge)}{' '}
-        extra. Lijsten in zwart hout, eiken of wit hout.
+        extra. Lijsten in zwart hout, naturel hout of wit hout.
       </p>
       <p className="muted mt-2 text-sm" data-testid="prijzen-nieuw">
         {ZONE3_ENABLED && <>Zone 3 (hoogtelijnen): {zone3Text()}. </>}Meerdere routes op één poster:{' '}

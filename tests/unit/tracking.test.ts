@@ -110,7 +110,7 @@ describe('dataLayer-builders', () => {
         value: 124,
         shipping: 6.95,
         items: [
-          { item_id: 'poster-50x70-eiken-zijdeglans', item_name: 'Poster 50 × 70 cm', item_brand: 'Taper', item_category: 'Poster', item_variant: 'Eiken, zijdeglans', price: 124, quantity: 1 },
+          { item_id: 'poster-50x70-eiken-zijdeglans', item_name: 'Poster 50 × 70 cm', item_brand: 'Taper', item_category: 'Poster', item_variant: 'Naturel hout, zijdeglans', price: 124, quantity: 1 },
         ],
       },
     });

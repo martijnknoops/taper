@@ -1,6 +1,6 @@
 import { env } from '@/lib/env';
 import { FORMATS, type Format, type Paper } from '@/lib/pricing';
-import { GELATO_PRODUCT_UIDS, GELATO_REFERENCE_COST_BE_CENTS, type ProductKey } from '@/lib/integrations/print/products';
+import { GELATO_PRODUCT_UIDS, referenceCostCents, type ProductKey } from '@/lib/integrations/print/products';
 import { createGelatoCatalog } from './live';
 import { mockCatalogProvider } from './mock';
 import type { AttributeFilters, CatalogInfo, CatalogProduct, CatalogProvider, Dimension, RequestFailure } from './types';
@@ -47,8 +47,13 @@ const mmRe = (f: Format) => {
 };
 /** The trap: "30x40-inch" is a 76 × 102 cm product, not 30 × 40 cm. */
 export const INCH_TRAP = /(^|[^0-9])30x40-?inch/i;
-const READY_TO_HANG = /ready[-_ ]?to[-_ ]?hang/i;
-const FRAME_COLOURS: Record<'zwart' | 'wit' | 'eik', string> = { zwart: 'black', wit: 'white', eik: 'wood' };
+/** Ready-to-hang framed posters live in this Gelato catalogue (confirmed by Martijn on the preview, 16 December 2026). */
+export const READY_TO_HANG_CATALOG = 'mounted-framed-posters';
+/** Gelato colour value per Taper frame; eik = natural-wood (customers see "naturel hout"). */
+const FRAME_COLOURS: Record<'zwart' | 'wit' | 'eik', string> = { zwart: 'black', wit: 'white', eik: 'natural wood' };
+/** Products we never propose: not orderable any more, or an aluminium frame. */
+const INACTIVE = /deactivated|deprecated/i;
+const ALUMINIUM = /alumin/i;
 const norm = (s: string) => s.trim().toLowerCase().replace(/[-_]+/g, ' ');
 
 export interface LabelledValue {
@@ -84,7 +89,7 @@ export const CHECK_LABELS: Record<Check, string> = {
   papier: 'papiersoort',
   gewicht: '200 gsm',
   kleur: 'lijstkleur',
-  ophanging: 'Ready-to-hang',
+  ophanging: `Ready-to-hang (catalogus ${READY_TO_HANG_CATALOG})`,
   richting: 'staand/liggend',
 };
 
@@ -96,6 +101,8 @@ export interface Candidate {
   /** Checks this product fails. Empty = exact match. */
   missing: Check[];
   inchTrap: boolean;
+  /** Deactivated/Deprecated or aluminium: never shown. */
+  excluded: boolean;
 }
 
 export type ProductWithCatalog = CatalogProduct & { catalogUid: string };
@@ -124,15 +131,19 @@ function evaluate(key: ProductKey, p: ProductWithCatalog, catalog: CatalogInfo |
   if (k.frame) {
     const colourAttr = values.filter((v) => /colou?r/i.test(`${v.attributeUid} ${v.attributeTitle}`));
     const want = FRAME_COLOURS[k.frame];
-    if (!colourAttr.some((v) => norm(v.valueTitle) === want || norm(v.valueUid) === want)) missing.push('kleur');
-    if (!READY_TO_HANG.test(all)) missing.push('ophanging');
+    const byAttr = colourAttr.some((v) => norm(v.valueTitle) === want || norm(v.valueUid) === want);
+    const byUid = new RegExp(`(^|_)frc_${want.replace(/ /g, '-')}(_|$)`, 'i').test(p.productUid);
+    if (!byAttr && !byUid) missing.push('kleur');
+    if (p.catalogUid !== READY_TO_HANG_CATALOG) missing.push('ophanging');
   }
 
   const orientation = values.find((v) => /orientation/i.test(`${v.attributeUid} ${v.attributeTitle}`));
   const oText = orientation ? valueText(orientation) : p.productUid.match(/_(ver|hor)$/)?.[1] ?? '';
   if (!(k.liggend ? /(^|[^a-z])(hor|landscape)/i.test(oText) : /(^|[^a-z])(ver|portrait)/i.test(oText))) missing.push('richting');
 
-  return { productUid: p.productUid, catalogUid: p.catalogUid, values, gsm, missing, inchTrap: INCH_TRAP.test(all) };
+  const status = values.filter((v) => /status/i.test(`${v.attributeUid} ${v.attributeTitle}`)).map(valueText).join(' ') + ` ${p.status ?? ''}`;
+  const excluded = INACTIVE.test(status) || ALUMINIUM.test(values.map(valueText).join(' ') + ' ' + p.productUid);
+  return { productUid: p.productUid, catalogUid: p.catalogUid, values, gsm, missing, inchTrap: INCH_TRAP.test(all), excluded };
 }
 
 export interface KeyCandidates {
@@ -144,11 +155,12 @@ export interface KeyCandidates {
 
 /**
  * Candidates for one Taper key (lib/integrations/print/products.ts). Only an aid for Martijn: he chooses.
- * Exact = size in mm, frame or not, paper type, 200 gsm, frame colour (Black/White/Wood exactly), Ready-to-hang and
- * orientation all match. A product whose attributes mention "30x40-inch" is never a candidate for 30x40.
+ * Exact = size in mm, frame or not, paper type, 200 gsm, frame colour (black/white/natural-wood exactly), Ready-to-hang
+ * (= catalogue mounted-framed-posters) and orientation all match. Never shown: "30x40-inch", Deactivated/Deprecated
+ * products and aluminium frames.
  */
 export function candidatesFor(key: ProductKey, products: ProductWithCatalog[], catalogs: Record<string, CatalogInfo | null> = {}, maxNear = 4): KeyCandidates {
-  const evaluated = products.map((p) => evaluate(key, p, catalogs[p.catalogUid] ?? null)).filter((c) => !c.inchTrap);
+  const evaluated = products.map((p) => evaluate(key, p, catalogs[p.catalogUid] ?? null)).filter((c) => !c.inchTrap && !c.excluded);
   const byUid = (a: Candidate, b: Candidate) => a.productUid.localeCompare(b.productUid);
   const exact = evaluated.filter((c) => c.missing.length === 0).sort(byUid);
   const near = exact.length
@@ -272,11 +284,21 @@ export interface CodeCheck {
   key: ProductKey;
   productUid: string;
   inchWarning: boolean;
+  /** false = Gelato answered 4xx (unknown code); null = could not tell (mock, time-out, 5xx). */
+  exists: boolean | null;
+  existsNote: string | null;
+  /** ProductStatus as Gelato reports it, or null when absent. */
+  status: string | null;
+  /** True only for "activated". */
+  isActivated: boolean;
   /** Width × height in mm as Gelato reports them, or null. */
   sizeMm: { width: number; height: number } | null;
   sizeNote: string | null;
+  /** Unframed: must be exact. Framed: true when exact, null when Gelato reports the outer frame size. */
   sizeOk: boolean | null;
   orientationOk: boolean | null;
+  /** Framed only: frame and poster size in the code (frs_/pf_) match the format. */
+  sizeInCodeOk: boolean | null;
   referenceCents: number | null;
   gelatoCents: number | null;
   priceNote: string | null;
@@ -296,15 +318,21 @@ const toMm = (d: Dimension) => {
 /** Read-only check of one filled-in code: product details and the price lookup. Never creates an order. */
 export async function checkCode(provider: CatalogProvider, key: ProductKey, productUid: string): Promise<CodeCheck> {
   const k = parseKey(key);
+  const mm = `${FORMATS[k.format].widthMm}x${FORMATS[k.format].heightMm}-mm`;
   const out: CodeCheck = {
     key,
     productUid,
     inchWarning: INCH_TRAP.test(productUid),
+    exists: null,
+    existsNote: null,
+    status: null,
+    isActivated: false,
     sizeMm: null,
     sizeNote: null,
     sizeOk: null,
     orientationOk: null,
-    referenceCents: k.frame === null ? GELATO_REFERENCE_COST_BE_CENTS[`${k.format}-${k.paper}`] : null,
+    sizeInCodeOk: k.frame ? productUid.includes(`frs_${mm}_`) && productUid.includes(`pf_${mm}_`) : null,
+    referenceCents: referenceCostCents(key),
     gelatoCents: null,
     priceNote: null,
     priceDeltaCents: null,
@@ -312,8 +340,16 @@ export async function checkCode(provider: CatalogProvider, key: ProductKey, prod
 
   const [prod, prices] = await Promise.all([provider.getProduct(productUid), provider.getPrices(productUid, 'BE', 'EUR')]);
 
-  if (!prod.ok || !prod.data) out.sizeNote = `Product niet opgehaald: ${prod.error ?? 'onbekend product'}`;
-  else {
+  if (!prod.ok || !prod.data) {
+    const st = prod.failure?.status ?? null;
+    if (st !== null && st >= 400 && st < 500) {
+      out.exists = false;
+      out.existsNote = `Bestaat niet bij Gelato (HTTP ${st}).`;
+    } else out.existsNote = `Niet na te gaan: ${prod.error ?? 'onbekend product'}`;
+  } else {
+    out.exists = true;
+    out.status = prod.data.status ?? null;
+    out.isActivated = (out.status ?? '').trim().toLowerCase() === 'activated';
     if (Object.values(prod.data.attributes).some((v) => INCH_TRAP.test(v))) out.inchWarning = true;
     const w = dim(prod.data.dimensions, /^width$/i);
     const h = dim(prod.data.dimensions, /^height$/i);
@@ -324,8 +360,13 @@ export async function checkCode(provider: CatalogProvider, key: ProductKey, prod
     } else {
       out.sizeMm = { width: Math.round(wm * 10) / 10, height: Math.round(hm * 10) / 10 };
       const { widthMm, heightMm } = FORMATS[k.format];
-      const [a, b] = [out.sizeMm.width, out.sizeMm.height].sort((x, y) => x - y);
-      out.sizeOk = a === widthMm && b === heightMm;
+      const [a = 0, b = 0] = [out.sizeMm.width, out.sizeMm.height].sort((x, y) => x - y);
+      const exact = a === widthMm && b === heightMm;
+      if (exact || !k.frame) out.sizeOk = exact;
+      else {
+        out.sizeOk = a > widthMm && b > heightMm ? null : false;
+        if (out.sizeOk === null) out.sizeNote = 'Buitenmaat van de lijst; het posterformaat staat in de code.';
+      }
       out.orientationOk = out.sizeMm.width === out.sizeMm.height ? null : k.liggend ? out.sizeMm.width > out.sizeMm.height : out.sizeMm.width < out.sizeMm.height;
     }
   }
@@ -340,6 +381,11 @@ export async function checkCode(provider: CatalogProvider, key: ProductKey, prod
     }
   }
   return out;
+}
+
+/** A code is "red" when it does not exist, is not activated, has the wrong size, or warns about inches. */
+export function codeCheckFailed(c: CodeCheck): boolean {
+  return c.exists === false || (c.exists === true && !c.isActivated) || c.sizeOk === false || c.sizeInCodeOk === false || c.inchWarning;
 }
 
 /** The codes that are filled in (not 'TODO'), in key order. */

@@ -10,6 +10,7 @@ import {
   catalogProvider,
   SEARCH_METHOD_LABELS,
   checkCode,
+  codeCheckFailed,
   filledCodes,
   inspectCode,
   isPosterCatalog,
@@ -59,7 +60,7 @@ export default async function DrukkerPage({
       <h1 className="text-[32px]">Drukker: productcodes</h1>
       <p className="mt-2 max-w-[75ch]">
         Hier zoek je in de catalogus van Gelato welke productcode (product-UID) hoort bij elk formaat, papier, lijst en richting van Taper.
-        Overal Premium-papier van 200 gsm, mat of zijdeglans; lijsten altijd Ready-to-hang, in Black, White of Wood. Deze pagina leest
+        Overal Premium-papier van 200 gsm, mat of zijdeglans; lijsten altijd Ready-to-hang (catalogus <code>mounted-framed-posters</code>), in black, white of natural-wood. Deze pagina leest
         alleen: er wordt nooit een bestelling gemaakt. Kies per regel de juiste code en geef je keuze door; Claude Code zet ze daarna in{' '}
         <code>lib/integrations/print/products.ts</code>.
       </p>
@@ -73,13 +74,22 @@ export default async function DrukkerPage({
       <section className="mt-6">
         <h2 className="text-[22px]">Ingevulde codes controleren</h2>
         <p className="muted mt-1 max-w-[75ch] text-sm">
-          Vraagt per ingevulde code bij Gelato de productgegevens (afmetingen in mm) en de prijs voor 1 stuk naar België op. Alleen lezen, geen
-          bestelling. De referentieprijs is de productprijs zonder verzending die je zelf opzocht.
+          Vraagt per ingevulde code (alle 32) bij Gelato op of ze bestaat, de ProductStatus (moet &ldquo;activated&rdquo; zijn), de
+          afmetingen in mm en de prijs voor 1 stuk naar België. Alleen lezen, geen bestelling. De referentieprijs is de productprijs zonder
+          verzending die je zelf opzocht (lijsten: Ready-to-hang; liggend = staand). Een rode regel moet je nakijken.
         </p>
         <form method="get" className="mt-3">
           <input type="hidden" name="controle" value="1" />
           <button className="btn btn-sm">{checkNow ? 'Opnieuw controleren' : 'Ingevulde codes controleren'}</button>
         </form>
+        {checkNow && (
+          <p className="mt-3 text-sm" data-testid="codecontrole-samenvatting">
+            {checks.filter(codeCheckFailed).length === 0
+              ? `Alle ${checks.length} codes: geen problemen gevonden.`
+              : `${checks.filter(codeCheckFailed).length} van ${checks.length} codes moeten nagekeken worden (rood).`}{' '}
+            {checks.filter((c) => c.exists === null).length > 0 && `${checks.filter((c) => c.exists === null).length} konden niet nagegaan worden.`}
+          </p>
+        )}
         {checkNow && (
           <div className="mt-3 overflow-x-auto">
             <table className="tbl" data-testid="codecontrole">
@@ -87,6 +97,8 @@ export default async function DrukkerPage({
                 <tr>
                   <th>Taper-sleutel</th>
                   <th>Code</th>
+                  <th>Bestaat</th>
+                  <th>Status</th>
                   <th>Afmetingen (Gelato)</th>
                   <th>Prijs BE (Gelato)</th>
                   <th>Referentie</th>
@@ -94,8 +106,16 @@ export default async function DrukkerPage({
               </thead>
               <tbody>
                 {checks.map((c) => (
-                  <tr key={c.key} data-sleutel={c.key}>
-                    <td className="whitespace-nowrap font-semibold">{c.key}</td>
+                  <tr
+                    key={c.key}
+                    data-sleutel={c.key}
+                    data-rood={codeCheckFailed(c) ? '1' : '0'}
+                    style={codeCheckFailed(c) ? { background: 'color-mix(in srgb, #c0262d 12%, transparent)' } : undefined}
+                  >
+                    <td className="whitespace-nowrap font-semibold">
+                      {codeCheckFailed(c) && <span className="err">✗ </span>}
+                      {c.key}
+                    </td>
                     <td>
                       <code className="break-all">{c.productUid}</code>
                       {c.inchWarning && (
@@ -103,12 +123,38 @@ export default async function DrukkerPage({
                           Let op: deze code bevat &ldquo;30x40-inch&rdquo;. Dat is 76 × 102 cm, niet 30 × 40 cm.
                         </span>
                       )}
+                      {c.sizeInCodeOk === false && <span className="err block text-[13px]">frs_/pf_ in de code passen niet bij het formaat</span>}
+                    </td>
+                    <td>
+                      {c.exists === true ? (
+                        <span className="font-semibold">ja</span>
+                      ) : c.exists === false ? (
+                        <strong className="err">nee</strong>
+                      ) : (
+                        <span className="muted">?</span>
+                      )}
+                      {c.existsNote && <span className={`block text-[13px] ${c.exists === false ? 'err' : 'muted'}`}>{c.existsNote}</span>}
+                    </td>
+                    <td>
+                      {c.exists !== true ? (
+                        <span className="muted">–</span>
+                      ) : c.isActivated ? (
+                        <span className="font-semibold">{c.status}</span>
+                      ) : (
+                        <strong className="err">{c.status ?? 'niet gevonden'} (moet activated zijn)</strong>
+                      )}
                     </td>
                     <td>
                       {c.sizeMm ? (
                         <>
                           {c.sizeMm.width} × {c.sizeMm.height} mm{' '}
-                          {c.sizeOk ? <span className="font-semibold">klopt</span> : <span className="err">wijkt af van het formaat</span>}
+                          {c.sizeOk === true ? (
+                            <span className="font-semibold">klopt</span>
+                          ) : c.sizeOk === false ? (
+                            <span className="err">wijkt af van het formaat</span>
+                          ) : (
+                            <span className="muted block text-[13px]">{c.sizeNote}</span>
+                          )}
                           {c.orientationOk === false && <span className="err block text-[13px]">breedte/hoogte passen niet bij de richting</span>}
                         </>
                       ) : (

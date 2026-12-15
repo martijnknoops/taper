@@ -5,7 +5,8 @@ import { requireAdmin } from '@/lib/admin/auth';
 import { orderDetail } from '@/lib/admin/queries';
 import { allowedTargets, isPaidStatus, STATUS_LABELS } from '@/lib/orders/status';
 import { payments as paymentProvider } from '@/lib/integrations/payments';
-import { FORMATS, FRAMES, PAPERS, formatEuro, priceBreakdown } from '@/lib/pricing';
+import { FORMATS, PAPERS, formatEuro, priceBreakdown } from '@/lib/pricing';
+import { FRAME_LABELS } from '@/lib/frame-labels';
 import { designSummary, productFor } from '@/lib/poster/product';
 import { NotForSaleError } from '@/lib/pricing';
 import { STYLE_INFO } from '@/lib/poster/render';
@@ -106,7 +107,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
                 <p className="m-0 text-[15px]">
                   &ldquo;{item.posterConfig.texts.title}&rdquo; · <span data-testid="ontwerp">{designSummary(item.posterConfig, STYLE_INFO[item.posterConfig.options.style].label)}</span>
                   <br />
-                  {FORMATS[item.format].label} · {FRAMES[item.frame].label} · {PAPERS[item.paper].label} · {item.quantity}×
+                  {FORMATS[item.format].label} · {FRAME_LABELS[item.frame]} · {PAPERS[item.paper].label} · {item.quantity}×
                   <br />
                   Privacyzone {item.posterConfig.multi ? item.posterConfig.multi.legs.map((l) => `${l.trimmedStartM}/${l.trimmedEndM} m`).join(', ') : `${item.posterConfig.route.trimmedM} m`} · verhaal: {item.posterConfig.storySource}
                 </p>

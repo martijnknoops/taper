@@ -27,6 +27,8 @@ export interface CatalogProduct {
   attributes: Record<string, string>;
   /** Dimension name (as Gelato sends it, e.g. Width, Height) → value + unit. Absent when Gelato sends none. */
   dimensions?: Record<string, Dimension>;
+  /** Product status (e.g. activated, deactivated, deprecated): attribute ProductStatus or a top-level field. */
+  status?: string;
 }
 
 export interface PriceRow {

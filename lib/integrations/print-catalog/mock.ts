@@ -3,8 +3,9 @@ import type { CatalogInfo, CatalogProduct, CatalogProvider } from './types';
 /**
  * Example data for the catalogue page without a Gelato key. INVENTED on purpose and marked as such: every product UID
  * and value UID starts with "voorbeeld" so it can never be mistaken for a real Gelato code. The shape follows the
- * Gelato docs (attribute UID → value UID, with titles in the catalogue). It contains deliberate traps (a 30x40-inch
- * size, 170 gsm paper, "Dark wood", a frame without Ready-to-hang) so the page's checks can be seen working.
+ * Gelato docs (attribute UID → value UID, with titles in the catalogue). Ready-to-hang frames are in the catalogue
+ * "mounted-framed-posters", as at Gelato. Deliberate traps (a 30x40-inch size, 170 gsm paper, "Dark wood", frames
+ * outside the Ready-to-hang catalogue, aluminium, Deactivated) show the page's checks working.
  * Product details and prices are not simulated: the check section shows "not available in mock mode".
  */
 const SIZES = [
@@ -25,12 +26,16 @@ const ORIENTATIONS = [
 const COLOURS = [
   { uid: 'voorbeeld-black', title: 'Black' },
   { uid: 'voorbeeld-white', title: 'White' },
-  { uid: 'voorbeeld-wood', title: 'Wood' },
+  { uid: 'voorbeeld-natural-wood', title: 'Natural wood' },
   { uid: 'voorbeeld-dark-wood', title: 'Dark wood' },
 ];
-const ASSEMBLY = [
-  { uid: 'voorbeeld-ready-to-hang', title: 'Ready-to-hang' },
-  { uid: 'voorbeeld-loose', title: 'Not assembled' },
+const MATERIALS = [
+  { uid: 'voorbeeld-wood', title: 'Wood' },
+  { uid: 'voorbeeld-aluminium', title: 'Aluminium' },
+];
+const STATUSES = [
+  { uid: 'activated', title: 'Activated' },
+  { uid: 'deactivated', title: 'Deactivated' },
 ];
 
 const CATALOGS: Record<string, CatalogInfo> = {
@@ -50,7 +55,18 @@ const CATALOGS: Record<string, CatalogInfo> = {
       { uid: 'VoorbeeldFormaat', title: 'Formaat', values: SIZES },
       { uid: 'VoorbeeldPapier', title: 'Papier', values: PAPERS },
       { uid: 'VoorbeeldFrameColor', title: 'Frame color', values: COLOURS },
-      { uid: 'VoorbeeldAssembly', title: 'Frame assembly', values: ASSEMBLY },
+      { uid: 'VoorbeeldOrientation', title: 'Orientation', values: ORIENTATIONS },
+    ],
+  },
+  'mounted-framed-posters': {
+    catalogUid: 'mounted-framed-posters',
+    title: 'Ready-to-hang ingelijste posters (voorbeeld)',
+    attributes: [
+      { uid: 'VoorbeeldFormaat', title: 'Formaat', values: SIZES },
+      { uid: 'VoorbeeldPapier', title: 'Papier', values: PAPERS },
+      { uid: 'VoorbeeldFrameColor', title: 'Frame color', values: COLOURS },
+      { uid: 'VoorbeeldFrameMaterial', title: 'Frame material', values: MATERIALS },
+      { uid: 'VoorbeeldProductStatus', title: 'Product status', values: STATUSES },
       { uid: 'VoorbeeldOrientation', title: 'Orientation', values: ORIENTATIONS },
     ],
   },
@@ -75,11 +91,31 @@ function products(catalogUid: string): CatalogProduct[] {
     return SIZES.flatMap((s) =>
       PAPERS.flatMap((p) =>
         COLOURS.flatMap((c) =>
-          ASSEMBLY.flatMap((a) =>
-            ORIENTATIONS.map((o) => ({
-              productUid: `voorbeeld_frame_${short(s.uid)}_${short(p.uid)}_${short(c.uid)}_${short(a.uid)}_${o.uid}`,
-              attributes: { VoorbeeldFormaat: s.uid, VoorbeeldPapier: p.uid, VoorbeeldFrameColor: c.uid, VoorbeeldAssembly: a.uid, VoorbeeldOrientation: o.uid },
-            })),
+          ORIENTATIONS.map((o) => ({
+            productUid: `voorbeeld_frame_${short(s.uid)}_${short(p.uid)}_${short(c.uid)}_${o.uid}`,
+            attributes: { VoorbeeldFormaat: s.uid, VoorbeeldPapier: p.uid, VoorbeeldFrameColor: c.uid, VoorbeeldOrientation: o.uid },
+          })),
+        ),
+      ),
+    );
+  if (catalogUid === 'mounted-framed-posters')
+    return SIZES.flatMap((s) =>
+      PAPERS.flatMap((p) =>
+        COLOURS.flatMap((c) =>
+          MATERIALS.flatMap((m) =>
+            STATUSES.flatMap((st) =>
+              ORIENTATIONS.map((o) => ({
+                productUid: `voorbeeld_mounted_${short(s.uid)}_${short(p.uid)}_${short(c.uid)}_${short(m.uid)}_${st.uid}_${o.uid}`,
+                attributes: {
+                  VoorbeeldFormaat: s.uid,
+                  VoorbeeldPapier: p.uid,
+                  VoorbeeldFrameColor: c.uid,
+                  VoorbeeldFrameMaterial: m.uid,
+                  VoorbeeldProductStatus: st.uid,
+                  VoorbeeldOrientation: o.uid,
+                },
+              })),
+            ),
           ),
         ),
       ),

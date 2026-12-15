@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { PriceTable } from '@/components/site/PriceTable';
 import { Todo } from '@/components/site/Todo';
 import { FORMATS, FRAMES, PAPERS, PRICES, formatEuro, type Frame } from '@/lib/pricing';
+import { FRAME_LABELS } from '@/lib/frame-labels';
 import { env } from '@/lib/env';
 
 export const metadata: Metadata = {
@@ -60,7 +61,7 @@ export default function FormatenPage() {
               {frames.map((f) => (
                 <li key={f} className="flex items-center gap-2">
                   <span className="sw" style={{ background: FRAMES[f].colour ?? undefined }} aria-hidden />
-                  {FRAMES[f].label}
+                  {FRAME_LABELS[f]}
                 </li>
               ))}
             </ul>

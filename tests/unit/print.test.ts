@@ -11,6 +11,7 @@ import { demoPosterConfig } from '@/lib/poster/demo-config';
 import { renderPosterPdf } from '@/lib/print/pdf';
 import { NotPaidError, PrintFlowError, confirmDraftOrder, createDraftOrder, generatePrintFile, refreshPrintStatus, simulatePrinterStatus, handlePrinterWebhook } from '@/lib/print/service';
 import { createGelatoPrint } from '@/lib/integrations/print/live';
+import { GELATO_PRODUCT_UIDS } from '@/lib/integrations/print/products';
 import { buildDraftOrderBody } from '@/lib/integrations/print/gelato-body';
 import { createTestOrder } from './helpers';
 
@@ -116,7 +117,7 @@ describe('Gelato dry-run', () => {
       shippingAddress: { firstName: 'Print', lastName: 'Klant', addressLine1: 'Drukstraat 3', city: 'Antwerpen', postCode: '2000', country: 'BE', email: 'print@voorbeeld.test' },
     });
     expect(req.body.items).toHaveLength(1);
-    expect(req.body.items[0]!.productUid).toBe('TODO:30x40-mat-zwart');
+    expect(req.body.items[0]!.productUid).toBe(GELATO_PRODUCT_UIDS['30x40-mat-zwart']);
     expect(req.body.items[0]!.files[0]!.url).toMatch(/\/api\/bestanden\/bestellingen\/.+\.pdf\?exp=\d+&sig=/);
     expect(JSON.stringify(jobs)).not.toMatch(/X-API-KEY/i);
     expect(fetchSpy).not.toHaveBeenCalled();

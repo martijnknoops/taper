@@ -111,11 +111,10 @@ Terugdraaien: er is geen automatische "down"-migratie. Vraag het eerst als er ie
 2. **Beheer → Systeem**: site `winkel`, winkel `test`, betalingen `mock`, mails `mock`, drukker `draft` met sleutel
    "ja", database `postgres`, opslag `live`. Onder "Omgeving en webhooks": Vercel `ja (preview)`, nep-betaalpagina
    `beschikbaar`. **Geen waarschuwingen.**
-3. **Beheer → Drukker: productcodes** → eerst "Ingevulde codes controleren" (de 8 codes zonder lijst: maat in mm en prijs
-   voor België naast je referentieprijs; afwijkingen staan in rood). Daarna "Catalogus ophalen". Kies voor de 24
-   lijst-regels (ook de `…-liggend`-sleutels) de juiste Gelato-code en geef de lijst door. Claude Code zet ze in `lib/integrations/print/products.ts` (aparte opdracht,
-   daarna opnieuw deployen). **Zolang een code `TODO` is, maakt de site voor dat product geen conceptorder** (het beheer
-   toont "Product-UID nog TODO").
+3. **Beheer → Drukker: productcodes** → "Ingevulde codes controleren". Alle 32 codes zijn ingevuld; 22 van de 24
+   lijstcodes zijn volgens hetzelfde patroon samengesteld en nog niet bevestigd. Per regel: bestaat de code, ProductStatus
+   `activated`, afmetingen en prijs naast je referentieprijs. **Elke rode regel nakijken** en de juiste code doorgeven;
+   Claude Code past ze aan (daarna opnieuw deployen).
 
 ### 5. Testscenario met nepbetalingen
 
@@ -244,7 +243,8 @@ Op de site staan deze als gele "[in te vullen: …]"; in de code als `<Todo>` of
 | Punt | Status | Toelichting |
 |---|---|---|
 | `GELATO_API_KEY`, `PRINT_MODE=draft` | ⛔ | Met `draft` kunnen alleen conceptorders gemaakt worden. |
-| Product-UID's invullen in `lib/integrations/print/products.ts` | 🟡 | De 8 zonder lijst zijn ingevuld (15 december); de 24 met lijst nog `TODO`, en zonder UID verstuurt de koppeling niets. Opzoeken in beheer → Drukker: productcodes. |
+| Product-UID's invullen in `lib/integrations/print/products.ts` | 🟡 | Alle 32 ingevuld. Bevestigd: de 8 zonder lijst en 30x40 mat zwart/naturel hout staand. De andere 22 lijstcodes zijn samengesteld: bevestigen met "Ingevulde codes controleren" (geen rode regels). |
+| TODO: Houtsoort van Gelato 'Natural wood' nagaan. | ⛔ | Tot dan heet de lijst voor klanten "naturel hout", nergens "eik". Intern blijven de sleutels `eiken`/`-eik`. Het label staat in `lib/frame-labels.ts`; `FRAMES.eiken.label` in `lib/pricing.ts` zegt nog "Eiken" maar wordt niet meer getoond. |
 | Veldnamen van de API controleren | ⛔ | De API-referentie was vanuit de container niet leesbaar; zie `TODO(fase 8)` in `gelato-body.ts`. |
 | Eén conceptorder maken en bekijken in het Gelato-dashboard | ⛔ | Controleer ook of het PDF zonder waarschuwing aanvaard wordt (PDF/X-4, zie beslissingen). |
 | Webhook instellen met header `X-Taper-Token` = `GELATO_WEBHOOK_SECRET` | ⛔ | URL `https://<domein>/api/webhooks/gelato`. |

@@ -4,9 +4,12 @@ import {
   candidatesFor,
   applyFilters,
   checkCode,
+  codeCheckFailed,
   filledCodes,
   inspectCode,
   narrowingFilters,
+  parseKey,
+  READY_TO_HANG_CATALOG,
   searchCatalog,
   type CatalogInfo,
   type CatalogProvider,
@@ -14,13 +17,13 @@ import {
 } from '@/lib/integrations/print-catalog';
 import { mockCatalogProvider } from '@/lib/integrations/print-catalog/mock';
 import { GELATO_PRODUCT_API, SEARCH_PAGE, createGelatoCatalog, parseCatalog, parseCatalogs, parsePrices, parseProducts } from '@/lib/integrations/print-catalog/live';
-import { GELATO_PRODUCT_UIDS, GELATO_REFERENCE_COST_BE_CENTS } from '@/lib/integrations/print/products';
+import { GELATO_PRODUCT_UIDS, GELATO_REFERENCE_COST_BE_CENTS, referenceCostCents } from '@/lib/integrations/print/products';
 
 /** Phase 12: Gelato catalogue lookup in /beheer (read-only). */
 async function mockData() {
   const all: ProductWithCatalog[] = [];
   const infos: Record<string, CatalogInfo | null> = {};
-  for (const c of ['posters', 'framed-posters']) {
+  for (const c of ['posters', 'framed-posters', 'mounted-framed-posters']) {
     const s = await searchCatalog(mockCatalogProvider, c);
     infos[c] = s.catalog;
     all.push(...s.products.map((p) => ({ ...p, catalogUid: c })));
@@ -43,33 +46,56 @@ describe('kandidaten per Taper-sleutel', () => {
       expect(uid.endsWith(key.endsWith('liggend') ? '_hor' : '_ver'), key).toBe(true);
       if (key.includes('geen-lijst')) expect(uid, key).toContain('voorbeeld_poster_');
       else {
-        expect(uid, key).toContain('_ready-to-hang_');
-        expect(uid, key).toContain(key.includes('-zwart') ? '_black_' : key.includes('-wit') ? '_white_' : '_wood_');
-        expect(uid, key).not.toContain('dark-wood');
+        // Ready-to-hang = the catalogue mounted-framed-posters, wooden, activated.
+        expect(exact[0]!.catalogUid, key).toBe(READY_TO_HANG_CATALOG);
+        expect(uid, key).toContain('_wood_activated_');
+        expect(uid, key).toContain(key.includes('-zwart') ? '_black_' : key.includes('-wit') ? '_white_' : '_natural-wood_');
       }
     }
   });
 
-  it('30x40-inch, A4, 170 gsm, Dark wood en een lijst zonder Ready-to-hang zijn nooit exact', async () => {
+  it('nooit exact: 30x40-inch, A4, 170 gsm, Dark wood, buiten mounted-framed-posters, aluminium, Deactivated', async () => {
     const { all, infos } = await mockData();
     for (const key of PRODUCT_KEYS) {
-      for (const c of candidatesFor(key, all, infos).exact) {
-        expect(c.productUid).not.toMatch(/30x40-inch|210x297|170-gsm|dark-wood|loose/);
+      for (const c of candidatesFor(key, all, infos, 100).exact) {
+        expect(c.productUid).not.toMatch(/30x40-inch|210x297|170-gsm|dark-wood|aluminium|deactivated|voorbeeld_frame_/);
       }
     }
+  });
+
+  it('aluminium en Deactivated/Deprecated worden zelfs als "dichtstbij" nooit getoond', async () => {
+    const { all, infos } = await mockData();
+    const onlyBad = all.filter((p) => /aluminium|deactivated/.test(p.productUid));
+    expect(onlyBad.length).toBeGreaterThan(0);
+    const deprecated = { productUid: 'x_frc_black_ver', catalogUid: READY_TO_HANG_CATALOG, attributes: { ProductStatus: 'deprecated' } };
+    const r = candidatesFor('30x40-mat-zwart', [...onlyBad, deprecated], infos);
+    expect(r.exact).toEqual([]);
+    expect(r.near).toEqual([]);
+  });
+
+  it('een lijst buiten mounted-framed-posters mist "Ready-to-hang"', async () => {
+    const { all, infos } = await mockData();
+    const r = candidatesFor('50x70-mat-eik', all.filter((p) => p.catalogUid !== READY_TO_HANG_CATALOG), infos);
+    expect(r.exact).toHaveLength(0);
+    expect(r.near[0]!.missing).toEqual(['ophanging']);
+    expect(r.near[0]!.productUid).toContain('_natural-wood_');
   });
 
   it('zonder exacte match: de dichtstbijzijnde, met wat ontbreekt', async () => {
     const { all, infos } = await mockData();
-    const withoutWood = all.filter((p) => !p.productUid.includes('_wood_'));
-    const r = candidatesFor('50x70-mat-eik', withoutWood, infos);
+    const r = candidatesFor('50x70-mat-eik', all.filter((p) => !p.productUid.includes('_natural-wood_')), infos);
     expect(r.exact).toHaveLength(0);
-    expect(r.near.length).toBeGreaterThan(0);
     expect(r.near[0]!.missing).toEqual(['kleur']);
   });
 
+  it('kleur eik herkent ook natural-wood in de code zelf (frc_natural-wood)', () => {
+    const p = { productUid: 'frame_and_poster_mounted_product_frs_300x400-mm_frc_natural-wood_frm_wood_pf_300x400-mm_pt_200-gsm-uncoated_ver', catalogUid: READY_TO_HANG_CATALOG, attributes: {} };
+    expect(candidatesFor('30x40-mat-eik', [p]).exact).toHaveLength(1);
+    expect(candidatesFor('30x40-mat-zwart', [p]).exact).toHaveLength(0);
+  });
+
   it('de filters komen uit de catalogusattributen: twee formaten in mm en 200 gsm, nooit inch', async () => {
-    const info = (await mockCatalogProvider.getCatalog('framed-posters')).data;
+    const info = (await mockCatalogProvider.getCatalog('mounted-framed-posters')).data;
     expect(narrowingFilters(info)).toEqual({
       VoorbeeldFormaat: ['voorbeeld-300x400-mm', 'voorbeeld-500x700-mm'],
       VoorbeeldPapier: ['voorbeeld-200-gsm-uncoated', 'voorbeeld-200-gsm-coated-silk'],
@@ -77,18 +103,46 @@ describe('kandidaten per Taper-sleutel', () => {
     expect(narrowingFilters(null)).toEqual({});
   });
 
-  it('de voorbeeldgegevens zijn herkenbaar verzonnen; alleen de 8 codes zonder lijst zijn ingevuld', async () => {
+  it('voorbeeldgegevens herkenbaar verzonnen; alle 32 codes ingevuld volgens het patroon', async () => {
     const { all } = await mockData();
     for (const p of all) expect(p.productUid.startsWith('voorbeeld_')).toBe(true);
     const filled = filledCodes();
-    expect(filled.map((f) => f.key).sort()).toEqual(PRODUCT_KEYS.filter((k) => k.includes('geen-lijst')).sort());
+    expect(filled).toHaveLength(32);
+    const S = { '30x40': '300x400-mm', '50x70': '500x700-mm' } as const;
+    const C = { zwart: 'black', wit: 'white', eik: 'natural-wood' } as const;
+    const P = { mat: '200-gsm-uncoated', zijdeglans: '200-gsm-coated-silk' } as const;
     for (const f of filled) {
-      expect(f.productUid).toMatch(/^flat_(300x400-mm-12x16-inch|500x700-mm-20x28-inch)_200-gsm-80lb-(uncoated|coated-silk)_4-0_(ver|hor)$/);
-      expect(f.productUid.endsWith(f.key.endsWith('liggend') ? '_hor' : '_ver')).toBe(true);
-      expect(f.productUid.includes('coated-silk')).toBe(f.key.includes('zijdeglans'));
-      expect(f.productUid.includes(f.key.startsWith('30x40') ? '300x400-mm' : '500x700-mm')).toBe(true);
+      const k = parseKey(f.key);
+      const o = k.liggend ? 'hor' : 'ver';
+      if (!k.frame) {
+        expect(f.productUid).toMatch(/^flat_(300x400-mm-12x16-inch|500x700-mm-20x28-inch)_200-gsm-80lb-(uncoated|coated-silk)_4-0_(ver|hor)$/);
+        expect(f.productUid.endsWith(`_${o}`)).toBe(true);
+        expect(f.productUid.includes('coated-silk')).toBe(k.paper === 'zijdeglans');
+        expect(f.productUid.includes(S[k.format])).toBe(true);
+      } else {
+        expect(f.productUid, f.key).toBe(
+          `frame_and_poster_mounted_product_frs_${S[k.format]}_frc_${C[k.frame]}_frm_wood_frp_w12xt22-mm_gt_plexiglass__pf_${S[k.format]}_pt_${P[k.paper]}_cl_4-0_ct_none_prt_none_${o}`,
+        );
+      }
     }
-    expect(Object.values(GELATO_PRODUCT_UIDS).filter((v) => v === 'TODO')).toHaveLength(24);
+    // The two codes Martijn confirmed on the preview.
+    expect(GELATO_PRODUCT_UIDS['30x40-mat-zwart']).toBe(
+      'frame_and_poster_mounted_product_frs_300x400-mm_frc_black_frm_wood_frp_w12xt22-mm_gt_plexiglass__pf_300x400-mm_pt_200-gsm-uncoated_cl_4-0_ct_none_prt_none_ver',
+    );
+  });
+
+  it('referentieprijzen: alle 32 sleutels, liggend = staand', () => {
+    for (const key of PRODUCT_KEYS) expect(referenceCostCents(key), key).toBe(referenceCostCents(key.replace(/-liggend$/, '') as typeof key));
+    expect(referenceCostCents('30x40-mat-zwart')).toBe(3161);
+    expect(referenceCostCents('30x40-mat-wit-liggend')).toBe(3161);
+    expect(referenceCostCents('30x40-mat-eik')).toBe(3326);
+    expect(referenceCostCents('50x70-mat-zwart')).toBe(5917);
+    expect(referenceCostCents('50x70-mat-eik')).toBe(6315);
+    expect(referenceCostCents('30x40-zijdeglans-wit')).toBe(3102);
+    expect(referenceCostCents('30x40-zijdeglans-eik')).toBe(3267);
+    expect(referenceCostCents('50x70-zijdeglans-zwart-liggend')).toBe(5845);
+    expect(referenceCostCents('50x70-zijdeglans-eik')).toBe(6244);
+    expect(referenceCostCents('30x40-mat-geen-lijst')).toBe(1231);
   });
 });
 
@@ -134,11 +188,13 @@ describe('code handmatig controleren (alleen lezen)', () => {
 });
 
 describe('controle van ingevulde codes (alleen lezen)', () => {
-  function fakeProvider(dims: Record<string, unknown> | null, prices: unknown): CatalogProvider {
+  function fakeProvider(dims: Record<string, unknown> | null, prices: unknown, status: string | null = 'activated'): CatalogProvider {
     const fetcher = vi.fn(async (url: string | URL | Request) => {
       const u = String(url);
       if (u.includes('/prices')) return Response.json(prices);
-      return Response.json({ productUid: 'x', attributes: { PaperFormat: '300x400-mm-12x16-inch' }, ...(dims ? { dimensions: dims } : {}) });
+      const attributes: Record<string, string> = { PaperFormat: '300x400-mm-12x16-inch' };
+      if (status) attributes.ProductStatus = status;
+      return Response.json({ productUid: 'x', attributes, ...(dims ? { dimensions: dims } : {}) });
     }) as unknown as typeof fetch;
     return createGelatoCatalog('sleutel-test', fetcher);
   }
@@ -149,7 +205,49 @@ describe('controle van ingevulde codes (alleen lezen)', () => {
       { productUid: 'x', country: 'BE', quantity: 2, price: 11.5, currency: 'EUR' },
     ]);
     const c = await checkCode(p, '30x40-mat-geen-lijst', 'flat_300x400-mm-12x16-inch_200-gsm-80lb-uncoated_4-0_ver');
-    expect(c).toMatchObject({ sizeMm: { width: 300, height: 400 }, sizeOk: true, orientationOk: true, inchWarning: false, gelatoCents: 1231, referenceCents: 1231, priceDeltaCents: 0 });
+    expect(c).toMatchObject({
+      exists: true,
+      status: 'activated',
+      isActivated: true,
+      sizeMm: { width: 300, height: 400 },
+      sizeOk: true,
+      orientationOk: true,
+      inchWarning: false,
+      gelatoCents: 1231,
+      referenceCents: 1231,
+      priceDeltaCents: 0,
+    });
+    expect(codeCheckFailed(c)).toBe(false);
+  });
+
+  it('lijstcode: buitenmaat groter dan de poster is geen fout; referentie Ready-to-hang; eik 33,26', async () => {
+    const uid = GELATO_PRODUCT_UIDS['30x40-mat-eik'];
+    const p = fakeProvider({ Width: { value: 324, measureUnit: 'mm' }, Height: { value: 424, measureUnit: 'mm' } }, [{ country: 'BE', quantity: 1, price: 33.26, currency: 'EUR' }]);
+    const c = await checkCode(p, '30x40-mat-eik', uid);
+    expect(c).toMatchObject({ exists: true, isActivated: true, sizeOk: null, sizeInCodeOk: true, referenceCents: 3326, gelatoCents: 3326, priceDeltaCents: 0 });
+    expect(c.sizeNote).toMatch(/Buitenmaat/);
+    expect(codeCheckFailed(c)).toBe(false);
+    const wrong = await checkCode(p, '50x70-mat-eik', uid); // 30x40 code under a 50x70 key
+    expect(wrong.sizeInCodeOk).toBe(false);
+    expect(codeCheckFailed(wrong)).toBe(true);
+  });
+
+  it('niet activated of zonder status: rood', async () => {
+    const dims = { Width: { value: 300, measureUnit: 'mm' }, Height: { value: 400, measureUnit: 'mm' } };
+    for (const status of ['deactivated', 'Deprecated', null]) {
+      const c = await checkCode(fakeProvider(dims, [], status), '30x40-mat-geen-lijst', 'x');
+      expect(c.exists).toBe(true);
+      expect(c.isActivated).toBe(false);
+      expect(codeCheckFailed(c), String(status)).toBe(true);
+    }
+  });
+
+  it('een code die niet bestaat (404): rood, met het antwoord van Gelato', async () => {
+    const fetcher = vi.fn(async () => new Response('{"message":"Product not found"}', { status: 404 })) as unknown as typeof fetch;
+    const c = await checkCode(createGelatoCatalog('k', fetcher), '50x70-zijdeglans-wit-liggend', 'bestaat_niet');
+    expect(c.exists).toBe(false);
+    expect(c.existsNote).toBe('Bestaat niet bij Gelato (HTTP 404).');
+    expect(codeCheckFailed(c)).toBe(true);
   });
 
   it('meldt een afwijkende maat, verkeerde richting en een prijsverschil', async () => {
@@ -158,7 +256,7 @@ describe('controle van ingevulde codes (alleen lezen)', () => {
     expect(c.sizeMm).toEqual({ width: 305, height: 406 });
     expect(c.sizeOk).toBe(false);
     expect(c.orientationOk).toBe(false);
-    expect(c.referenceCents).toBe(GELATO_REFERENCE_COST_BE_CENTS['50x70-zijdeglans']);
+    expect(c.referenceCents).toBe(GELATO_REFERENCE_COST_BE_CENTS['50x70-zijdeglans-geen-lijst']);
     expect(c.priceDeltaCents).toBe(1650 - 1527);
   });
 
@@ -175,7 +273,9 @@ describe('controle van ingevulde codes (alleen lezen)', () => {
     const c = await checkCode(mockCatalogProvider, '30x40-mat-geen-lijst', 'x');
     expect(c.sizeMm).toBeNull();
     expect(c.gelatoCents).toBeNull();
-    expect(c.sizeNote).toMatch(/Nepmodus/);
+    expect(c.exists).toBeNull();
+    expect(c.existsNote).toMatch(/Nepmodus/);
+    expect(codeCheckFailed(c)).toBe(false);
   });
 });
 

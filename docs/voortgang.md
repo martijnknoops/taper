@@ -402,3 +402,22 @@ preview gebeurt zonder Mollie (nepbetalingen). Branch: `fase-12-paginas-ux-testk
 **Open**
 - Op de preview opnieuw "Catalogus ophalen". Werkt het filter nu, dan staat er "zoeken met filters bij Gelato"; zo niet,
   dan staat de foutmelding van Gelato erbij en werkt de terugval.
+
+### Aanvulling 16 december 2026 (2): lijstcodes en "naturel hout"
+
+**Klaar**
+- De 24 lijstcodes staan in `lib/integrations/print/products.ts` (Ready-to-hang, catalogus `mounted-framed-posters`);
+  2 bevestigd, 22 samengesteld en te bevestigen. De 8 codes zonder lijst en `lib/pricing.ts` zijn niet aangeraakt.
+- "Ingevulde codes controleren" gaat alle 32 codes na: bestaat, ProductStatus `activated`, afmetingen, prijs naast de
+  referentie. Rode regels en een samenvatting bovenaan.
+- Kandidatenzoeker: Ready-to-hang = catalogus `mounted-framed-posters`, eik = `natural-wood`, nooit Deactivated,
+  Deprecated of aluminium.
+- Klanttekst: "naturel hout" in plaats van "eiken" (editor, afrekenen, formaten, prijstabel, vragen, beheer, tracking).
+
+**Getest**
+- `npm test`: 257 groen. `npm run test:e2e`: 265 groen. Typecheck en lint schoon.
+
+**Open**
+- Op de preview "Ingevulde codes controleren": elke rode regel doorgeven.
+- Houtsoort van Gelato "Natural wood" nagaan (TODO in `docs/lancering.md`).
+- Keuze: label "Eiken" in `lib/pricing.ts` laten staan (niet meer getoond) of daar ook aanpassen.

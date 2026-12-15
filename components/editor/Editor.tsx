@@ -27,6 +27,7 @@ import { hasElevation, isFlatRoute } from '@/lib/poster/zone3';
 import { productFor } from '@/lib/poster/product';
 import { allowedCollection, availableCollections } from '@/lib/poster/collection';
 import { FORMATS, FRAMES, PRICES, formatEuro, unitPriceOrNull, type Format, type Frame, type Paper } from '@/lib/pricing';
+import { FRAME_LABELS } from '@/lib/frame-labels';
 import { parseGpx } from '@/lib/route/gpx';
 import { DEFAULT_TRIM_M, TRIM_OPTIONS, ZONE3_ELEVATION_WEIGHT, formatDutchDate, processRaw, routeForPoster } from '@/lib/route/process';
 import { MAX_LEGS, applyDefaults, buildMultiRoute, computeTransitions, loadLeg, moveLeg, sortByStart, type LoadedLeg } from '@/lib/route/multi';
@@ -619,7 +620,7 @@ export function Editor({ orderStop = null, etalage = false }: { orderStop?: stri
                     label="Lijst"
                     value={product.frame}
                     onChange={(v) => setProduct((p) => ({ ...p, frame: v }))}
-                    items={(Object.keys(FRAMES) as Frame[]).map((f) => ({ v: f, label: FRAMES[f].label, swatch: FRAMES[f].colour ?? undefined }))}
+                    items={(Object.keys(FRAMES) as Frame[]).map((f) => ({ v: f, label: FRAME_LABELS[f], swatch: FRAMES[f].colour ?? undefined }))}
                   />
                   <div className="lab mb-2 mt-4">Papier</div>
                   <Chips

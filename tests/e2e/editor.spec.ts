@@ -63,7 +63,7 @@ test('foutmeldingen bij een verkeerd of te kort bestand', async ({ page }) => {
 test('opties: stijl, toon, formaat en lijst veranderen poster en prijs', async ({ page }) => {
   await page.goto('/maak');
   await expect(page.getByTestId('prijs')).toHaveText('€ 39');
-  await page.getByRole('group', { name: 'Lijst' }).getByRole('button', { name: 'Eiken' }).click();
+  await page.getByRole('group', { name: 'Lijst' }).getByRole('button', { name: 'Naturel hout' }).click();
   await expect(page.getByTestId('prijs')).toHaveText('€ 89');
   await page.getByRole('group', { name: 'Formaat' }).getByRole('button', { name: '50 × 70 cm' }).click();
   await expect(page.getByTestId('prijs')).toHaveText('€ 119');

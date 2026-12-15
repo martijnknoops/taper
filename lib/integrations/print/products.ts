@@ -5,13 +5,14 @@ import type { Format, Frame, Paper } from '@/lib/pricing';
  * 200 gsm, matte or semi-glossy.
  * - mat, no frame:        "Premium Matte Paper Poster"        (200-gsm-80lb-uncoated)
  * - zijdeglans, no frame: "Premium Semi-Glossy Paper Poster"  (200-gsm-80lb-coated-silk)
- * - mat, framed:          "Premium Matte Paper Wooden Framed Poster", Ready-to-hang
- * - zijdeglans, framed:   "Premium Semi-Glossy Paper Wooden Framed Poster", Ready-to-hang
- * - frame colours: zwart = Black, wit = White, eik = Wood (not "Dark wood")
+ * - framed: Ready-to-hang = Gelato catalogue `mounted-framed-posters`, family `frame_and_poster_mounted_product_…`,
+ *   wooden frame 12 × 22 mm, plexiglass; paper 200-gsm-uncoated (mat) or 200-gsm-coated-silk (zijdeglans)
+ * - frame colours: zwart = black, wit = white, eik = natural-wood (shown to customers as "naturel hout")
  *
- * The unframed UIDs were supplied by Martijn on 15 December 2026 (looked up by him in the Gelato catalogue) and are
- * checked read-only on /beheer/drukker (dimensions in mm, reference price). The framed UIDs stay 'TODO' until Martijn
- * picks them on that page; as long as a value is 'TODO', live/draft calls refuse to send anything.
+ * The 8 unframed UIDs were supplied by Martijn on 15 December 2026. Of the 24 framed UIDs, only 30x40-mat-zwart and
+ * 30x40-mat-eik (portrait) were confirmed on the preview (16 December 2026, "Code handmatig controleren", prices equal
+ * to Gelato's Ready-to-hang CSV). The other 22 are COMPOSED from the same pattern and must be confirmed with
+ * "Ingevulde codes controleren" on /beheer/drukker (exists, ProductStatus activated, price vs reference) before launch.
  *
  * Zone 2 and Zone 3 use the same posters, so they share these keys (phase 11). Landscape keys end in `-liggend`;
  * Gelato uses a separate UID for landscape (suffix _hor instead of _ver). The print file itself is already landscape
@@ -29,37 +30,63 @@ export function productKey(format: Format, paper: Paper, frame: Frame, orientati
 
 export const GELATO_PRODUCT_UIDS: Record<ProductKey, string> = {
   '30x40-mat-geen-lijst': 'flat_300x400-mm-12x16-inch_200-gsm-80lb-uncoated_4-0_ver',
-  '30x40-mat-zwart': 'TODO',
-  '30x40-mat-eik': 'TODO',
-  '30x40-mat-wit': 'TODO',
+  // Confirmed by Martijn on the preview (16 December 2026).
+  '30x40-mat-zwart':
+    'frame_and_poster_mounted_product_frs_300x400-mm_frc_black_frm_wood_frp_w12xt22-mm_gt_plexiglass__pf_300x400-mm_pt_200-gsm-uncoated_cl_4-0_ct_none_prt_none_ver',
+  // Confirmed by Martijn on the preview (16 December 2026).
+  '30x40-mat-eik':
+    'frame_and_poster_mounted_product_frs_300x400-mm_frc_natural-wood_frm_wood_frp_w12xt22-mm_gt_plexiglass__pf_300x400-mm_pt_200-gsm-uncoated_cl_4-0_ct_none_prt_none_ver',
+  '30x40-mat-wit':
+    'frame_and_poster_mounted_product_frs_300x400-mm_frc_white_frm_wood_frp_w12xt22-mm_gt_plexiglass__pf_300x400-mm_pt_200-gsm-uncoated_cl_4-0_ct_none_prt_none_ver',
   '30x40-zijdeglans-geen-lijst': 'flat_300x400-mm-12x16-inch_200-gsm-80lb-coated-silk_4-0_ver',
-  '30x40-zijdeglans-zwart': 'TODO',
-  '30x40-zijdeglans-eik': 'TODO',
-  '30x40-zijdeglans-wit': 'TODO',
+  '30x40-zijdeglans-zwart':
+    'frame_and_poster_mounted_product_frs_300x400-mm_frc_black_frm_wood_frp_w12xt22-mm_gt_plexiglass__pf_300x400-mm_pt_200-gsm-coated-silk_cl_4-0_ct_none_prt_none_ver',
+  '30x40-zijdeglans-eik':
+    'frame_and_poster_mounted_product_frs_300x400-mm_frc_natural-wood_frm_wood_frp_w12xt22-mm_gt_plexiglass__pf_300x400-mm_pt_200-gsm-coated-silk_cl_4-0_ct_none_prt_none_ver',
+  '30x40-zijdeglans-wit':
+    'frame_and_poster_mounted_product_frs_300x400-mm_frc_white_frm_wood_frp_w12xt22-mm_gt_plexiglass__pf_300x400-mm_pt_200-gsm-coated-silk_cl_4-0_ct_none_prt_none_ver',
   '50x70-mat-geen-lijst': 'flat_500x700-mm-20x28-inch_200-gsm-80lb-uncoated_4-0_ver',
-  '50x70-mat-zwart': 'TODO',
-  '50x70-mat-eik': 'TODO',
-  '50x70-mat-wit': 'TODO',
+  '50x70-mat-zwart':
+    'frame_and_poster_mounted_product_frs_500x700-mm_frc_black_frm_wood_frp_w12xt22-mm_gt_plexiglass__pf_500x700-mm_pt_200-gsm-uncoated_cl_4-0_ct_none_prt_none_ver',
+  '50x70-mat-eik':
+    'frame_and_poster_mounted_product_frs_500x700-mm_frc_natural-wood_frm_wood_frp_w12xt22-mm_gt_plexiglass__pf_500x700-mm_pt_200-gsm-uncoated_cl_4-0_ct_none_prt_none_ver',
+  '50x70-mat-wit':
+    'frame_and_poster_mounted_product_frs_500x700-mm_frc_white_frm_wood_frp_w12xt22-mm_gt_plexiglass__pf_500x700-mm_pt_200-gsm-uncoated_cl_4-0_ct_none_prt_none_ver',
   '50x70-zijdeglans-geen-lijst': 'flat_500x700-mm-20x28-inch_200-gsm-80lb-coated-silk_4-0_ver',
-  '50x70-zijdeglans-zwart': 'TODO',
-  '50x70-zijdeglans-eik': 'TODO',
-  '50x70-zijdeglans-wit': 'TODO',
+  '50x70-zijdeglans-zwart':
+    'frame_and_poster_mounted_product_frs_500x700-mm_frc_black_frm_wood_frp_w12xt22-mm_gt_plexiglass__pf_500x700-mm_pt_200-gsm-coated-silk_cl_4-0_ct_none_prt_none_ver',
+  '50x70-zijdeglans-eik':
+    'frame_and_poster_mounted_product_frs_500x700-mm_frc_natural-wood_frm_wood_frp_w12xt22-mm_gt_plexiglass__pf_500x700-mm_pt_200-gsm-coated-silk_cl_4-0_ct_none_prt_none_ver',
+  '50x70-zijdeglans-wit':
+    'frame_and_poster_mounted_product_frs_500x700-mm_frc_white_frm_wood_frp_w12xt22-mm_gt_plexiglass__pf_500x700-mm_pt_200-gsm-coated-silk_cl_4-0_ct_none_prt_none_ver',
   '30x40-mat-geen-lijst-liggend': 'flat_300x400-mm-12x16-inch_200-gsm-80lb-uncoated_4-0_hor',
-  '30x40-mat-zwart-liggend': 'TODO',
-  '30x40-mat-eik-liggend': 'TODO',
-  '30x40-mat-wit-liggend': 'TODO',
+  '30x40-mat-zwart-liggend':
+    'frame_and_poster_mounted_product_frs_300x400-mm_frc_black_frm_wood_frp_w12xt22-mm_gt_plexiglass__pf_300x400-mm_pt_200-gsm-uncoated_cl_4-0_ct_none_prt_none_hor',
+  '30x40-mat-eik-liggend':
+    'frame_and_poster_mounted_product_frs_300x400-mm_frc_natural-wood_frm_wood_frp_w12xt22-mm_gt_plexiglass__pf_300x400-mm_pt_200-gsm-uncoated_cl_4-0_ct_none_prt_none_hor',
+  '30x40-mat-wit-liggend':
+    'frame_and_poster_mounted_product_frs_300x400-mm_frc_white_frm_wood_frp_w12xt22-mm_gt_plexiglass__pf_300x400-mm_pt_200-gsm-uncoated_cl_4-0_ct_none_prt_none_hor',
   '30x40-zijdeglans-geen-lijst-liggend': 'flat_300x400-mm-12x16-inch_200-gsm-80lb-coated-silk_4-0_hor',
-  '30x40-zijdeglans-zwart-liggend': 'TODO',
-  '30x40-zijdeglans-eik-liggend': 'TODO',
-  '30x40-zijdeglans-wit-liggend': 'TODO',
+  '30x40-zijdeglans-zwart-liggend':
+    'frame_and_poster_mounted_product_frs_300x400-mm_frc_black_frm_wood_frp_w12xt22-mm_gt_plexiglass__pf_300x400-mm_pt_200-gsm-coated-silk_cl_4-0_ct_none_prt_none_hor',
+  '30x40-zijdeglans-eik-liggend':
+    'frame_and_poster_mounted_product_frs_300x400-mm_frc_natural-wood_frm_wood_frp_w12xt22-mm_gt_plexiglass__pf_300x400-mm_pt_200-gsm-coated-silk_cl_4-0_ct_none_prt_none_hor',
+  '30x40-zijdeglans-wit-liggend':
+    'frame_and_poster_mounted_product_frs_300x400-mm_frc_white_frm_wood_frp_w12xt22-mm_gt_plexiglass__pf_300x400-mm_pt_200-gsm-coated-silk_cl_4-0_ct_none_prt_none_hor',
   '50x70-mat-geen-lijst-liggend': 'flat_500x700-mm-20x28-inch_200-gsm-80lb-uncoated_4-0_hor',
-  '50x70-mat-zwart-liggend': 'TODO',
-  '50x70-mat-eik-liggend': 'TODO',
-  '50x70-mat-wit-liggend': 'TODO',
+  '50x70-mat-zwart-liggend':
+    'frame_and_poster_mounted_product_frs_500x700-mm_frc_black_frm_wood_frp_w12xt22-mm_gt_plexiglass__pf_500x700-mm_pt_200-gsm-uncoated_cl_4-0_ct_none_prt_none_hor',
+  '50x70-mat-eik-liggend':
+    'frame_and_poster_mounted_product_frs_500x700-mm_frc_natural-wood_frm_wood_frp_w12xt22-mm_gt_plexiglass__pf_500x700-mm_pt_200-gsm-uncoated_cl_4-0_ct_none_prt_none_hor',
+  '50x70-mat-wit-liggend':
+    'frame_and_poster_mounted_product_frs_500x700-mm_frc_white_frm_wood_frp_w12xt22-mm_gt_plexiglass__pf_500x700-mm_pt_200-gsm-uncoated_cl_4-0_ct_none_prt_none_hor',
   '50x70-zijdeglans-geen-lijst-liggend': 'flat_500x700-mm-20x28-inch_200-gsm-80lb-coated-silk_4-0_hor',
-  '50x70-zijdeglans-zwart-liggend': 'TODO',
-  '50x70-zijdeglans-eik-liggend': 'TODO',
-  '50x70-zijdeglans-wit-liggend': 'TODO',
+  '50x70-zijdeglans-zwart-liggend':
+    'frame_and_poster_mounted_product_frs_500x700-mm_frc_black_frm_wood_frp_w12xt22-mm_gt_plexiglass__pf_500x700-mm_pt_200-gsm-coated-silk_cl_4-0_ct_none_prt_none_hor',
+  '50x70-zijdeglans-eik-liggend':
+    'frame_and_poster_mounted_product_frs_500x700-mm_frc_natural-wood_frm_wood_frp_w12xt22-mm_gt_plexiglass__pf_500x700-mm_pt_200-gsm-coated-silk_cl_4-0_ct_none_prt_none_hor',
+  '50x70-zijdeglans-wit-liggend':
+    'frame_and_poster_mounted_product_frs_500x700-mm_frc_white_frm_wood_frp_w12xt22-mm_gt_plexiglass__pf_500x700-mm_pt_200-gsm-coated-silk_cl_4-0_ct_none_prt_none_hor',
 };
 
 export function productUid(key: ProductKey): string | null {
@@ -69,12 +96,28 @@ export function productUid(key: ProductKey): string | null {
 
 /**
  * Reference purchase prices (Gelato product price, excluding shipping, for delivery in Belgium, in euro cent), as given
- * by Martijn on 15 December 2026. ONLY used to compare with Gelato's own price lookup on /beheer/drukker; these are not
- * selling prices (those live only in lib/pricing.ts).
+ * by Martijn on 15 and 16 December 2026 (framed: Ready-to-hang). ONLY used to compare with Gelato's own price lookup on
+ * /beheer/drukker; these are not selling prices (those live only in lib/pricing.ts). Landscape costs the same as portrait.
  */
-export const GELATO_REFERENCE_COST_BE_CENTS: Record<`${Format}-${Paper}`, number> = {
-  '30x40-mat': 1231,
-  '50x70-mat': 1602,
-  '30x40-zijdeglans': 1172,
-  '50x70-zijdeglans': 1527,
+export const GELATO_REFERENCE_COST_BE_CENTS: Record<PortraitKey, number> = {
+  '30x40-mat-geen-lijst': 1231,
+  '50x70-mat-geen-lijst': 1602,
+  '30x40-zijdeglans-geen-lijst': 1172,
+  '50x70-zijdeglans-geen-lijst': 1527,
+  '30x40-mat-zwart': 3161,
+  '30x40-mat-wit': 3161,
+  '30x40-mat-eik': 3326,
+  '50x70-mat-zwart': 5917,
+  '50x70-mat-wit': 5917,
+  '50x70-mat-eik': 6315,
+  '30x40-zijdeglans-zwart': 3102,
+  '30x40-zijdeglans-wit': 3102,
+  '30x40-zijdeglans-eik': 3267,
+  '50x70-zijdeglans-zwart': 5845,
+  '50x70-zijdeglans-wit': 5845,
+  '50x70-zijdeglans-eik': 6244,
 };
+
+export function referenceCostCents(key: ProductKey): number {
+  return GELATO_REFERENCE_COST_BE_CENTS[key.replace(/-liggend$/, '') as PortraitKey];
+}

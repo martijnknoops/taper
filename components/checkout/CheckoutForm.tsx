@@ -6,7 +6,8 @@ import { Poster } from '@/components/poster/Poster';
 import { loadDesign, type StoredDesign } from '@/components/editor/design-storage';
 import { createOrderAction } from '@/app/actions/checkout';
 import { STYLE_INFO } from '@/lib/poster/render';
-import { FORMATS, FRAMES, PAPERS, PRICES, formatEuro, priceBreakdown, unitPriceOrNull, type Country } from '@/lib/pricing';
+import { FORMATS, PAPERS, PRICES, formatEuro, priceBreakdown, unitPriceOrNull, type Country } from '@/lib/pricing';
+import { FRAME_LABELS } from '@/lib/frame-labels';
 import { designSummary, productFor } from '@/lib/poster/product';
 import { pushEvent } from '@/lib/tracking/client';
 import { addPaymentInfoEvent, addShippingInfoEvent, beginCheckoutEvent } from '@/lib/tracking/datalayer';
@@ -121,7 +122,7 @@ export function CheckoutForm() {
                 <dt className="muted">Formaat</dt>
                 <dd className="m-0 text-right">{FORMATS[design.product.format].label}</dd>
                 <dt className="muted">Lijst</dt>
-                <dd className="m-0 text-right">{FRAMES[design.product.frame].label}</dd>
+                <dd className="m-0 text-right">{FRAME_LABELS[design.product.frame]}</dd>
                 <dt className="muted">Papier</dt>
                 <dd className="m-0 text-right">{PAPERS[design.product.paper].label}</dd>
               </dl>

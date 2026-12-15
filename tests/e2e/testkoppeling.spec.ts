@@ -21,35 +21,42 @@ test('Drukker: productcodes toont voorbeeldgegevens in nepmodus, per sleutel, oo
   await page.getByRole('button', { name: 'Catalogus ophalen' }).click();
   const count = page.getByTestId('catalogus-aantal');
   await expect(count).toContainText('posters: 8 producten in 1 aanvraag. Methode: zoeken met filters bij Gelato; filter op Formaat (2) en Papier (2)');
-  await expect(count).toContainText('framed-posters: 64 producten');
+  await expect(count.locator('li').filter({ hasText: /^framed-posters:/ })).toContainText('framed-posters: 32 producten');
+  await expect(count).toContainText('mounted-framed-posters: 128 producten');
   const table = page.getByTestId('productcodes');
   await expect(table.locator('tr[data-sleutel]')).toHaveCount(32);
-  // Every one of the 24 framed rows has exactly one exact candidate: Ready-to-hang, right colour, 200 gsm.
+  // Every row has exactly one exact candidate; framed ones come from the Ready-to-hang catalogue.
   for (const row of await table.locator('tr[data-sleutel]').all()) {
     await expect(row.locator('li[data-exact="1"]')).toHaveCount(1);
   }
   const eik = table.locator('tr[data-sleutel="50x70-zijdeglans-eik-liggend"] li').first();
-  await expect(eik).toHaveAttribute('data-kandidaat', 'voorbeeld_frame_500x700-mm_200-gsm-coated-silk_wood_ready-to-hang_hor');
+  await expect(eik).toHaveAttribute('data-kandidaat', 'voorbeeld_mounted_500x700-mm_200-gsm-coated-silk_natural-wood_wood_activated_hor');
   await expect(eik).toContainText('200 gsm');
-  await expect(eik).toContainText('Frame color: Wood');
+  await expect(eik).toContainText('Frame color: Natural wood');
   await expect(table.locator('tr[data-sleutel="30x40-mat-geen-lijst"] li').first()).toHaveAttribute(
     'data-kandidaat',
     'voorbeeld_poster_300x400-mm_200-gsm-uncoated_ver',
   );
   await expect(table.locator('tr[data-sleutel="30x40-mat-geen-lijst"] td').nth(1)).toHaveText('flat_300x400-mm-12x16-inch_200-gsm-80lb-uncoated_4-0_ver');
-  await expect(table).not.toContainText('30x40-inch');
-  // Only one catalogue chosen: no framed candidates.
-  await page.getByRole('checkbox', { name: /framed-posters/ }).uncheck();
+  await expect(table).not.toContainText(/30x40-inch|aluminium|deactivated|Dark wood/i);
+  // Without the Ready-to-hang catalogue: only near misses, marked as such.
+  await page.getByRole('checkbox', { name: /mounted-framed-posters/ }).uncheck();
   await page.getByRole('button', { name: 'Opnieuw ophalen' }).click();
-  await expect(count).not.toContainText('framed-posters');
-  await expect(table.locator('tr[data-sleutel="30x40-mat-zwart"]')).toContainText('Geen kandidaat gevonden');
+  await expect(count).not.toContainText('mounted-framed-posters');
+  await expect(table.locator('tr[data-sleutel="30x40-mat-zwart"]')).toContainText('Geen exacte match');
+  await expect(table.locator('tr[data-sleutel="30x40-mat-zwart"]')).toContainText('ontbreekt: Ready-to-hang (catalogus mounted-framed-posters)');
 
-  // Check of the filled-in codes: 8 rows, no invented sizes or prices in mock mode.
+  // Check of the filled-in codes: all 32 rows, no invented data in mock mode, nothing red.
   await page.getByRole('button', { name: 'Ingevulde codes controleren' }).click();
   const check = page.getByTestId('codecontrole');
-  await expect(check.locator('tr[data-sleutel]')).toHaveCount(8);
+  await expect(check.locator('tr[data-sleutel]')).toHaveCount(32);
+  await expect(check.locator('tr[data-rood="1"]')).toHaveCount(0);
+  await expect(page.getByTestId('codecontrole-samenvatting')).toContainText('32 konden niet nagegaan worden');
   await expect(check.locator('tr[data-sleutel="50x70-zijdeglans-geen-lijst-liggend"]')).toContainText('Nepmodus');
   await expect(check.locator('tr[data-sleutel="50x70-zijdeglans-geen-lijst-liggend"]')).toContainText('€ 15,27');
+  await expect(check.locator('tr[data-sleutel="50x70-mat-eik-liggend"]')).toContainText('€ 63,15');
+  await expect(check.locator('tr[data-sleutel="30x40-zijdeglans-wit"]')).toContainText('€ 31,02');
+  await expect(check.locator('tr[data-sleutel="30x40-mat-zwart"]')).toContainText('frame_and_poster_mounted_product_frs_300x400-mm_frc_black');
   await expect(check).not.toContainText('30x40-inch');
 
   // Fallback: the example catalogue that answers 400 on filters is read without filters and filtered in code.

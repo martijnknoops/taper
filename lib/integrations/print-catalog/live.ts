@@ -148,6 +148,9 @@ export function parseProducts(json: unknown): CatalogProduct[] {
       const out: CatalogProduct = { productUid: str(p?.productUid) ?? '', attributes: attrs };
       const dims = parseDimensions(p?.dimensions);
       if (dims) out.dimensions = dims;
+      const statusKey = Object.keys(attrs).find((k) => /^product[-_ ]?status$/i.test(k));
+      const status = (statusKey ? attrs[statusKey] : null) ?? str(p?.productStatus) ?? str(p?.status);
+      if (status) out.status = status;
       return out;
     })
     .filter((p) => p.productUid);

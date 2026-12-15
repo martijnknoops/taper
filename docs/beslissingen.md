@@ -596,3 +596,17 @@ pagina niet terug: bij een storing geen extra reeks aanvragen. Bij elke fout too
 product en BE-prijs); invoer die geen product-UID kan zijn, wordt geweigerd zonder Gelato te bellen.
 Let op: zonder filters kan een grote catalogus veel aanvragen vragen (100 per aanvraag). Duurt dat te lang voor de
 functie op Vercel, dan zie je een time-out; de foutdetails tonen dan welke aanvraag het was.
+
+**2026-12-16: Lijsten = Gelato-catalogus `mounted-framed-posters` (Ready-to-hang), 24 codes volgens één patroon.**
+Martijn bevestigde op de preview dat Ready-to-hang de catalogus `mounted-framed-posters` is (familie
+`frame_and_poster_mounted_product_…`), met prijzen gelijk aan Gelato's CSV. Bevestigd: 30x40 mat zwart en naturel hout,
+staand. De andere 22 codes zijn met hetzelfde patroon samengesteld en worden bevestigd via "Ingevulde codes controleren",
+die nu alle 32 codes nagaat: bestaat de code (een 4xx = bestaat niet, rood), ProductStatus `activated` (anders rood),
+afmetingen (zonder lijst exact; met lijst mag Gelato de buitenmaat geven, het posterformaat moet dan in de code staan) en
+prijs naast de referentie (Ready-to-hang, liggend = staand). De kandidatenzoeker zoekt Ready-to-hang niet meer als
+eigenschap maar via de catalogus, kleur eik = `natural-wood`, en toont nooit Deactivated/Deprecated of aluminium.
+
+**2026-12-16: "Naturel hout" in plaats van "eiken", via `lib/frame-labels.ts` (niet in `lib/pricing.ts`).** Martijn
+vroeg `lib/pricing.ts` niet aan te passen, maar daar staat het label "Eiken". Daarom een apart labelbestand dat alle
+schermen, het beheer en de tracking gebruiken; `FRAMES[…].label` wordt niet meer getoond. Alternatief (eenvoudiger):
+het label in `lib/pricing.ts` zelf wijzigen, of labels helemaal uit dat bestand halen. Graag Martijns keuze.

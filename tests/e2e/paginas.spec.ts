@@ -85,7 +85,7 @@ test('levering, retour en garantie: geen herroepingsrecht, wel garantie en een n
 test('formaten tonen de echte prijzen en lijsten uit lib/pricing.ts', async ({ page }) => {
   await page.goto('/formaten');
   await expect(page.getByTestId('prijstabel')).toContainText('€ 39');
-  for (const s of ['Zwart hout', 'Eiken', 'Wit hout', 'staand of liggend']) await expect(page.locator('main')).toContainText(s);
+  for (const s of ['Zwart hout', 'Naturel hout', 'Wit hout', 'staand of liggend']) await expect(page.locator('main')).toContainText(s);
 });
 
 test('geen verwijzing naar het gesloten ODR-platform', async ({ page }) => {

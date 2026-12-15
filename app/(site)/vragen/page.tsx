@@ -18,7 +18,7 @@ const FAQ: [string, React.ReactNode][] = [
     'Je bestand wordt alleen in je eigen browser gelezen en nooit naar ons verstuurd of bewaard. Start en einde van de route worden automatisch ingekort, zodat je thuisadres niet op de poster staat. Bij een bestelling bewaren we alleen de ingekorte, vereenvoudigde vorm van de route en je cijfers, zonder GPS-coördinaten.',
   ],
   ['Wie schrijft het verhaal?', 'Taper stelt het verhaal voor op basis van de cijfers uit je bestand. Je kiest de toon en past elk woord zelf aan. Er komt niets op de poster dat je niet hebt gezien.'],
-  ['Welke lijsten zijn er?', 'Zwart hout, eiken en wit hout, voor 30 × 40 en 50 × 70 cm.'],
+  ['Welke lijsten zijn er?', 'Zwart hout, naturel hout en wit hout, voor 30 × 40 en 50 × 70 cm.'],
   ['Hoe snel wordt mijn poster geleverd?', 'De levertijd volgt zodra de printpartner gekozen is. We leveren in België en Nederland.'],
   [
     'Kan ik een poster terugsturen?',
