@@ -9,7 +9,7 @@ export async function createTestOrder(status: typeof orders.$inferInsert.status 
   const db = await getDb();
   const product = { format: '30x40', paper: 'mat', frame: 'geen' } as const;
   const price = priceBreakdown(product);
-  const address = { name: 'Test Persoon', street: 'Voorbeeldstraat 1', postalCode: '3500', city: 'Hasselt', country: 'BE' as const };
+  const address = { firstName: 'Test', lastName: 'Persoon', street: 'Voorbeeldstraat', houseNumber: '1', addition: '', postalCode: '3500', city: 'Hasselt', country: 'BE' as const };
   const [o] = await db
     .insert(orders)
     .values({
@@ -17,7 +17,9 @@ export async function createTestOrder(status: typeof orders.$inferInsert.status 
       status,
       accessToken: randomToken(),
       email: 'test@voorbeeld.test',
-      name: address.name,
+      name: 'Test Persoon',
+      firstName: address.firstName,
+      lastName: address.lastName,
       billingAddress: address,
       shippingAddress: address,
       subtotalCents: price.subtotalCents,

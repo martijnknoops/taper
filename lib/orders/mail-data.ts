@@ -22,6 +22,7 @@ export async function orderMailData(order: Order): Promise<OrderMailData> {
     siteUrl: siteUrl(),
     number: order.number,
     name: order.name,
+    firstName: order.firstName,
     orderUrl: orderUrl(order),
     lines,
     shippingCents: order.shippingCents,

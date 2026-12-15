@@ -1,6 +1,6 @@
 import { generatePrintFile, createDraftOrder } from '@/lib/print/service';
 import { getDb } from '@/db/client';
-import { logEvent } from './service';
+import { getOrder, logEvent } from './service';
 
 /**
  * What happens automatically after a payment: print file → quote + draft order at the printer.
@@ -8,6 +8,8 @@ import { logEvent } from './service';
  * Errors are logged in the timeline; nothing is retried automatically.
  */
 export async function runAfterPaid(orderId: string): Promise<void> {
+  // The webhook calls this after every processed status, also failed/expired/canceled: then there is nothing to print.
+  if ((await getOrder(orderId))?.status !== 'betaald') return;
   try {
     await generatePrintFile(orderId, 'systeem');
     await createDraftOrder(orderId, 'systeem');

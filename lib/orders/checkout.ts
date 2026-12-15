@@ -1,6 +1,6 @@
 import { and, desc, eq } from 'drizzle-orm';
 import { getDb } from '@/db/client';
-import { orderItems, orders, payments, type Order } from '@/db/schema';
+import { orderEvents, orderItems, orders, payments, type Order } from '@/db/schema';
 import { payments as paymentProvider } from '@/lib/integrations/payments';
 import { priceBreakdown } from '@/lib/pricing';
 import { productFor } from '@/lib/poster/product';
@@ -9,7 +9,9 @@ import { assertOrdersOpen } from '@/lib/settings/service';
 import { assertWinkel } from '@/lib/site-mode';
 import { env } from '@/lib/env';
 import { webhookUrl } from '@/lib/webhooks';
+import { fullName } from './address';
 import { logEvent, nextOrderNumber } from './service';
+import { MOLLIE_ACTOR } from './status';
 import { transition } from './transition';
 import { orderUrl } from './mail-data';
 import type { CheckoutData } from './validation';
@@ -35,7 +37,9 @@ export async function createOrder(data: CheckoutData): Promise<Order> {
         status: 'concept',
         accessToken: randomToken(),
         email: data.email,
-        name: data.billing.name,
+        name: fullName(data.billing),
+        firstName: data.billing.firstName,
+        lastName: data.billing.lastName,
         phone: data.phone || null,
         billingAddress: data.billing,
         shippingAddress: shipping,
@@ -71,8 +75,26 @@ export function assertPaymentsAvailable(): void {
 }
 
 /**
+ * May the customer (still) pay this order? After a failed or expired payment, and after the customer stopped the payment
+ * at Mollie. NOT after a cancellation in /beheer (possibly of a paid order): both are `geannuleerd`, the timeline knows who did it.
+ */
+export async function canPayAgain(order: Pick<Order, 'id' | 'status'>): Promise<boolean> {
+  if (order.status === 'betaling_mislukt' || order.status === 'verlopen') return true;
+  if (order.status !== 'geannuleerd') return false;
+  const db = await getDb();
+  const [last] = await db
+    .select({ actor: orderEvents.actor })
+    .from(orderEvents)
+    .where(and(eq(orderEvents.orderId, order.id), eq(orderEvents.type, 'status'), eq(orderEvents.toStatus, 'geannuleerd')))
+    .orderBy(desc(orderEvents.createdAt))
+    .limit(1);
+  return last?.actor === MOLLIE_ACTOR;
+}
+
+/**
  * Creates a new Mollie payment for the order and moves it to `wacht_op_betaling`.
- * Allowed from concept (first attempt) and from betaling_mislukt / verlopen ("opnieuw betalen").
+ * Allowed from concept (first attempt) and whenever canPayAgain() says so ("opnieuw betalen").
+ * We send Mollie no name or address. If that ever changes: billingAddress.givenName / familyName from firstName / lastName.
  * Refused while the order stop is on (OrderStopError). Payments that already run at Mollie and their webhooks are not affected.
  * Docs: https://docs.mollie.com/reference/create-payment
  */
@@ -83,7 +105,7 @@ export async function startPayment(orderId: string, actorLabel = 'klant'): Promi
   const db = await getDb();
   const [order] = await db.select().from(orders).where(eq(orders.id, orderId));
   if (!order) throw new PaymentStartError('Bestelling niet gevonden');
-  if (!['concept', 'betaling_mislukt', 'verlopen'].includes(order.status)) throw new PaymentStartError('Deze bestelling kan nu niet betaald worden.');
+  if (order.status !== 'concept' && !(await canPayAgain(order))) throw new PaymentStartError('Deze bestelling kan nu niet betaald worden.');
 
   const previous = await db.select().from(payments).where(eq(payments.orderId, orderId));
   const provider = paymentProvider();
@@ -101,14 +123,8 @@ export async function startPayment(orderId: string, actorLabel = 'klant'): Promi
     .values({ orderId: order.id, molliePaymentId: p.id, status: p.status, amountCents: order.totalCents, checkoutUrl: p.checkoutUrl })
     .onConflictDoNothing();
   await logEvent(db, { orderId: order.id, type: 'betaling', actor: actorLabel, reason: 'Betaling gestart', data: { molliePaymentId: p.id, mode: provider.mode } });
-  await transition(order.id, 'wacht_op_betaling', 'customer', { actorLabel, expectFrom: ['concept', 'betaling_mislukt', 'verlopen'] });
+  await transition(order.id, 'wacht_op_betaling', 'customer', { actorLabel, expectFrom: [order.status] });
   return { checkoutUrl: p.checkoutUrl };
-}
-
-export async function latestPayment(orderId: string) {
-  const db = await getDb();
-  const [p] = await db.select().from(payments).where(eq(payments.orderId, orderId)).orderBy(desc(payments.createdAt)).limit(1);
-  return p ?? null;
 }
 
 export async function findOrderForCustomer(number: string, token: string): Promise<Order | null> {

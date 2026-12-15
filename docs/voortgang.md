@@ -450,3 +450,27 @@ preview gebeurt zonder Mollie (nepbetalingen). Branch: `fase-12-paginas-ux-testk
 - Voorbeeldwedstrijden goedkeuren (`content/wedstrijden.ts`).
 - Titels en beschrijvingen nalezen (`lib/page-meta.ts`).
 - Na de lancering: Rich Results Test en Search Console (`docs/lancering.md`, punt 8).
+
+## Fase 14: bevindingen uit de testbestellingen en adresvelden – klaar (15 december 2026)
+
+**Klaar**
+- A: elke klantmail en de interne melding gaan hoogstens één keer per bestelling uit, vastgelegd in de database. Een
+  herhaalde betaalmelding verandert niets en krijgt 200.
+- B: "Geannuleerd" heeft een eigen status, bestelpagina en mail; de klant kan later toch nog betalen. Niet als jij de
+  bestelling in het beheer annuleerde.
+- C: legende zegt "Start"; markers die elkaar raken schuiven uit elkaar met een lijntje (voorvertoning en printbestand).
+  De uitleg over het inkorten staat in de editor en op /je-route-exporteren.
+- D en E: Voornaam, Achternaam, Straat, Huisnummer en Bus of toevoeging als aparte velden, ook naar Gelato. Migratie
+  `0003_fase14_naam_en_bus`.
+- Onderweg hersteld: geen printpoging meer na een mislukte betaling; de link "Terug naar je ontwerp" is groot genoeg om
+  aan te tikken.
+
+**Getest**
+- `npm test`: 308 groen, nieuw `tests/unit/fase14.test.ts`. `npm run test:e2e`: 296 groen, 34 overgeslagen (Zone 3
+  geparkeerd, beheer alleen op desktop). De layouttest op 10 breedtes, licht en donker, loopt nu ook over `/bestellen`.
+  Typecheck en lint schoon.
+
+**Open (Martijn)**
+- Na de push, vóór de volgende test: `npm run db:migrate:remote` (zie `docs/lancering.md`, "Database op Supabase").
+- Printbestand van TP-2026-00001 opnieuw bekijken: de echte route is niet lokaal getest, wel een verzonnen marathon.
+- Eén conceptorder met een busnummer nakijken in het Gelato-dashboard.

@@ -12,8 +12,8 @@ import { designSummary, productFor } from '@/lib/poster/product';
 import { pushEvent } from '@/lib/tracking/client';
 import { addPaymentInfoEvent, addShippingInfoEvent, beginCheckoutEvent } from '@/lib/tracking/datalayer';
 
-type Addr = { name: string; street: string; postalCode: string; city: string; country: Country };
-const emptyAddr: Addr = { name: '', street: '', postalCode: '', city: '', country: 'BE' };
+type Addr = { firstName: string; lastName: string; street: string; houseNumber: string; addition: string; postalCode: string; city: string; country: Country };
+const emptyAddr: Addr = { firstName: '', lastName: '', street: '', houseNumber: '', addition: '', postalCode: '', city: '', country: 'BE' };
 
 export function CheckoutForm() {
   const [design, setDesign] = useState<StoredDesign | null | undefined>(undefined);
@@ -43,7 +43,7 @@ export function CheckoutForm() {
     tracked.current.checkout = true;
     pushEvent(beginCheckoutEvent(orderable.product, unitCents));
   }, [orderable, unitCents]);
-  const detailsFilled = !!(email.trim() && billing.name.trim() && billing.street.trim() && billing.postalCode.trim() && billing.city.trim());
+  const detailsFilled = !!(email.trim() && billing.firstName.trim() && billing.lastName.trim() && billing.street.trim() && billing.houseNumber.trim() && billing.postalCode.trim() && billing.city.trim());
   useEffect(() => {
     if (!orderable || !detailsFilled || tracked.current.shipping) return;
     tracked.current.shipping = true;
@@ -82,29 +82,52 @@ export function CheckoutForm() {
     });
   };
 
-  const addrFields = (prefix: 'billing' | 'shipping', a: Addr, set: (a: Addr) => void, nameLabel: string) => (
-    <>
-      <Field id={`${prefix}.name`} label={nameLabel} value={a.name} onChange={(v) => set({ ...a, name: v })} error={errors[`${prefix}.name`]} autoComplete={prefix === 'billing' ? 'name' : 'off'} />
-      <Field id={`${prefix}.street`} label="Straat en huisnummer" value={a.street} onChange={(v) => set({ ...a, street: v })} error={errors[`${prefix}.street`]} autoComplete={prefix === 'billing' ? 'street-address' : 'off'} />
-      <div className="grid gap-x-3 sm:grid-cols-[10rem_1fr]">
-        <Field id={`${prefix}.postalCode`} label="Postcode" value={a.postalCode} onChange={(v) => set({ ...a, postalCode: v })} error={errors[`${prefix}.postalCode`]} autoComplete={prefix === 'billing' ? 'postal-code' : 'off'} />
-        <Field id={`${prefix}.city`} label="Gemeente" value={a.city} onChange={(v) => set({ ...a, city: v })} error={errors[`${prefix}.city`]} autoComplete={prefix === 'billing' ? 'address-level2' : 'off'} />
-      </div>
-      <div className="fld">
-        <label htmlFor={`${prefix}.country`}>Land</label>
-        <select id={`${prefix}.country`} value={a.country} onChange={(e) => set({ ...a, country: e.target.value as Country })}>
-          <option value="BE">België</option>
-          <option value="NL">Nederland</option>
-        </select>
-      </div>
-    </>
-  );
+  // Autofill only for the customer's own details, not for the person who gets the gift.
+  const addrFields = (prefix: 'billing' | 'shipping', a: Addr, set: (a: Addr) => void) => {
+    const field = (key: Exclude<keyof Addr, 'country'>, label: string, autoComplete: string, extra: { hint?: string; placeholder?: string; maxLength?: number } = {}) => (
+      <Field
+        id={`${prefix}.${key}`}
+        label={label}
+        value={a[key]}
+        onChange={(v) => set({ ...a, [key]: v })}
+        error={errors[`${prefix}.${key}`]}
+        autoComplete={prefix === 'billing' ? autoComplete : 'off'}
+        {...extra}
+      />
+    );
+    return (
+      <>
+        <div className="grid items-start gap-x-3 sm:grid-cols-2">
+          {field('firstName', 'Voornaam', 'given-name', { maxLength: 50 })}
+          {field('lastName', 'Achternaam', 'family-name', { maxLength: 50 })}
+        </div>
+        {field('street', 'Straat', 'address-line1', { maxLength: 100 })}
+        <div className="grid grid-cols-[6rem_minmax(0,1fr)] items-start gap-x-3 sm:grid-cols-[10rem_minmax(0,1fr)]">
+          {field('houseNumber', 'Huisnummer', 'off', { maxLength: 10 })}
+          {field('addition', 'Bus of toevoeging', 'address-line2', { maxLength: 10, hint: 'Niet verplicht.', placeholder: a.country === 'BE' ? 'bus 3' : 'A of 2-hoog' })}
+        </div>
+        <div className="grid items-start gap-x-3 sm:grid-cols-[10rem_1fr]">
+          {field('postalCode', 'Postcode', 'postal-code')}
+          {field('city', 'Gemeente', 'address-level2')}
+        </div>
+        <div className="fld">
+          <label htmlFor={`${prefix}.country`}>Land</label>
+          <select id={`${prefix}.country`} value={a.country} onChange={(e) => set({ ...a, country: e.target.value as Country })}>
+            <option value="BE">België</option>
+            <option value="NL">Nederland</option>
+          </select>
+        </div>
+      </>
+    );
+  };
 
   return (
     <section className="band pt-[clamp(28px,4vw,56px)]">
       <div className="wrap">
         <p className="muted text-sm">
-          <Link href="/maak">← Terug naar je ontwerp</Link>
+          <Link href="/maak" className="inline-flex min-h-11 items-center">
+            ← Terug naar je ontwerp
+          </Link>
         </p>
         <h1 className="text-[clamp(30px,4vw,48px)]">Bestellen</h1>
         <div className="mt-7 grid items-start gap-[clamp(20px,3vw,48px)] lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
@@ -150,7 +173,7 @@ export function CheckoutForm() {
               <h2 className="mb-3.5 text-lg">Je gegevens</h2>
               <Field id="email" label="E-mailadres" type="email" value={email} onChange={setEmail} error={errors.email} autoComplete="email" hint="Hierheen sturen we je bevestiging en de track-en-trace." />
               <Field id="phone" label="Telefoon (optioneel)" type="tel" value={phone} onChange={setPhone} error={errors.phone} autoComplete="tel" hint="Alleen voor de vervoerder, als er iets misloopt met de levering." />
-              {addrFields('billing', billing, setBilling, 'Naam')}
+              {addrFields('billing', billing, setBilling)}
             </div>
 
             <div className="blk">
@@ -162,7 +185,8 @@ export function CheckoutForm() {
               {isGift && (
                 <div className="mt-3 grid gap-1">
                   <p className="muted text-sm">We versturen naar de ontvanger, zonder prijs in het pakket.</p>
-                  {addrFields('shipping', shipping, setShipping, 'Naam van de ontvanger')}
+                  <h3 className="mb-2 text-base">Naam en adres van de ontvanger</h3>
+                  {addrFields('shipping', shipping, setShipping)}
                   <div className="fld">
                     <label htmlFor="giftMessage">Boodschap op het kaartje (optioneel)</label>
                     <textarea id="giftMessage" maxLength={200} value={giftMessage} onChange={(e) => setGiftMessage(e.target.value)} className="min-h-20" />
@@ -214,6 +238,8 @@ function Field({
   type = 'text',
   autoComplete,
   hint,
+  placeholder,
+  maxLength,
 }: {
   id: string;
   label: string;
@@ -223,11 +249,13 @@ function Field({
   type?: string;
   autoComplete?: string;
   hint?: string;
+  placeholder?: string;
+  maxLength?: number;
 }) {
   return (
     <div className="fld">
       <label htmlFor={id}>{label}</label>
-      <input id={id} type={type} value={value} autoComplete={autoComplete} onChange={(e) => onChange(e.target.value)} aria-invalid={!!error || undefined} aria-describedby={error ? `${id}-err` : undefined} />
+      <input id={id} type={type} value={value} autoComplete={autoComplete} placeholder={placeholder} maxLength={maxLength} onChange={(e) => onChange(e.target.value)} aria-invalid={!!error || undefined} aria-describedby={error ? `${id}-err` : undefined} />
       {error ? (
         <small id={`${id}-err`} className="err">
           {error}

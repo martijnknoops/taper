@@ -685,3 +685,63 @@ zonder regel krijgen voor de zekerheid `true`; alleen een echte foto zet Martijn
 dat elk beeld met `true` het bijschrift toont. Het bijschrift is ook eerlijk tegenover klanten: de beelden tonen geen
 echte geprinte Taper-poster. Ze worden vervangen door echte foto's (TODO in `docs/lancering.md`).
 Alternatief: geen AI-beelden gebruiken tot er echte foto's zijn (strikter, maar dan geen galerij).
+
+## Fase 14: bevindingen uit de testbestellingen en adresvelden
+
+**2026-12-15: Elke klantmail hoogstens één keer per bestelling en per type.** De sleutel in `email_log` (uniek in de
+database sinds fase 1) is nu altijd bestelling + mailtype. Vroeger zat bij "mislukt" ook het betaalnummer in de sleutel,
+zodat een tweede mislukte poging een tweede mail gaf; dat past bij wat je bij TP-2026-00002 zag. Gevolg: wie twee keer
+probeert en twee keer faalt, krijgt één mail. "Mail opnieuw versturen" in het beheer werkt nog altijd. Geen nieuwe
+kolom nodig. Van twee meldingen op hetzelfde moment verwerkt er maar één de status; beide krijgen antwoord 200.
+Ook hersteld: na een mislukte, verlopen of geannuleerde betaling probeerde de site toch het printbestand te maken (dat
+werd geweigerd, maar gaf een verwarrende regel in de tijdlijn).
+
+**2026-12-15: Betaalstatussen van Mollie** (bron: https://docs.mollie.com/docs/handling-payment-status en
+https://docs.mollie.com/reference/webhooks, gelezen op 15 december 2026):
+
+| Mollie | Betekenis | Bestelling | Mail aan de klant |
+|---|---|---|---|
+| `open`, `pending`, `authorized` | nog niet afgerond | blijft "Wacht op betaling" | geen |
+| `paid` | betaald, definitief | "Betaald" | bestelbevestiging |
+| `failed` | mislukt, definitief | "Betaling mislukt" | "niet gelukt" |
+| `expired` | verlopen, definitief | "Verlopen" | "verlopen" |
+| `canceled` | door de klant stopgezet, definitief | "Geannuleerd" (was "Betaling mislukt") | "is geannuleerd" |
+
+Mollie herhaalt een webhook tot 10 keer als het antwoord geen 200 is. Let op: wij kiezen geen betaalmethode vooraf. Dan
+brengt Mollie een klant die annuleert terug naar zijn eigen betaalpagina en blijft de betaling `open`, volgens dezelfde
+pagina. In het echt zal "Geannuleerd" dus minder vaak voorkomen dan op de nepbetaalpagina; vaak wordt het "Verlopen".
+
+**2026-12-15: "Geannuleerd" door de klant of door jou is dezelfde status, maar niet hetzelfde gevolg.** Stopte de klant
+zelf de betaling, dan kan die later via de link in de mail toch nog betalen. Annuleerde jij in het beheer, dan kan dat
+niet en gaat er geen mail uit (zoals voorheen). De site leest in de tijdlijn wie annuleerde (`canPayAgain`).
+Alternatief: een extra status; dat maakt het beheer onoverzichtelijker. Bestaande bestellingen (TP-2026-00004) houden
+hun oude status.
+
+**2026-12-15: Markers op de poster schuiven uit elkaar (`lib/poster/markers.ts`).** Marker 1 blijft altijd op zijn punt.
+Een marker die een andere zou raken, schuift naar de dichtste vrije plek, liefst niet op de routelijn, met een lijntje
+naar het echte punt. Geldt ook voor de nummers bij meerdere routes op één kaart. Ligt de snelste of zwaarste kilometer in
+het ingekorte stuk, dan staat de marker op het begin of einde van de zichtbare route (vroeger verdween hij). Getest met
+een verzonnen marathon met start en finish op dezelfde plek: de echte route van TP-2026-00001 staat alleen in Supabase
+en mag niet in de repository. Een bestelling waarvan het printbestand al gemaakt is, verandert pas als je dat opnieuw maakt.
+
+**2026-12-15: Voornaam en achternaam apart.** Nieuwe kolommen `first_name` en `last_name` (migratie
+`0003_fase14_naam_en_bus`). De kolom `name` blijft bestaan als volledige naam, voor zoeken en tonen. Bestaande
+testbestellingen zijn gesplitst met de oude regel (laatste woord = achternaam); bij een naam van één woord blijft de
+achternaam leeg. Hun adres blijft in zijn geheel in het veld straat staan: splitsen zou gokken zijn.
+Aan Mollie sturen we nog altijd geen naam of adres; als dat verandert: `givenName` en `familyName`
+(https://docs.mollie.com/reference/create-payment).
+
+**2026-12-15: Schrijfwijze van het adres (`lib/orders/address.ts`).**
+- België: "Kerkstraat 12 bus 3". bpost: busnummer na het huisnummer, met "bus" ervoor, geen "b", "/" of "-"
+  (https://bpost.be/site/nl/business/customer_service/brochures/pdf/POSK0982_adres_fold_001a_nl.pdf). Vult de klant "3",
+  "/3" of "bte 3" in, dan maken we er "bus 3" van.
+- Nederland: "Kerkstraat 12A", "Kerkstraat 12-2", "Kerkstraat 12-2-hoog", "Kerkstraat 12 hs". Voorbeelden van PostNL:
+  "Havendijk 156-2" en "Havendijk 13 hs" (https://www.postnl.nl/Images/Brochure-KIX-code-van-PostNL_tcm10-10210.pdf).
+- Gelato: alles op `addressLine1`. Alleen als dat langer is dan 35 tekens, gaat de bus naar `addressLine2` (dat veld is
+  volgens Gelato voor een appartement of suite). De grens van 35 komt uit de oudere v3-documentatie
+  (https://developers.gelato.com/docs/orders/v3/shipping-address-update/).
+- De bronnen van bpost, PostNL en Gelato zijn via zoekresultaten gelezen, niet op de pagina zelf. De v4-documentatie van
+  Gelato weigert automatische lezers (403). **TODO (Martijn):** controleer één conceptorder met een busnummer. De oude
+  v2-documentatie noemt ook maximaal 25 tekens per naam; niet bevestigd voor v4, dus niet afgedwongen (wij: 50).
+- Staat het huisnummer ook in het veld Straat (dat doet automatisch invullen soms), dan vraagt het formulier om het daar
+  weg te halen.

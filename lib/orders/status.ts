@@ -30,6 +30,9 @@ export type OrderStatus = (typeof ORDER_STATUSES)[number];
  */
 export type Actor = 'mollie' | 'system' | 'print' | 'admin' | 'customer';
 
+/** Actor label of everything that follows from a Mollie payment status. */
+export const MOLLIE_ACTOR = 'mollie-webhook';
+
 export const STATUS_LABELS: Record<OrderStatus, string> = {
   concept: 'Concept',
   wacht_op_betaling: 'Wacht op betaling',
@@ -118,7 +121,11 @@ const RULES: Record<OrderStatus, readonly Rule[]> = {
     { to: 'geannuleerd', by: ['admin'] },
     { to: 'terugbetaald', by: ['admin', 'mollie'] },
   ],
-  geannuleerd: [{ to: 'terugbetaald', by: ['admin', 'mollie'] }],
+  geannuleerd: [
+    // Only when the customer stopped the payment, never after a cancellation in /beheer: see canPayAgain() in checkout.ts.
+    { to: 'wacht_op_betaling', by: ['customer'] },
+    { to: 'terugbetaald', by: ['admin', 'mollie'] },
+  ],
   terugbetaald: [],
 };
 

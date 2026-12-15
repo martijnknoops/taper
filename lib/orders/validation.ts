@@ -123,13 +123,19 @@ const postal = { BE: /^\d{4}$/, NL: /^\d{4}\s?[A-Za-z]{2}$/ } as const;
 
 export const addressSchema = z
   .object({
-    name: z.string().trim().min(2, 'Vul een naam in.').max(100),
-    street: z.string().trim().min(3, 'Vul straat en huisnummer in.').max(120).regex(/\d/, 'Vergeet het huisnummer niet.'),
+    firstName: z.string().trim().min(1, 'Vul een voornaam in.').max(50, 'Maximaal 50 tekens.'),
+    lastName: z.string().trim().min(1, 'Vul een achternaam in.').max(50, 'Maximaal 50 tekens.'),
+    street: z.string().trim().min(2, 'Vul een straat in.').max(100, 'Maximaal 100 tekens.'),
+    houseNumber: z.string().trim().min(1, 'Vul een huisnummer in.').max(10, 'Maximaal 10 tekens.').regex(/\d/, 'Een huisnummer bevat minstens één cijfer.'),
+    addition: z.string().trim().max(10, 'Maximaal 10 tekens.').optional().default(''),
     postalCode: z.string().trim().max(10),
     city: z.string().trim().min(2, 'Vul een gemeente in.').max(80),
     country: z.enum(['BE', 'NL'], { message: 'We leveren in België en Nederland.' }),
   })
   .superRefine((a, ctx) => {
+    // Browsers may autofill "Kerkstraat 12" in the street field: without this check the label would say "Kerkstraat 12 12".
+    if (a.houseNumber && a.street.toLowerCase().split(/\s+/).slice(1).includes(a.houseNumber.toLowerCase()))
+      ctx.addIssue({ code: 'custom', path: ['street'], message: 'Zet het huisnummer alleen in het vak "Huisnummer".' });
     if (!postal[a.country].test(a.postalCode)) ctx.addIssue({ code: 'custom', path: ['postalCode'], message: a.country === 'BE' ? 'Een Belgische postcode heeft 4 cijfers.' : 'Een Nederlandse postcode is bv. 1234 AB.' });
   })
   .transform((a) => ({ ...a, postalCode: a.country === 'NL' ? a.postalCode.replace(/\s?([A-Za-z]{2})$/, ' $1').toUpperCase() : a.postalCode }));

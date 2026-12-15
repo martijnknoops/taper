@@ -7,9 +7,9 @@ export async function transition(
   orderId: string,
   to: OrderStatus,
   actor: Actor,
-  opts: { actorLabel?: string; reason?: string | null; data?: unknown; expectFrom?: OrderStatus[]; paymentId?: string } = {},
+  opts: { actorLabel?: string; reason?: string | null; data?: unknown; expectFrom?: OrderStatus[] } = {},
 ): Promise<ChangeResult> {
   const res = await changeStatus(orderId, to, actor, opts);
-  if (res.changed) await notifyStatusChange(res.order, to, { paymentId: opts.paymentId, actor: opts.actorLabel });
+  if (res.changed) await notifyStatusChange(res.order, to, { by: actor, actor: opts.actorLabel });
   return res;
 }

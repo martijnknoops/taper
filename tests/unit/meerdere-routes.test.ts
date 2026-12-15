@@ -203,7 +203,7 @@ describe('prijs null blokkeert bestellen van meerdere routes', () => {
     const data = checkoutSchema.parse({
       design: { config, product: { format: '30x40', paper: 'mat', frame: 'geen' } },
       email: 'triatleet@voorbeeld.test',
-      billing: { name: 'Test Triatleet', street: 'Wisselstraat 1', postalCode: '9000', city: 'Gent', country: 'BE' },
+      billing: { firstName: 'Test', lastName: 'Triatleet', street: 'Wisselstraat', houseNumber: '1', addition: '', postalCode: '9000', city: 'Gent', country: 'BE' },
       isGift: false,
       acceptTerms: true,
     });

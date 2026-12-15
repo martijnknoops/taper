@@ -12,6 +12,8 @@ export type EmailType =
   | 'contact_intern'
   | 'bestelbevestiging'
   | 'betaling_mislukt'
+  | 'betaling_verlopen'
+  | 'betaling_geannuleerd'
   | 'verzonden'
   | 'intern_nieuwe_bestelling'
   | 'intern_drukker_fout';

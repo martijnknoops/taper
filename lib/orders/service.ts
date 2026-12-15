@@ -1,7 +1,7 @@
 import { and, eq, sql } from 'drizzle-orm';
 import { getDb, type Db } from '@/db/client';
 import { orderCounters, orderEvents, orders, type Order } from '@/db/schema';
-import { assertTransition, type Actor, type OrderStatus } from './status';
+import { MOLLIE_ACTOR, assertTransition, type Actor, type OrderStatus } from './status';
 
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
 type DbOrTx = Db | Tx;
@@ -92,7 +92,7 @@ export async function changeStatus(
 }
 
 export function actorLabel(actor: Actor): string {
-  return { mollie: 'mollie-webhook', system: 'systeem', print: 'drukker', admin: 'beheer', customer: 'klant' }[actor];
+  return { mollie: MOLLIE_ACTOR, system: 'systeem', print: 'drukker', admin: 'beheer', customer: 'klant' }[actor];
 }
 
 export async function getOrder(id: string): Promise<Order | null> {

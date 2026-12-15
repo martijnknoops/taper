@@ -22,7 +22,7 @@ async function paidOrder(frame: 'geen' | 'zwart' = 'zwart') {
   const data = checkoutSchema.parse({
     design: { config: { ...config, route: { ...config.route, demo: false } }, product: { format: '30x40', paper: 'mat', frame } },
     email: 'print@voorbeeld.test',
-    billing: { name: 'Print Klant', street: 'Drukstraat 3', postalCode: '2000', city: 'Antwerpen', country: 'BE' },
+    billing: { firstName: 'Print', lastName: 'Klant', street: 'Drukstraat', houseNumber: '3', addition: '', postalCode: '2000', city: 'Antwerpen', country: 'BE' },
     isGift: false,
     acceptTerms: true,
   });
@@ -158,7 +158,7 @@ describe('Gelato live-client', () => {
       orderId: 'x',
       email: 'a@voorbeeld.test',
       phone: null,
-      shippingAddress: { name: 'A B', street: 'Straat 1', postalCode: '1000', city: 'Brussel', country: 'BE' },
+      shippingAddress: { firstName: 'A', lastName: 'B', street: 'Straat', houseNumber: '1', addition: '', postalCode: '1000', city: 'Brussel', country: 'BE' },
       items: [{ itemReferenceId: 'i', productKey: '30x40-mat-geen-lijst', productUid: null, fileUrl: 'https://x/y.pdf', quantity: 1 }],
     });
     expect(r.ok).toBe(false);

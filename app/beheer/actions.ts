@@ -13,8 +13,7 @@ import { createDevSession } from '@/lib/integrations/auth/mock';
 import { logEvent } from '@/lib/orders/service';
 import { transition } from '@/lib/orders/transition';
 import { allowedTargets, isOrderStatus } from '@/lib/orders/status';
-import { sendOrderConfirmation, sendPaymentFailed, sendShipped } from '@/lib/orders/notifications';
-import { latestPayment } from '@/lib/orders/checkout';
+import { sendOrderConfirmation, sendPaymentProblem, sendShipped } from '@/lib/orders/notifications';
 import { rateLimit } from '@/lib/security/rate-limit';
 import { clientIp } from '@/lib/security/request';
 import { siteUrl } from '@/lib/email/send';
@@ -123,10 +122,8 @@ export async function resendMailAction(_prev: ActionState, form: FormData): Prom
   const key = `order:${id}:${type}:opnieuw:${Date.now()}`;
   let res;
   if (type === 'bestelbevestiging') res = await sendOrderConfirmation(order, actor, key);
-  else if (type === 'betaling_mislukt') {
-    const p = await latestPayment(id);
-    res = await sendPaymentFailed(order, order.status === 'verlopen', p?.molliePaymentId ?? 'onbekend', actor, key);
-  } else if (type === 'verzonden') res = await sendShipped(order, actor, key);
+  else if (type === 'betaling_mislukt' || type === 'betaling_verlopen' || type === 'betaling_geannuleerd') res = await sendPaymentProblem(order, type, actor, key);
+  else if (type === 'verzonden') res = await sendShipped(order, actor, key);
   else return { error: 'Onbekend mailtype.' };
   await logEvent(await getDb(), { orderId: id, type: 'actie', actor, reason: `Mail opnieuw verstuurd: ${type}`, data: { status: res?.status } });
   return res?.status === 'fout' ? { error: `Versturen mislukt: ${res.error}` } : done(id, 'Mail opnieuw verstuurd.');

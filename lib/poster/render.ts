@@ -2,6 +2,7 @@ import metricsJson from './metrics.json';
 import { collectionOf, zone3Of, ZONE3_LINES, type PosterConfig, type PosterFont, type PosterStyle, type RoutePoint, type Texture, type Zone3Background } from './types';
 import { legColours } from './colours';
 import { AUTO_PEAK, hasElevation, slices, verticalScale } from './zone3';
+import { placeMarkers, type Box } from './markers';
 import { fmtKm, fmtPace, fmtPer, fmtSpeed, fmtTime } from '@/lib/story/format';
 
 /**
@@ -158,6 +159,12 @@ export function mix(a: string, b: string, f: number): string {
 
 // ---------- route helpers ----------
 
+/** Like pointAt, but a distance in the part that was cut off (privacy zone) gives the nearest visible end of the route. */
+function nearestPointAt(p: RoutePoint[], dist: number): RoutePoint {
+  if (dist <= p[0]![3]) return p[0]!;
+  return pointAt(p, dist) ?? p[p.length - 1]!;
+}
+
 function pointAt(p: RoutePoint[], dist: number): RoutePoint | null {
   if (!p.length || dist < p[0]![3] || dist > p[p.length - 1]![3]) return null;
   return p.find((q) => q[3] >= dist) ?? null;
@@ -259,7 +266,7 @@ export function renderPoster(cfg: PosterConfig, ro: RenderOptions): { svg: strin
 
   const notes: [number, string][] = [];
   if (!zone3 && !multi && o.marks) {
-    notes.push([1, cfg.route.demo ? t.start || 'Start' : 'Start (privacyzone ingekort)']);
+    notes.push([1, cfg.route.demo ? t.start || 'Start' : 'Start']);
     if (hasT && f.fastestKm && f.slowestKm) {
       notes.push([2, `Snelste km: km ${f.fastestKm}, ${fmtPer(f.isRide, f.kmSplits[f.fastestKm - 1]!)}`]);
       notes.push([3, `Zwaarste km: km ${f.slowestKm}, ${fmtPer(f.isRide, f.kmSplits[f.slowestKm - 1]!)}`]);
@@ -490,15 +497,46 @@ function renderMultiMap(cfg: PosterConfig, pal: Palette, colour: (i: number) => 
   );
   out.push(`<g fill="none" stroke-width="${n(lw)}" stroke-linecap="round" stroke-linejoin="round">${lines.join('')}</g>`);
   if (o.marks)
-    cfg.multi!.legs.forEach((leg, i) => {
-      const p = pts[leg.from]!;
-      const r = (17 + LINE_WIDTH[o.width] / 3) * k;
-      out.push(
-        `<circle cx="${n(X(p))}" cy="${n(Y(p))}" r="${n(r)}" fill="${colour(i)}" stroke="${pal.paper}" stroke-width="${n(4 * k)}"/>` +
-          textEl(X(p), Y(p) + 6.5 * k, String(i + 1), BODY_BOLD, 18 * k, pal.paper, ' text-anchor="middle"'),
-      );
-    });
+    out.push(
+      renderMarkers(
+        cfg.multi!.legs.map((leg, i) => ({ num: i + 1, x: X(pts[leg.from]!), y: Y(pts[leg.from]!), fill: colour(i), ink: pal.paper })),
+        { r: (17 + LINE_WIDTH[o.width] / 3) * k, border: 4 * k, font: 18 * k },
+        pal,
+        { x: bx, y: by, w: bw, h: bh },
+        pts.map((p) => ({ x: X(p), y: Y(p) })),
+      ),
+    );
   return `<g data-multi="kaart" data-legs="${cfg.multi!.legs.length}">${out.join('')}</g>`;
+}
+
+interface Marker {
+  num: number;
+  x: number;
+  y: number;
+  fill: string;
+  ink: string;
+}
+
+/** Numbered circles on the map. Overlapping ones are moved apart, with a line and a small dot at the real point. */
+function renderMarkers(marks: Marker[], size: { r: number; border: number; font: number }, pal: Palette, box: Box, route: { x: number; y: number }[]): string {
+  const placed = placeMarkers(marks, size.r + size.border / 2, box, route);
+  const lines: string[] = [];
+  const circles: string[] = [];
+  placed.forEach((p, i) => {
+    const m = marks[i]!;
+    if (p.moved) {
+      const line = `x1="${n(p.ax)}" y1="${n(p.ay)}" x2="${n(p.x)}" y2="${n(p.y)}" stroke-linecap="round"`;
+      lines.push(
+        `<line ${line} stroke="${pal.paper}" stroke-width="${n(size.r * 0.42)}"/><line data-marker-line="${m.num}" ${line} stroke="${pal.ink}" stroke-width="${n(size.r * 0.16)}"/>` +
+          `<circle cx="${n(p.ax)}" cy="${n(p.ay)}" r="${n(size.r * 0.28)}" fill="${pal.ink}" stroke="${pal.paper}" stroke-width="${n(size.r * 0.12)}"/>`,
+      );
+    }
+    circles.push(
+      `<circle data-marker="${m.num}" cx="${n(p.x)}" cy="${n(p.y)}" r="${n(size.r)}" fill="${m.fill}" stroke="${pal.paper}" stroke-width="${n(size.border)}"/>` +
+        textEl(p.x, p.y + size.font * 0.35, String(m.num), BODY_BOLD, size.font, m.ink, ' text-anchor="middle"'),
+    );
+  });
+  return lines.join('') + circles.join('');
 }
 
 /** Zone 2, stages in a grid: one small map per stage, each with its own scale, colour and label. */
@@ -741,17 +779,19 @@ function renderMap(cfg: PosterConfig, pal: Palette, bx: number, by: number, bw: 
   }
 
   if (o.marks) {
-    const marks: [number, RoutePoint | null][] = [[1, pts[0]!]];
-    if (hasT && f.fastestKm && f.slowestKm)
-      marks.push([2, pointAt(pts, (f.fastestKm - 0.5) * 1000)], [3, pointAt(pts, (f.slowestKm - 0.5) * 1000)]);
-    for (const [num, p] of marks) {
-      if (!p) continue;
-      const r = (19 + LINE_WIDTH[o.width] / 3) * k;
-      out.push(
-        `<circle cx="${n(X(p))}" cy="${n(Y(p))}" r="${n(r)}" fill="${pal.mark}" stroke="${pal.paper}" stroke-width="${n(5 * k)}"/>` +
-          textEl(X(p), Y(p) + 7 * k, String(num), BODY_BOLD, 20 * k, pal.markInk, ' text-anchor="middle"'),
-      );
-    }
+    // Same conditions as the legend in renderPoster: every number in the legend is on the map.
+    const marks: [number, RoutePoint][] = [[1, pts[0]!]];
+    if (f.durationS !== null && f.fastestKm && f.slowestKm)
+      marks.push([2, nearestPointAt(pts, (f.fastestKm - 0.5) * 1000)], [3, nearestPointAt(pts, (f.slowestKm - 0.5) * 1000)]);
+    out.push(
+      renderMarkers(
+        marks.map(([num, p]) => ({ num, x: X(p), y: Y(p), fill: pal.mark, ink: pal.markInk })),
+        { r: (19 + LINE_WIDTH[o.width] / 3) * k, border: 5 * k, font: 20 * k },
+        pal,
+        { x: bx, y: by, w: bw, h: bh },
+        pts.map((p) => ({ x: X(p), y: Y(p) })),
+      ),
+    );
   }
   return out.join('');
 }

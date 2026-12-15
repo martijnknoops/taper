@@ -502,7 +502,7 @@ export function Editor({ orderStop = null, etalage = false }: { orderStop?: stri
                 <small>
                   {routeMode === 'meer'
                     ? `Standaard alleen aan het begin van het eerste en het einde van het laatste ${multiKind === 'onderdelen' ? 'onderdeel' : 'etappe'}. Per bestand aan te passen.`
-                    : 'Zo staat je thuisadres niet op de poster.'}{' '}
+                    : 'Zo staat je thuisadres niet op de poster. Het bolletje "Start" staat waar de ingekorte route begint.'}{' '}
                   Je cijfers blijven die van de volledige route.
                 </small>
                 {route.error && <small className="err">{route.error}</small>}

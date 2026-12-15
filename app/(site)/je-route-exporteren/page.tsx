@@ -97,7 +97,10 @@ export default function ExportPage() {
           <li>
             Je bestand blijft op je toestel. Taper leest het <strong>in je browser</strong>; het wordt nooit naar ons verstuurd of bewaard.
           </li>
-          <li>Start en einde van je route worden automatisch ingekort, zodat je thuisadres niet op de poster staat.</li>
+          <li>
+            Start en einde van je route worden automatisch ingekort, zodat je thuisadres niet op de poster staat. &ldquo;Start&rdquo; op de
+            poster is dus het begin van de ingekorte route, niet je voordeur.
+          </li>
         </ul>
 
         <div className="mt-10 flex flex-wrap gap-3">

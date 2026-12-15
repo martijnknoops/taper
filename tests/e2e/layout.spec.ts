@@ -86,6 +86,27 @@ for (const scheme of SCHEMES) {
       });
     }
 
+    test('layout bestelformulier (cadeau open, met en zonder fouten)', async ({ page }) => {
+      test.setTimeout(120_000);
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await page.goto('/maak');
+      await page.getByTestId('bestand').setInputFiles(F('loop-10k.gpx'));
+      await expect(page.getByTestId('bron')).toContainText('Jouw eigen bestand');
+      await page.getByRole('button', { name: 'Bestellen' }).click();
+      await page.getByLabel(/Dit is een cadeau/).check();
+      expect(await audit(page, '/bestellen')).toEqual([]);
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await page.getByRole('button', { name: /Betalen/ }).click();
+      await expect(page.locator('#shipping\\.houseNumber-err')).toBeVisible();
+      expect(await audit(page, '/bestellen met fouten')).toEqual([]);
+      const dir = path.join('test-results', 'screens');
+      fs.mkdirSync(dir, { recursive: true });
+      for (const w of [320, 1440]) {
+        await page.setViewportSize({ width: w, height: 900 });
+        await page.screenshot({ path: path.join(dir, `bestellen-${w}-${scheme}.png`), fullPage: true });
+      }
+    });
+
     test('homepage: foto · poster · foto naast elkaar vanaf 768 px, anders onder elkaar; foto\'s niet bijgesneden', async ({ page }) => {
       await page.goto('/');
       const problems: string[] = [];

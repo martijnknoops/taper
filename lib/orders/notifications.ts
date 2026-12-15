@@ -2,20 +2,28 @@ import { createElement } from 'react';
 import type { Order } from '@/db/schema';
 import { env } from '@/lib/env';
 import { sendEmail, siteUrl } from '@/lib/email/send';
-import { InternalNewOrder, InternalPrinterError, OrderConfirmation, PaymentFailed, Shipped } from '@/emails/OrderMails';
+import { InternalNewOrder, InternalPrinterError, OrderConfirmation, PaymentCanceled, PaymentFailed, Shipped } from '@/emails/OrderMails';
 import { adminOrderUrl, orderMailData } from './mail-data';
-import type { OrderStatus } from './status';
+import type { Actor, OrderStatus } from './status';
+
+export type PaymentProblem = 'betaling_mislukt' | 'betaling_verlopen' | 'betaling_geannuleerd';
 
 /**
- * Mails that follow a status change. Every mail has a fixed idempotency key, so calling this twice
- * (e.g. a second webhook) never sends a second mail.
+ * Mails that follow a status change. The key is always order + mail type (unique in email_log), so an order gets every
+ * mail at most once: also after a second webhook, a double click or a second failed attempt. Only "opnieuw versturen"
+ * in /beheer uses another key.
  */
-export async function notifyStatusChange(order: Order, to: OrderStatus, ctx: { paymentId?: string; actor?: string } = {}) {
+export async function notifyStatusChange(order: Order, to: OrderStatus, ctx: { by?: Actor; actor?: string } = {}) {
   if (to === 'betaald') {
     await sendOrderConfirmation(order, ctx.actor);
     await sendInternalNewOrder(order);
-  } else if (to === 'betaling_mislukt' || to === 'verlopen') {
-    await sendPaymentFailed(order, to === 'verlopen', ctx.paymentId ?? 'onbekend', ctx.actor);
+  } else if (to === 'betaling_mislukt') {
+    await sendPaymentProblem(order, 'betaling_mislukt', ctx.actor);
+  } else if (to === 'verlopen') {
+    await sendPaymentProblem(order, 'betaling_verlopen', ctx.actor);
+  } else if (to === 'geannuleerd' && ctx.by === 'mollie') {
+    // Only when the customer stopped the payment; a cancellation in /beheer sends nothing (as before).
+    await sendPaymentProblem(order, 'betaling_geannuleerd', ctx.actor);
   } else if (to === 'verzonden') {
     await sendShipped(order, ctx.actor);
   }
@@ -34,16 +42,22 @@ export async function sendOrderConfirmation(order: Order, actor?: string, resend
   });
 }
 
-export async function sendPaymentFailed(order: Order, expired: boolean, paymentId: string, actor?: string, resendKey?: string) {
+const PAYMENT_PROBLEM_SUBJECT: Record<PaymentProblem, (number: string) => string> = {
+  betaling_mislukt: (nr) => `Je betaling voor ${nr} is niet gelukt`,
+  betaling_verlopen: (nr) => `Je betaling voor ${nr} is verlopen`,
+  betaling_geannuleerd: (nr) => `Je bestelling ${nr} is geannuleerd`,
+};
+
+export async function sendPaymentProblem(order: Order, type: PaymentProblem, actor?: string, resendKey?: string) {
   const d = await orderMailData(order);
   return sendEmail({
-    type: 'betaling_mislukt',
+    type,
     to: order.email,
-    subject: expired ? `Je betaling voor ${order.number} is verlopen` : `Je betaling voor ${order.number} is niet gelukt`,
-    idempotencyKey: resendKey ?? `order:${order.id}:betaling_mislukt:${paymentId}`,
+    subject: PAYMENT_PROBLEM_SUBJECT[type](order.number),
+    idempotencyKey: resendKey ?? `order:${order.id}:${type}`,
     orderId: order.id,
     actor,
-    element: createElement(PaymentFailed, { d, expired, retryUrl: d.orderUrl }),
+    element: type === 'betaling_geannuleerd' ? createElement(PaymentCanceled, { d }) : createElement(PaymentFailed, { d, expired: type === 'betaling_verlopen' }),
   });
 }
 

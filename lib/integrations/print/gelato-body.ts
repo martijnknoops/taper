@@ -1,3 +1,5 @@
+import type { Address } from '@/db/schema';
+import { additionText, streetLine } from '@/lib/orders/address';
 import type { PrintOrderInput } from './types';
 
 /**
@@ -10,17 +12,26 @@ import type { PrintOrderInput } from './types';
  */
 export const GELATO_BASE_URL = 'https://order.gelatoapis.com';
 
-function splitName(full: string): { firstName: string; lastName: string } {
-  const parts = full.trim().split(/\s+/);
-  if (parts.length === 1) return { firstName: parts[0] ?? '', lastName: parts[0] ?? '' };
-  return { firstName: parts.slice(0, -1).join(' '), lastName: parts[parts.length - 1]! };
+/**
+ * Street, number and box on addressLine1 ("Kerkstraat 12 bus 3"). Only when that is longer than 35 characters, the limit in
+ * Gelato's older v3 reference (https://developers.gelato.com/docs/orders/v3/shipping-address-update/), the box moves to
+ * addressLine2. TODO: the v4 reference is not readable from this container; check a long address in a draft order.
+ */
+const MAX_ADDRESS_LINE = 35;
+
+function addressLines(a: Address): { addressLine1: string; addressLine2?: string } {
+  const line = streetLine(a);
+  const box = additionText(a);
+  if (line.length <= MAX_ADDRESS_LINE || !box) return { addressLine1: line };
+  return { addressLine1: streetLine({ ...a, addition: '' }), addressLine2: box };
 }
 
 function recipient(input: PrintOrderInput) {
   const a = input.shippingAddress;
   return {
-    ...splitName(a.name),
-    addressLine1: a.street,
+    firstName: a.firstName,
+    lastName: a.lastName,
+    ...addressLines(a),
     city: a.city,
     postCode: a.postalCode,
     country: a.country,

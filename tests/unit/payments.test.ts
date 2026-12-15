@@ -16,7 +16,7 @@ function checkoutInput(overrides: Record<string, unknown> = {}) {
     design: { config: { ...config, route: { ...config.route, demo: false } }, product: { format: '50x70', paper: 'zijdeglans', frame: 'eiken' } },
     email: 'Koper@Voorbeeld.test',
     phone: '',
-    billing: { name: 'Test Koper', street: 'Voorbeeldstraat 5', postalCode: '9000', city: 'Gent', country: 'BE' },
+    billing: { firstName: 'Test', lastName: 'Koper', street: 'Voorbeeldstraat', houseNumber: '5', addition: '', postalCode: '9000', city: 'Gent', country: 'BE' },
     isGift: false,
     acceptTerms: true,
     ...overrides,
@@ -59,8 +59,8 @@ describe('bestellen', () => {
   });
 
   it('controleert postcodes per land en vraagt een leveradres bij een cadeau', () => {
-    expect(checkoutSchema.safeParse(checkoutInput({ billing: { name: 'A B', street: 'Straat 1', postalCode: '123', city: 'Gent', country: 'BE' } })).success).toBe(false);
-    const nl = checkoutSchema.parse(checkoutInput({ billing: { name: 'A B', street: 'Straat 1', postalCode: '1234ab', city: 'Utrecht', country: 'NL' } }));
+    expect(checkoutSchema.safeParse(checkoutInput({ billing: { firstName: 'A', lastName: 'B', street: 'Straat', houseNumber: '1', addition: '', postalCode: '123', city: 'Gent', country: 'BE' } })).success).toBe(false);
+    const nl = checkoutSchema.parse(checkoutInput({ billing: { firstName: 'A', lastName: 'B', street: 'Straat', houseNumber: '1', addition: '', postalCode: '1234ab', city: 'Utrecht', country: 'NL' } }));
     expect(nl.billing.postalCode).toBe('1234 AB');
     expect(checkoutSchema.safeParse(checkoutInput({ isGift: true })).success).toBe(false);
     expect(checkoutSchema.safeParse(checkoutInput({ acceptTerms: false })).success).toBe(false);
@@ -146,7 +146,7 @@ describe('Mollie-webhook', () => {
     await setMockPaymentStatus(payment.molliePaymentId, 'expired');
     await processMolliePayment(payment.molliePaymentId);
     expect(await statusOf(order.id)).toBe('verlopen');
-    expect(await mails(order.id, 'betaling_mislukt')).toHaveLength(1);
+    expect(await mails(order.id, 'betaling_verlopen')).toHaveLength(1);
   });
 
   it('een betaalde bestelling kan niet opnieuw betaald worden', async () => {

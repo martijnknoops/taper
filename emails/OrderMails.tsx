@@ -1,11 +1,13 @@
 import { Button, Link, Section, Text } from '@react-email/components';
 import type { Address } from '@/db/schema';
+import { fullName, streetLine } from '@/lib/orders/address';
 import { Layout, button, colors, h1, p, small } from './Layout';
 
 export interface OrderMailData {
   siteUrl: string;
   number: string;
   name: string;
+  firstName: string;
   orderUrl: string;
   lines: { label: string; cents: number }[];
   shippingCents: number;
@@ -36,9 +38,9 @@ function Summary({ d }: { d: OrderMailData }) {
 function AddressBlock({ a }: { a: Address }) {
   return (
     <Text style={p}>
-      {a.name}
+      {fullName(a)}
       <br />
-      {a.street}
+      {streetLine(a)}
       <br />
       {a.postalCode} {a.city}
       <br />
@@ -51,7 +53,7 @@ function AddressBlock({ a }: { a: Address }) {
 export function OrderConfirmation({ d }: { d: OrderMailData }) {
   return (
     <Layout preview={`Bedankt voor je bestelling ${d.number}`} siteUrl={d.siteUrl}>
-      <Text style={h1}>Bedankt, {d.name.split(' ')[0]}</Text>
+      <Text style={h1}>Bedankt, {d.firstName}</Text>
       <Text style={p}>
         We hebben je betaling goed ontvangen. Je bestelling <strong>{d.number}</strong> is bevestigd.
       </Text>
@@ -75,17 +77,35 @@ export function OrderConfirmation({ d }: { d: OrderMailData }) {
 }
 
 /** Mail 2: payment failed or expired, with a link to pay again. */
-export function PaymentFailed({ d, expired, retryUrl }: { d: OrderMailData; expired: boolean; retryUrl: string }) {
+export function PaymentFailed({ d, expired }: { d: OrderMailData; expired: boolean }) {
   return (
-    <Layout preview={`Je betaling voor ${d.number} is niet gelukt`} siteUrl={d.siteUrl}>
+    <Layout preview={`Je betaling voor ${d.number} is ${expired ? 'verlopen' : 'niet gelukt'}`} siteUrl={d.siteUrl}>
       <Text style={h1}>{expired ? 'Je betaling is verlopen' : 'Je betaling is niet gelukt'}</Text>
       <Text style={p}>
         Je bestelling <strong>{d.number}</strong> staat klaar, maar we hebben nog geen betaling ontvangen. Er is niets afgeschreven. Wil je
         de poster toch? Dan kan je met de knop opnieuw betalen; je ontwerp blijft bewaard.
       </Text>
       <Summary d={d} />
-      <Button href={retryUrl} style={button}>
+      <Button href={d.orderUrl} style={button}>
         Opnieuw betalen
+      </Button>
+      <Text style={{ ...small, marginTop: 20 }}>Hoef je de poster niet meer? Dan hoef je niets te doen.</Text>
+    </Layout>
+  );
+}
+
+/** Mail 2b: the customer stopped the payment. Friendly, no blame, no pressure. */
+export function PaymentCanceled({ d }: { d: OrderMailData }) {
+  return (
+    <Layout preview={`Je bestelling ${d.number} is geannuleerd`} siteUrl={d.siteUrl}>
+      <Text style={h1}>Je bestelling is geannuleerd</Text>
+      <Text style={p}>
+        Je hebt de betaling van bestelling <strong>{d.number}</strong> stopgezet. Geen probleem: er is niets aangerekend. Je ontwerp
+        staat nog klaar, dus je kan later altijd verder.
+      </Text>
+      <Summary d={d} />
+      <Button href={d.orderUrl} style={button}>
+        Bekijk je ontwerp
       </Button>
       <Text style={{ ...small, marginTop: 20 }}>Hoef je de poster niet meer? Dan hoef je niets te doen.</Text>
     </Layout>

@@ -19,8 +19,12 @@ import type { PosterConfig } from '@/lib/poster/types';
 // Column names in snake_case, TS names in camelCase. Amounts always in euro cents (integer).
 
 export interface Address {
-  name: string;
-  street: string; // street + number
+  firstName: string;
+  lastName: string;
+  street: string; // without number; orders from before phase 14 have the whole line here and an empty houseNumber
+  houseNumber: string;
+  /** Belgian box number or Dutch addition as typed by the customer ('' = none). Formatting: lib/orders/address.ts */
+  addition: string;
   postalCode: string;
   city: string;
   country: 'BE' | 'NL';
@@ -40,7 +44,10 @@ export const orders = pgTable(
     /** Random secret so the customer can view the thank-you page and retry payment without login. */
     accessToken: text('access_token').notNull(),
     email: text('email').notNull(),
+    /** Full name "Voornaam Achternaam", for searching and showing. The separate fields below are the source. */
     name: text('name').notNull(),
+    firstName: text('first_name').notNull(),
+    lastName: text('last_name').notNull(),
     phone: text('phone'),
     billingAddress: jsonb('billing_address').$type<Address>().notNull(),
     shippingAddress: jsonb('shipping_address').$type<Address>().notNull(),

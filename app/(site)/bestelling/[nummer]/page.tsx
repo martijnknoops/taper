@@ -8,7 +8,7 @@ import { Poster } from '@/components/poster/Poster';
 import { AutoRefresh } from '@/components/checkout/AutoRefresh';
 import { retryPaymentAction } from '@/app/actions/checkout';
 import { ContactEmail } from '@/components/site/Todo';
-import { findOrderForCustomer } from '@/lib/orders/checkout';
+import { canPayAgain, findOrderForCustomer } from '@/lib/orders/checkout';
 import { STATUS_LABELS, isPaidStatus } from '@/lib/orders/status';
 import { formatEuro } from '@/lib/pricing';
 import { OrderStopNotice } from '@/components/site/SiteNotice';
@@ -46,6 +46,7 @@ export default async function BestellingPage({
   const db = await getDb();
   const [item] = await db.select().from(orderItems).where(eq(orderItems.orderId, order.id));
   const s = order.status;
+  const payAgain = await canPayAgain(order);
   const { bestelstop } = await publicSettings();
   // `purchase` for the dataLayer: only when the database says paid, and at most once per order.
   const purchase = isPaidStatus(s) ? await claimPurchaseEvent(order.id) : null;
@@ -80,13 +81,15 @@ export default async function BestellingPage({
                   </a>
                 )}
               </>
-            ) : s === 'betaling_mislukt' || s === 'verlopen' ? (
+            ) : payAgain ? (
               <>
                 <h1 className="text-[clamp(30px,4vw,48px)]">
-                  {s === 'verlopen' ? 'Je betaling is verlopen' : 'Je betaling is niet gelukt'}
+                  {s === 'geannuleerd' ? 'Je bestelling is geannuleerd' : s === 'verlopen' ? 'Je betaling is verlopen' : 'Je betaling is niet gelukt'}
                 </h1>
                 <p className="mt-4 text-lg">
-                  Er is niets afgeschreven. Je ontwerp is bewaard; je kan meteen opnieuw betalen.
+                  {s === 'geannuleerd'
+                    ? 'Je hebt de betaling stopgezet. Er is niets aangerekend. Je ontwerp staat nog klaar als je later toch wil bestellen.'
+                    : 'Er is niets afgeschreven. Je ontwerp is bewaard; je kan meteen opnieuw betalen.'}
                 </p>
                 {fout && fout !== 'bestelstop' && (
                   <p role="alert" className="err">

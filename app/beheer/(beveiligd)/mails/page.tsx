@@ -6,7 +6,7 @@ import { emailProvider } from '@/lib/integrations/email';
 
 export const metadata: Metadata = { title: 'Beheer: uitgaande mails', robots: { index: false } };
 
-const TYPES = ['contact_intern', 'bestelbevestiging', 'betaling_mislukt', 'verzonden', 'intern_nieuwe_bestelling', 'intern_drukker_fout'];
+const TYPES = ['contact_intern', 'bestelbevestiging', 'betaling_mislukt', 'betaling_verlopen', 'betaling_geannuleerd', 'verzonden', 'intern_nieuwe_bestelling', 'intern_drukker_fout'];
 
 export default async function MailsPage({ searchParams }: { searchParams: Promise<{ type?: string }> }) {
   await requireAdmin();

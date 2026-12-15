@@ -15,6 +15,8 @@ import { StatusPill } from '@/components/admin/StatusPill';
 import { AdminForm } from '@/components/admin/AdminForm';
 import { PrintPanel } from '@/components/admin/PrintPanel';
 import { addNoteAction, cancelOrderAction, changeStatusAction, resendMailAction, setTrackingAction } from '@/app/beheer/actions';
+import { canPayAgain } from '@/lib/orders/checkout';
+import { fullName, streetLine } from '@/lib/orders/address';
 import type { Address } from '@/db/schema';
 
 export const metadata: Metadata = { title: 'Beheer: bestelling', robots: { index: false } };
@@ -40,8 +42,10 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
   const provider = paymentProvider();
 
   const mailTypes = [
-    isPaidStatus(o.status) || ['geannuleerd', 'terugbetaald'].includes(o.status) ? 'bestelbevestiging' : null,
-    ['betaling_mislukt', 'verlopen'].includes(o.status) ? 'betaling_mislukt' : null,
+    isPaidStatus(o.status) || (['geannuleerd', 'terugbetaald'].includes(o.status) && payments.some((p) => p.status === 'paid')) ? 'bestelbevestiging' : null,
+    o.status === 'betaling_mislukt' ? 'betaling_mislukt' : null,
+    o.status === 'verlopen' ? 'betaling_verlopen' : null,
+    o.status === 'geannuleerd' && (await canPayAgain(o)) ? 'betaling_geannuleerd' : null,
     ['verzonden', 'geleverd'].includes(o.status) ? 'verzonden' : null,
   ].filter(Boolean) as string[];
 
@@ -285,9 +289,9 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
 function AddressText({ a }: { a: Address }) {
   return (
     <p className="m-0">
-      {a.name}
+      {fullName(a)}
       <br />
-      {a.street}
+      {streetLine(a)}
       <br />
       {a.postalCode} {a.city}
       <br />

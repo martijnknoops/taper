@@ -17,7 +17,7 @@ vi.mock('@/lib/features', () => ({ ZONE3_ENABLED: false }));
 const order = (config: unknown) => ({
   design: { config, product: { format: '30x40', paper: 'mat', frame: 'geen' } },
   email: 'geparkeerd@voorbeeld.test',
-  billing: { name: 'Test Klimmer', street: 'Heuvelweg 2', postalCode: '4000', city: 'Luik', country: 'BE' },
+  billing: { firstName: 'Test', lastName: 'Klimmer', street: 'Heuvelweg', houseNumber: '2', addition: '', postalCode: '4000', city: 'Luik', country: 'BE' },
   isGift: false,
   acceptTerms: true,
 });

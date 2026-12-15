@@ -99,9 +99,10 @@ Op je Mac, in de projectmap:
    **5432**). Migraties werken niet via de transaction pooler (6543); het script weigert die
    (bron: https://supabase.com/docs/guides/database/connecting-to-postgres).
 2. `npm run db:migrate:remote`. Het script toont de database (alleen de host, nooit het wachtwoord) en de migraties
-   `0000_init`, `0001_fase9_instellingen`, `0002_fase11_wachtlijst_weg`, en vraagt "ja".
-3. Na afloop: "De database kent nu 3 van de 3 migraties." Twee keer uitvoeren kan geen kwaad: wat al gedaan is, wordt
-   overgeslagen. Fase 12 voegt geen nieuwe migratie toe.
+   `0000_init`, `0001_fase9_instellingen`, `0002_fase11_wachtlijst_weg`, `0003_fase14_naam_en_bus`, en vraagt "ja".
+3. Na afloop: "De database kent nu 4 van de 4 migraties." Twee keer uitvoeren kan geen kwaad: wat al gedaan is, wordt
+   overgeslagen. Fase 14 voegt `0003` toe: uitvoeren na de push en vóór de volgende test, anders werken bestellen en het
+   beheer op de preview niet.
 
 Terugdraaien: er is geen automatische "down"-migratie. Vraag het eerst als er iets misgaat; er wordt niets gewist.
 
