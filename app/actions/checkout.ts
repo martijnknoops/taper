@@ -2,7 +2,7 @@
 
 import { redirect } from 'next/navigation';
 import { assertWinkel } from '@/lib/site-mode';
-import { checkoutSchema } from '@/lib/orders/validation';
+import { FIT_ISSUE, checkoutSchema } from '@/lib/orders/validation';
 import { PaymentStartError, createOrder, findOrderForCustomer, startPayment } from '@/lib/orders/checkout';
 import { rateLimit } from '@/lib/security/rate-limit';
 import { clientIp } from '@/lib/security/request';
@@ -32,6 +32,8 @@ export async function createOrderAction(input: unknown): Promise<CheckoutResult>
   if (!parsed.success) {
     const errors: Record<string, string> = {};
     for (const i of parsed.error.issues) errors[i.path.join('.')] ??= i.message;
+    const tooMuch = errors[`design.${FIT_ISSUE}`];
+    if (tooMuch) return { ok: false, message: `${tooMuch} Dat doe je in de editor.`, errors };
     const designProblem = Object.keys(errors).some((k) => k.startsWith('design'));
     return { ok: false, message: designProblem ? 'Je ontwerp is niet volledig. Ga terug naar de editor en probeer opnieuw.' : 'Kijk de gemarkeerde velden even na.', errors };
   }

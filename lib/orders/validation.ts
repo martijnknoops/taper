@@ -21,6 +21,7 @@ import {
 import { isPostalCode } from '@/lib/postal-code';
 import { allowedCollection } from '@/lib/poster/collection';
 import { hasElevation } from '@/lib/poster/zone3';
+import { fitProblem, layoutFor } from '@/lib/poster/fit';
 import { MAX_LEG_NAME } from '@/lib/poster/limits';
 import { MAX_POINTS } from '@/lib/route/process';
 import { MAX_LEGS, MAX_TOTAL_POINTS } from '@/lib/route/multi';
@@ -142,12 +143,21 @@ export const addressSchema = z
   })
   .transform((a) => ({ ...a, postalCode: a.country === 'NL' ? a.postalCode.replace(/\s?([A-Za-z]{2})$/, ' $1').toUpperCase() : a.postalCode }));
 
+/** Last part of the error path `design.past` when the poster does not fit. */
+export const FIT_ISSUE = 'past';
+
 export const checkoutSchema = z
   .object({
-    design: z.object({
-      config: posterConfigSchema,
-      product: z.object({ format: z.enum(['30x40', '50x70']), paper: z.enum(['mat', 'zijdeglans']), frame: z.enum(['geen', 'zwart', 'eiken', 'wit']) }),
-    }),
+    design: z
+      .object({
+        config: posterConfigSchema,
+        product: z.object({ format: z.enum(['30x40', '50x70']), paper: z.enum(['mat', 'zijdeglans']), frame: z.enum(['geen', 'zwart', 'eiken', 'wit']) }),
+      })
+      .superRefine((d, ctx) => {
+        // A poster whose texts do not fit is never ordered, whatever the browser says (phase 17).
+        const problem = fitProblem(layoutFor(d.config, d.product.format));
+        if (problem) ctx.addIssue({ code: 'custom', path: [FIT_ISSUE], message: problem });
+      }),
     email: z.string().trim().toLowerCase().pipe(z.email('Vul een geldig e-mailadres in.').max(254)),
     phone: z.string().trim().max(30).regex(/^[+\d\s()-]*$/, 'Alleen cijfers, spaties en +.').optional().default(''),
     billing: addressSchema,

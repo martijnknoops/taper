@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { Poster } from '@/components/poster/Poster';
 import { demoPosterConfig } from '@/lib/poster/demo-config';
 import { STYLE_INFO, PALETTES } from '@/lib/poster/render';
+import { fitProblem, layoutFor, shortenedNotices } from '@/lib/poster/fit';
 import {
   DEFAULT_OPTIONS,
   DEFAULT_ZONE3,
@@ -363,7 +364,11 @@ export function Editor({ orderStop = null, etalage = false }: { orderStop?: stri
   const ownRoute = !route.demo && (routeMode === 'een' || legs.length >= 2);
   const zone3Blocked = zone3On && !elevationOk;
   const sportMissing = routeMode === 'een' && !route.demo && !sport;
-  const canOrder = !etalage && !orderStop && ownRoute && !sportMissing && physical && priceCents !== null && !route.error && !zone3Blocked;
+  // Same measurements as the poster itself: what was shortened, and whether everything fits at all.
+  const fit = useMemo(() => layoutFor(config, physical ? (product.format as Format) : '30x40'), [config, physical, product.format]);
+  const tooMuch = fitProblem(fit);
+  const shortened = shortenedNotices(fit);
+  const canOrder = !etalage && !orderStop && ownRoute && !sportMissing && physical && priceCents !== null && !route.error && !zone3Blocked && !tooMuch;
 
   // dataLayer: editor opened, with the poster as chosen at that moment (only product and price, never route or texts).
   const viewed = useRef(false);
@@ -418,6 +423,16 @@ export function Editor({ orderStop = null, etalage = false }: { orderStop?: stri
                   ? `Jouw eigen bestanden (${route.multi.legs.length} ${legWord}). Ze verlieten je browser niet.`
                   : `Jouw eigen bestand. Het verliet je browser niet. ${route.trimmedM ? `Start en einde zijn ${route.trimmedM} m ingekort.` : 'Start en einde zijn niet ingekort.'}`}
             </p>
+            {shortened.length > 0 && (
+              <p role="status" className="muted mt-1.5 text-center text-[13px]" data-testid="ingekort">
+                {shortened.join(' ')}
+              </p>
+            )}
+            {tooMuch && (
+              <p role="alert" className="err mx-auto mt-2 max-w-[54ch] text-center" data-testid="past-niet">
+                {tooMuch}
+              </p>
+            )}
           </div>
 
           <div className="grid gap-3.5">
@@ -657,6 +672,11 @@ export function Editor({ orderStop = null, etalage = false }: { orderStop?: stri
                 <small>
                   {story.length}/{MAX_STORY_LENGTH} tekens. Pas elk woord aan zoals jij wil.
                 </small>
+                {fit.shortened.story !== 'nee' && (
+                  <small data-testid="verhaal-ingekort">
+                    {fit.shortened.story === 'ingekort' ? 'Niet het hele verhaal past: de laatste zinnen staan niet op de poster.' : 'Het verhaal past niet meer op de poster. Kort je andere teksten in om het terug te krijgen.'}
+                  </small>
+                )}
               </div>
               <Toggle label="Verhaal op de poster tonen" checked={options.showStory} onChange={(v) => setOpt('showStory', v)} />
             </section>
@@ -787,7 +807,11 @@ export function Editor({ orderStop = null, etalage = false }: { orderStop?: stri
                     <button className="btn" type="button" onClick={order} disabled={!canOrder}>
                       {etalage ? 'Bestellen kan binnenkort' : 'Bestellen'}
                     </button>
-                    {etalage ? (
+                    {tooMuch ? (
+                      <small className="err max-w-[32ch] text-right" data-testid="past-niet-knop">
+                        Je poster past niet. Kort je teksten in.
+                      </small>
+                    ) : etalage ? (
                       <small className="muted max-w-[32ch] text-right text-[13px]" data-testid="etalage-uitleg">
                         Dit is een testversie: ontwerpen kan al, bestellen nog niet.
                       </small>

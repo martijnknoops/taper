@@ -25,3 +25,6 @@ public/sfeer/*.heic
 public/sfeer/*.tif
 public/sfeer/*.tiff
 public/sfeer/voorbeeld/
+
+# Review images (phase 17), made with: npx tsx scripts/poster-review.ts
+docs/review/

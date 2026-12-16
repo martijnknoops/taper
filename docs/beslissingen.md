@@ -904,3 +904,41 @@ policies, en trekt die rechten in, ook voor tabellen uit latere migraties. `serv
   Supabase; onze rol mag die niet wijzigen. Maak tabellen dus altijd via een migratie.
 - Alternatief: de publieke API in Supabase helemaal uitzetten. Kan later nog, als extra slot.
 Bron: https://supabase.com/docs/guides/database/postgres/row-level-security
+
+## Fase 17: de poster past altijd
+
+**2026-12-16: De voettekst heeft een eigen zone van 39 eenheden (12 mm op 30×40) boven de ondermarge.**
+Staand is dat de volle breedte; liggend de onderkant van de tekstkolom, want de kaart staat daar links van en mag de volle
+hoogte houden. De zone telt mee in de berekening; een test leest de getekende poster na.
+
+**2026-12-16: Vaste volgorde van inkorten (beslist door Martijn), in `measurePoster` in `lib/poster/render.ts`.**
+Verhaal (per zin, tot helemaal weg), legende kleiner, hoogteprofiel lager. Titel, datum, naam, cijfers en boodschap staan er
+altijd volledig op; vroeger werden ook die stilletjes afgekapt met "…" als ze te lang waren. Een zin eindigt op . ! ? of …,
+behalve na afkortingen zoals "bv." en "St." (`lib/poster/sentences.ts`).
+
+**2026-12-16: Minimum voor de legende: letter 18 in plaats van 25 eenheden; minimum voor het hoogteprofiel: 40 in plaats van 70.**
+18 eenheden is 5,4 mm (15 punt) op 30×40 en 9 mm op 50×70: kleiner dan de rest, vlot leesbaar. 40 eenheden is 12 mm op 30×40.
+
+**2026-12-16: Past het niet, dan is bestellen geblokkeerd, in de editor en op de server.**
+Beide gebruiken dezelfde meting als de voorvertoning en het printbestand (`lib/poster/fit.ts`). De melding raadt niet aan om het
+verhaal uit te zetten: dat staat er op dat moment al niet meer op.
+
+**2026-12-16: `MIN_MAP_SHARE` staat VOORLOPIG op 40 procent. TODO (Martijn kiest).**
+Het is de laagste van de vier waarden op het vergelijkingsblad (`npx tsx scripts/poster-review.ts`, map `docs/review/fase-17/`,
+niet in Git). De route in de voorbeelden is verzonnen, met de vorm van een hoge marathonroute; het echte parcours van Duisburg staat
+niet in het project. Hoogte van de route op de voorbeeldposter (verhaal en boodschap aan), vergeleken met vóór deze fase:
+
+| Minimum | 30×40 | 50×70 |
+|---|---|---|
+| 40 % | 42 % hoger, verhaal ingekort | 36 % hoger, verhaal ingekort |
+| 45 % | 61 % hoger, verhaal weg | 51 % hoger, verhaal weg |
+| 50 % | past niet | 56 % hoger, verhaal weg, legende kleiner |
+| 55 % | past niet | past niet |
+
+**2026-12-16: De ruimte tussen route en kaartrand volgt uit de markers, niet meer uit een vaste 30 eenheden.**
+Precies genoeg voor een marker op het uiterste punt. De marge tussen titel en kaart ging van 26 naar 16, onder de kaart van 14
+naar 10. De route wordt niet gedraaid: het noorden blijft boven.
+
+**Open punt:** een titel van 40 tekens in Klassiek of Strak past vaak niet, vooral liggend (5 regels in de smalle kolom). De klant
+krijgt dan de melding. Alternatief: de titel automatisch kleiner zetten zodra hij meer dan 3 regels vraagt. Niet gedaan, want
+dat staat niet in de afgesproken volgorde.

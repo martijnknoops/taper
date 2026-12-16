@@ -525,3 +525,21 @@ preview gebeurt zonder Mollie (nepbetalingen). Branch: `fase-12-paginas-ux-testk
 - Nog te testen op de preview, na de push (Claude Code kan er niet bij): inloggen, Beheer openen, één testbestelling.
 - Testlijst in `docs/lancering.md`, "Mollie testmodus".
 - Boekhouder: hoe boek je bestellingen van € 1? Martijn vraagt het na; tot dan geen facturen bouwen.
+
+## Fase 17: de poster past altijd, en de route wordt groter – klaar, op één keuze na (16 december 2026)
+
+**Klaar**
+- A: vaste voettekstzone; inkorten in de volgorde verhaal (per zin), legende, hoogteprofiel. De editor meldt wat er ingekort is. Past
+  het dan nog niet, dan zegt de editor wat te lang is en is "Bestellen" geblokkeerd, ook op de server.
+- B: staande posters geven de kaart minstens `MIN_MAP_SHARE` van de hoogte (voorlopig 40 procent) en gebruiken de ruimte rond de
+  route beter. Vergelijkingsblad in `docs/review/fase-17/` (niet in Git; maken met `npx tsx scripts/poster-review.ts`).
+- C: test over 432 combinaties, telkens met en zonder hoogteprofiel (`tests/unit/poster-past.test.ts`), en een PNG-overzicht in
+  `docs/review/fase-17/combinaties/`. Zone 3 werkt nog.
+
+**Getest**
+- `npm test`: 394 groen. `npm run test:e2e`: 319 groen, 35 overgeslagen (zoals voordien). Typecheck en lint schoon.
+- Niet getest: de echte route van Duisburg en een print op papier.
+
+**Open (Martijn)**
+- `MIN_MAP_SHARE` kiezen: 40, 45, 50 of 55 procent.
+- Een testprint van een staande poster, om de kleinere legende op papier te zien.
