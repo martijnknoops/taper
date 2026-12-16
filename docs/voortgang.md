@@ -521,7 +521,7 @@ preview gebeurt zonder Mollie (nepbetalingen). Branch: `fase-12-paginas-ux-testk
 
 **Open (Martijn)**
 - Migratie `0005` is uitgevoerd op Supabase (16 december 2026, met toestemming).
-- Migratie `0006_fase16_rls` is klaar en lokaal getest (`tests/unit/rls.test.ts`); uitvoeren op Supabase pas na akkoord.
-  Daarna op de preview: inloggen, Beheer openen, één testbestelling.
+- Migratie `0006_fase16_rls` is uitgevoerd op Supabase (16 december 2026, met akkoord) en nadien gecontroleerd.
+- Nog te testen op de preview, na de push (Claude Code kan er niet bij): inloggen, Beheer openen, één testbestelling.
 - Testlijst in `docs/lancering.md`, "Mollie testmodus".
 - Boekhouder: hoe boek je bestellingen van € 1? Martijn vraagt het na; tot dan geen facturen bouwen.

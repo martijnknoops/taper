@@ -893,9 +893,11 @@ Bron: https://supabase.com/docs/guides/database/postgres/row-level-security
 Nagekeken op Supabase, alleen-lezen (`scripts/check-db-access.ts`): op 13 van de 14 tabellen stond RLS uit, en de publieke
 rollen `anon` en `authenticated` hadden er alle rechten op (lezen, wijzigen, wissen). `0006` zet RLS overal aan, zonder
 policies, en trekt die rechten in, ook voor tabellen uit latere migraties. `service_role` (geheime sleutel) blijft ongewijzigd.
-- **Rol van de winkel:** `postgres`, eigenaar van alle tabellen en met BYPASSRLS, dus RLS geldt niet voor de winkel. Rechtstreeks
-  gezien voor `DATABASE_MIGRATION_URL`. `DATABASE_URL` staat alleen in Vercel; afgeleid, want er bestaat geen andere eigen
-  loginrol in de database (enkel interne rollen van Supabase).
+- **Rol van de winkel:** `postgres`, eigenaar van alle tabellen en met BYPASSRLS, dus RLS geldt niet voor de winkel. `DATABASE_URL`
+  staat alleen in Vercel; bevestigd via de querystatistieken van Supabase (`pg_stat_statements`): alle queries van de winkel, ook
+  het aanmaken van bestellingen, draaiden als `postgres`. Er bestaat ook geen andere eigen loginrol.
+- **Uitgevoerd op 16 december 2026, met akkoord.** Nadien gecontroleerd: 14 van 14 tabellen met RLS, geen rechten voor `anon` en
+  `authenticated`.
 - **Inloggen** gebruikt Supabase Auth (schema `auth`) en geen tabellen in `public`; `0006` raakt dat niet.
 - **Opslag:** de bucket `printbestanden` is privé en er zijn geen policies op bestanden; de winkel geeft ondertekende, tijdelijke links.
 - **Niet gedekt:** tabellen die Supabase zelf (`supabase_admin`) in `public` zou maken, houden de standaardrechten van

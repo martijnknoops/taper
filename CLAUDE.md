@@ -34,6 +34,7 @@ Vraag zo: één korte alinea met wat je wil doen, waarom, wat het effect is en o
 - GPX- en FIT-bestanden worden alleen in de browser verwerkt en nooit naar de server gestuurd of opgeslagen. Alleen de ingekorte, vereenvoudigde route gaat mee met een bestelling.
 - Het AI-verhaal krijgt alleen berekende feiten; elk getal in de tekst wordt in code gecontroleerd; bij twijfel het sjabloonverhaal.
 - Bedragen altijd in eurocent (integer). Prijzen alleen in `lib/pricing.ts`.
+- Elke nieuwe tabel krijgt ENABLE ROW LEVEL SECURITY in dezelfde migratie.
 - Tests: Vitest voor logica (prijzen, statusovergangen, GPX/FIT, verhaalcontrole, webhooks), Playwright voor de stromen (wachtlijst, bestellen en betalen, beheer). Een fase is pas klaar als alles groen is.
 - Testdata zelf genereren. Geen echte routes, namen of adressen van personen in de repository.
 - Lokale data staat in `.data/` en die map zit in `.gitignore`, net als `.env*` behalve `.env.example`.
