@@ -10,6 +10,7 @@ import { retryPaymentAction } from '@/app/actions/checkout';
 import { ContactEmail } from '@/components/site/Todo';
 import { canPayAgain, findOrderForCustomer } from '@/lib/orders/checkout';
 import { deliveryText } from '@/lib/delivery';
+import { DISCOUNT_MESSAGES, isDiscountReason } from '@/lib/discount';
 import { STATUS_LABELS, isPaidStatus } from '@/lib/orders/status';
 import { formatEuro } from '@/lib/pricing';
 import { OrderStopNotice } from '@/components/site/SiteNotice';
@@ -47,6 +48,7 @@ export default async function BestellingPage({
   const db = await getDb();
   const [item] = await db.select().from(orderItems).where(eq(orderItems.orderId, order.id));
   const s = order.status;
+  const discountFault = fout?.replace(/^korting-/, ''); // set by retryPaymentAction
   const payAgain = await canPayAgain(order);
   const delivery = s === 'geleverd' ? null : deliveryText(order.deliveryEstimate);
   const { bestelstop } = await publicSettings();
@@ -100,7 +102,9 @@ export default async function BestellingPage({
                 </p>
                 {fout && fout !== 'bestelstop' && (
                   <p role="alert" className="err">
-                    Het opnieuw starten van de betaling lukte niet. Probeer het zo meteen nog eens.
+                    {isDiscountReason(discountFault)
+                      ? `${DISCOUNT_MESSAGES[discountFault]} Met deze bestelling kan je dus niet verder. Een nieuwe bestelling aan de gewone prijs kan altijd.`
+                      : 'Het opnieuw starten van de betaling lukte niet. Probeer het zo meteen nog eens.'}
                   </p>
                 )}
                 {bestelstop.enabled ? (
@@ -124,6 +128,16 @@ export default async function BestellingPage({
               </>
             )}
           </div>
+          {order.discountCode && (
+            <dl className="mt-6 grid max-w-[420px] grid-cols-[1fr_auto] gap-x-6 gap-y-1" data-testid="prijs">
+              <dt>Volle prijs</dt>
+              <dd className="m-0 text-right tabular-nums">{formatEuro(order.totalCents + order.discountCents)}</dd>
+              <dt>Kortingscode {order.discountCode}</dt>
+              <dd className="m-0 text-right tabular-nums">{formatEuro(-order.discountCents)}</dd>
+              <dt className="font-bold">Totaal (incl. btw)</dt>
+              <dd className="m-0 text-right font-bold tabular-nums">{formatEuro(order.totalCents)}</dd>
+            </dl>
+          )}
           <p className="mt-8">
             <Link href="/">Terug naar de homepage</Link>
           </p>

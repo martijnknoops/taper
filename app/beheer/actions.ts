@@ -10,6 +10,7 @@ import { adminActor, assertAdmin } from '@/lib/admin/auth';
 import { env } from '@/lib/env';
 import { authProvider } from '@/lib/integrations/auth';
 import { createDevSession } from '@/lib/integrations/auth/mock';
+import { brusselsDate, createCode, disableCode } from '@/lib/orders/discount';
 import { logEvent } from '@/lib/orders/service';
 import { transition } from '@/lib/orders/transition';
 import { allowedTargets, isOrderStatus } from '@/lib/orders/status';
@@ -184,6 +185,31 @@ export async function simulatePrinterAction(_prev: ActionState, form: FormData):
   const raw = String(form.get('raw'));
   if (!['in_production', 'shipped', 'delivered', 'failed'].includes(raw)) return { error: 'Onbekende status.' };
   return printAction(form, async (id, actor) => (await import('@/lib/print/service')).simulatePrinterStatus(id, raw as 'shipped', actor));
+}
+
+// ---------- discount codes (phase 16) ----------
+
+const codeInput = z.object({
+  label: z.string().trim().min(1, 'Vul de naam van de tester in.').max(60, 'Maximaal 60 tekens.'),
+  expiresOn: z.iso.date('Kies een vervaldatum.').refine((d) => d >= brusselsDate(), 'De vervaldatum ligt in het verleden.'),
+});
+
+export async function createDiscountCodeAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const admin = await assertAdmin();
+  const parsed = codeInput.safeParse({ label: form.get('label') ?? '', expiresOn: form.get('expiresOn') ?? '' });
+  if (!parsed.success) return { error: parsed.error.issues.map((i) => i.message).join(' ') };
+  const row = await createCode(parsed.data.label, parsed.data.expiresOn, adminActor(admin));
+  revalidatePath('/beheer/kortingscodes');
+  return { ok: `Code voor ${row.label}: ${row.code}` };
+}
+
+export async function disableDiscountCodeAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  await assertAdmin();
+  const id = String(form.get('id'));
+  if (!/^[0-9a-f-]{36}$/.test(id)) return { error: 'Onbekende code.' };
+  const ok = await disableCode(id);
+  revalidatePath('/beheer/kortingscodes');
+  return ok ? { ok: 'Uitgeschakeld.' } : { error: 'Deze code is al gebruikt of uitgeschakeld.' };
 }
 
 // ---------- settings (phase 9): only the order stop and the site notice ----------

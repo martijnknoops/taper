@@ -818,3 +818,76 @@ privacypagina vermeldt dit (concept, juridisch na te kijken).
 
 **2026-12-16: Algemene levertermijn op één plaats (`GENERAL_DELIVERY` in `lib/delivery.ts`), nu leeg.**
 Zolang Martijn niets koos, toont de site ze niet en staat er geen `deliveryTime` in de gestructureerde gegevens.
+
+## Fase 16: kortingscodes voor de soft launch
+
+**2026-12-16: Een kortingscode geldt ook voor een poster met meerdere routes (bevestigd door Martijn).**
+Meerdere routes hebben nog geen prijs in `lib/pricing.ts` en zijn dus voor niemand te bestellen, ook niet met een code. Zodra
+er een toeslag is, werkt de code daar vanzelf voor. Hetzelfde geldt voor Zone 3, als dat ooit aangaat.
+
+**2026-12-16: Korting = volle prijs inclusief verzending, min 100 cent.**
+De opdracht zegt zowel "subtotaal min 100 cent" als "€ 1 in totaal, verzending inbegrepen". Vandaag is dat hetzelfde, want
+verzending kost € 0. Krijgt verzending naar Nederland ooit een prijs, dan blijft het totaal € 1. De regel staat in
+`lib/discount.ts`, bovenop `lib/pricing.ts` (ongewijzigd). De server rekent altijd zelf; de browser stuurt alleen de code.
+
+**2026-12-16: Geen extra kolom voor het oorspronkelijke subtotaal.**
+`orders.subtotal_cents` blijft de volle prijs. Nieuw zijn `discount_code` en `discount_cents`; `total_cents` is wat de klant
+betaalt. De controle van het bedrag bij Mollie en vóór de drukker gebruikt `total_cents` en hoefde dus niet te veranderen.
+
+**2026-12-16: De code wordt vastgezet bij het aanmaken van de bestelling, in dezelfde transactie.**
+Eén voorwaardelijke `UPDATE` beslist wie de code krijgt; van gelijktijdige pogingen lukt er één. De statuswissel van de
+bestelling en die van de code gebeuren ook in één transactie (`changeStatus`): betaald = gebruikt; mislukt, verlopen of
+geannuleerd = weer vrij. Bij "Opnieuw betalen" wordt de code opnieuw vastgezet; is ze intussen verlopen of elders gebruikt, dan
+krijgt de klant daar een melding over. Een gebruikte code komt nooit terug, ook niet als je de betaalde bestelling annuleert.
+Getest op de lokale database, die verzoeken na elkaar afhandelt; niet met echt gelijktijdige verbindingen op Supabase.
+
+**2026-12-16: Een code die niet werkt, houdt de bestelling tegen.**
+Nooit stilletjes de volle prijs. Wie een code intypt en meteen op "Betalen" klikt, ziet eerst het nieuwe totaal.
+
+**2026-12-16: De toegepaste code blijft in het browsertabblad bewaard (sessionStorage), niet in de URL.**
+Zo blijft ze staan als je even teruggaat naar de editor. Kies je daar een lijst, dan vervalt ze met een melding op de
+bestelpagina. Staat ook in het cookiebeleid.
+
+**2026-12-16: Raden: hoogstens 10 foute codes per uur per IP-adres.**
+Een juiste code telt niet mee. Een code heeft 8 willekeurige tekens uit 31 (geen 0, O, 1, I of L), goed voor ongeveer 850
+miljard mogelijkheden.
+
+**2026-12-16: Mollie bij € 1,00: Bancontact, iDEAL en kaarten kunnen.**
+Minimumbedragen volgens de documentatie (gelezen op 16 december 2026):
+
+| Methode | Minimum | Bron |
+|---|---|---|
+| Bancontact | € 0,02 | https://docs.mollie.com/docs/bancontact |
+| iDEAL | € 0,01 | https://docs.mollie.com/docs/ideal |
+| Kaarten (en Apple Pay, zelfde regels) | € 0,00 | https://docs.mollie.com/docs/cards |
+| KBC | € 0,01 | https://docs.mollie.com/docs/kbc |
+| Belfius | € 0,01 | https://docs.mollie.com/docs/belfius |
+| PayPal | geen | https://docs.mollie.com/docs/paypal |
+| Klarna | € 1,00 | https://docs.mollie.com/docs/klarna |
+| Riverty | € 5,00 | https://docs.mollie.com/docs/riverty |
+
+Elke methode heeft in de API ook een eigen minimum (https://docs.mollie.com/reference/list-methods). Nog na te kijken op de
+echte betaalpagina in testmodus.
+
+**2026-12-16: Op de betaalpagina van Mollie staat de korting in de omschrijving.**
+Die pagina is van Mollie en toont alleen het bedrag en een omschrijving: "Taper bestelling TP-… (39,00 euro - 38,00 euro
+korting)". De klant ziet de uitsplitsing bij het bestellen, op de bestelpagina en in de mail.
+
+**2026-12-16: Btw en factuur: niets apart voor € 1.**
+De winkel maakt vandaag geen facturen en splitst de btw nergens uit; de bevestiging toont "Totaal (incl. btw)". Een bestelling
+van € 1 krijgt precies dezelfde bevestiging. De vraag voor de boekhouder staat in `docs/lancering.md`.
+
+**2026-12-16: Gelato blijft altijd een concept; niets aangepast, wel vastgelegd met tests.**
+Met winkel, betalingen en drukker op live gaat er na een betaling alleen een offerte en een conceptorder naar Gelato.
+Bevestigen gebeurt enkel achter de knop in het beheer.
+
+**2026-12-16: `noindex` blijft staan tijdens de soft launch (`SEARCH_ENGINES_ALLOWED` in `lib/features.ts`).**
+Tot nu liet `SHOP_MODE=live` zoekmachines automatisch toe. De opdracht wil dat niet tijdens de test. Bij de echte lancering zet
+je deze schakelaar op `true`. Alternatief: een variabele in Vercel; bewust niet, zoals bij Zone 3.
+
+**2026-12-16: De tabel met codes is afgesloten voor de publieke API van Supabase (Row Level Security).**
+De winkel zelf verbindt als eigenaar van de tabellen en merkt daar niets van.
+Bron: https://supabase.com/docs/guides/database/postgres/row-level-security
+**TODO (Martijn beslist):** de bestaande tabellen (bestellingen, adressen, mails) hebben die afscherming in onze migraties nog
+niet. Of ze nu van buitenaf leesbaar zijn, hangt af van de instellingen van het Supabase-project; dat is niet nagekeken.
+Voorstel: een kleine extra migratie die ze ook afsluit, vóór er echte klantgegevens in staan.

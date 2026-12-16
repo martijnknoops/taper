@@ -28,7 +28,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
   const { id } = await params;
   const d = await orderDetail(id);
   if (!d) notFound();
-  const { order: o, items, payments, events, mails, printJobs } = d;
+  const { order: o, items, payments, events, mails, printJobs, tester } = d;
   const item = items[0];
   let price: ReturnType<typeof priceBreakdown> | null = null;
   try {
@@ -63,6 +63,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
       <div className="flex flex-wrap items-center gap-4">
         <h1 className="text-[32px]">{o.number}</h1>
         <StatusPill status={o.status} />
+        {o.discountCode && <span className="pill">Kortingscode{tester ? `: ${tester}` : ''}</span>}
         <span className="muted text-sm">aangemaakt {fmt.format(o.createdAt)}</span>
       </div>
 
@@ -127,6 +128,12 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
                       <td>Verzending</td>
                       <td className="text-right">{formatEuro(o.shippingCents)}</td>
                     </tr>
+                    {o.discountCode && (
+                      <tr>
+                        <td>Kortingscode {o.discountCode}</td>
+                        <td className="text-right">{formatEuro(-o.discountCents)}</td>
+                      </tr>
+                    )}
                     <tr>
                       <td className="font-bold">Totaal (opgeslagen)</td>
                       <td className="text-right font-bold">{formatEuro(o.totalCents)}</td>

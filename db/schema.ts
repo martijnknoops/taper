@@ -57,6 +57,9 @@ export const orders = pgTable(
     giftWrap: boolean('gift_wrap').notNull().default(false),
     subtotalCents: integer('subtotal_cents').notNull(),
     shippingCents: integer('shipping_cents').notNull().default(0),
+    /** Discount code of this order (phase 16). subtotal_cents stays the full price; total = subtotal + shipping - discount. */
+    discountCode: text('discount_code'),
+    discountCents: integer('discount_cents').notNull().default(0),
     totalCents: integer('total_cents').notNull(),
     currency: text('currency').notNull().default('EUR'),
     printFileKey: text('print_file_key'),
@@ -182,6 +185,31 @@ export const contactRequests = pgTable('contact_requests', {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
+/**
+ * Personal discount codes for testers (phase 16). The status is derived, see codeStatus() in lib/orders/discount.ts:
+ * order_id = in use by that order, used_at = paid, disabled_at = switched off in /beheer.
+ */
+export const discountCodes = pgTable(
+  'discount_codes',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    /** Always in the form TAPER-XXXX-XXXX. */
+    code: text('code').notNull(),
+    /** First name of the tester: personal data, only for /beheer. */
+    label: text('label').notNull(),
+    /** Last day the code works (Belgian date). */
+    expiresOn: date('expires_on').notNull(),
+    orderId: uuid('order_id').references(() => orders.id, { onDelete: 'set null' }),
+    usedAt: timestamp('used_at', { withTimezone: true }),
+    disabledAt: timestamp('disabled_at', { withTimezone: true }),
+    createdBy: text('created_by').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('discount_codes_code_idx').on(t.code), index('discount_codes_order_idx').on(t.orderId)],
+  // No policies: closed for Supabase's public API (anon key). The app connects as the owner of the table and is not affected.
+  // Docs: https://supabase.com/docs/guides/database/postgres/row-level-security , https://orm.drizzle.team/docs/rls
+).enableRLS();
+
 /** Atomic yearly counter for order numbers TP-2026-00001. */
 export const orderCounters = pgTable('order_counters', {
   year: integer('year').primaryKey(),
@@ -259,4 +287,5 @@ export type PrintJob = typeof printJobs.$inferSelect;
 export type EmailLogRow = typeof emailLog.$inferSelect;
 export type OrderEvent = typeof orderEvents.$inferSelect;
 export type ContactRequest = typeof contactRequests.$inferSelect;
+export type DiscountCode = typeof discountCodes.$inferSelect;
 export type SettingsEvent = typeof settingsEvents.$inferSelect;

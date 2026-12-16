@@ -33,6 +33,29 @@ export function loadDesign(): StoredDesign | null {
   }
 }
 
+/**
+ * The discount code the visitor applied at checkout (phase 16), kept in this tab only, so it is still there after a trip
+ * back to the editor. The checkout checks it again every time. null removes it.
+ */
+const CODE_KEY = 'taper-kortingscode';
+
+export function saveDiscountCode(code: string | null) {
+  try {
+    if (code) sessionStorage.setItem(CODE_KEY, code);
+    else sessionStorage.removeItem(CODE_KEY);
+  } catch {
+    /* blocked: the visitor types the code again */
+  }
+}
+
+export function loadDiscountCode(): string | null {
+  try {
+    return sessionStorage.getItem(CODE_KEY);
+  } catch {
+    return null;
+  }
+}
+
 export function clearDesign() {
   try {
     sessionStorage.removeItem(KEY);

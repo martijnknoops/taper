@@ -27,6 +27,8 @@ export async function orderMailData(order: Order): Promise<OrderMailData> {
     orderUrl: orderUrl(order),
     lines,
     shippingCents: order.shippingCents,
+    // Only the code, never the label (name of the tester).
+    discount: order.discountCode ? { code: order.discountCode, cents: order.discountCents } : null,
     totalCents: order.totalCents,
     shippingAddress: order.shippingAddress,
     isGift: order.isGift,

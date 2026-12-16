@@ -11,6 +11,7 @@ export interface OrderMailData {
   orderUrl: string;
   lines: { label: string; cents: number }[];
   shippingCents: number;
+  discount: { code: string; cents: number } | null;
   totalCents: number;
   shippingAddress: Address;
   isGift: boolean;
@@ -32,6 +33,11 @@ function Summary({ d }: { d: OrderMailData }) {
         </Text>
       ))}
       <Text style={{ ...p, margin: '0 0 4px' }}>Verzending: {d.shippingCents ? eur(d.shippingCents) : 'inbegrepen'}</Text>
+      {d.discount && (
+        <Text style={{ ...p, margin: '0 0 4px' }}>
+          Kortingscode {d.discount.code}: -{eur(d.discount.cents)}
+        </Text>
+      )}
       <Text style={{ ...p, fontWeight: 700, margin: 0 }}>Totaal (incl. btw): {eur(d.totalCents)}</Text>
     </Section>
   );

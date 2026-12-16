@@ -7,3 +7,9 @@
  * `true`, run all tests, and check docs/beslissingen.md ("Zone 3 geparkeerd") for what else to look at.
  */
 export const ZONE3_ENABLED = false;
+
+/**
+ * SEARCH_ENGINES_ALLOWED (phase 16, soft launch): `noindex` stays on every page, also with SHOP_MODE=live, while testers
+ * order on the public site. Set this to `true` for the real launch (docs/lancering.md, "Live").
+ */
+export const SEARCH_ENGINES_ALLOWED: boolean = false;

@@ -24,11 +24,14 @@ export async function claimPurchaseEvent(orderId: string, enabled = trackingEnab
     .update(orders)
     .set({ purchaseTrackedAt: new Date() })
     .where(and(eq(orders.id, orderId), isNull(orders.purchaseTrackedAt), inArray(orders.status, [...PAID_STATUSES])))
-    .returning({ number: orders.number, subtotalCents: orders.subtotalCents, shippingCents: orders.shippingCents });
+    .returning({ number: orders.number, subtotalCents: orders.subtotalCents, shippingCents: orders.shippingCents, discountCents: orders.discountCents });
   if (!claimed) return null;
   const items = await db
     .select({ format: orderItems.format, paper: orderItems.paper, frame: orderItems.frame, unitPriceCents: orderItems.unitPriceCents, quantity: orderItems.quantity })
     .from(orderItems)
     .where(eq(orderItems.orderId, orderId));
-  return { ...claimed, items };
+  // With a discount code: the amount really paid (always one poster). The code itself is not sent.
+  const { discountCents, ...order } = claimed;
+  const paid = (cents: number) => Math.max(0, cents - discountCents);
+  return { ...order, subtotalCents: paid(order.subtotalCents), items: items.map((i) => ({ ...i, unitPriceCents: paid(i.unitPriceCents) })) };
 }

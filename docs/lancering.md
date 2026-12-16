@@ -43,7 +43,8 @@ Wat de etalage doet:
   wat `ANALYTICS_MODE` en `TRACKING_MODE` ook zeggen.
 
 **Later naar de echte winkel:** zet `SITE_MODE=winkel` (of laat het leeg) en volg de stappen hieronder (Supabase, Mollie,
-...). Zoekmachines laten de site pas toe als `SHOP_MODE=live` met echte betalingen.
+...). Zoekmachines laten de site pas toe als `SHOP_MODE=live` met echte betalingen én `SEARCH_ENGINES_ALLOWED` in
+`lib/features.ts` op `true` staat (fase 16: tijdens de soft launch blijft `noindex` staan).
 
 ## Testkoppeling op de preview (fase 12)
 
@@ -100,10 +101,11 @@ Op je Mac, in de projectmap:
    (bron: https://supabase.com/docs/guides/database/connecting-to-postgres).
 2. `npm run db:migrate:remote`. Het script toont de database (alleen de host, nooit het wachtwoord) en de migraties
    `0000_init`, `0001_fase9_instellingen`, `0002_fase11_wachtlijst_weg`, `0003_fase14_naam_en_bus`,
-   `0004_fase15_levertijd`, en vraagt "ja".
-3. Na afloop: "De database kent nu 5 van de 5 migraties." Twee keer uitvoeren kan geen kwaad: wat al gedaan is, wordt
-   overgeslagen. Fase 14 voegt `0003` toe en fase 15 `0004` (één nieuwe, lege kolom voor de verwachte levering; er
-   verandert niets aan bestaande bestellingen). Uitvoeren na de push en vóór de volgende test, anders werken bestellen en
+   `0004_fase15_levertijd`, `0005_fase16_kortingscodes`, en vraagt "ja".
+3. Na afloop: "De database kent nu 6 van de 6 migraties." Twee keer uitvoeren kan geen kwaad: wat al gedaan is, wordt
+   overgeslagen. `0000` tot en met `0004` zijn op 16 december 2026 uitgevoerd. Fase 16 voegt `0005` toe: een nieuwe tabel
+   voor de kortingscodes en twee kolommen bij de bestellingen (bestaande bestellingen krijgen "geen code, korting 0").
+   Uitvoeren na de push en vóór de volgende test, anders werken bestellen en
    het beheer op de preview niet.
 
 Terugdraaien: er is geen automatische "down"-migratie. Vraag het eerst als er iets misgaat; er wordt niets gewist.
@@ -141,16 +143,18 @@ Terugdraaien: er is geen automatische "down"-migratie. Vraag het eerst als er ie
 Werkt de bevestiging niet (de bestelling blijft "wacht op betaling")? Kijk in Vercel → Logs. De nep-betaalpagina roept
 eerst de webhook aan; wordt die door de login van Vercel tegengehouden (401), dan verwerkt ze de betaling rechtstreeks.
 
-### 6. Later: Mollie testmodus (aparte stap)
+### 6. Mollie testmodus (aparte stap, vóór de soft launch)
 
-Pas na een geslaagde test met nepbetalingen.
+Pas na een geslaagde test met nepbetalingen. Voer eerst migratie `0005` uit (stap 3). Een testbetaling kost niets.
 
 1. **Bypass aanmaken:** Vercel → Project → Settings → **Deployment Protection** → "Protection Bypass for Automation" →
    een geheim aanmaken. Beschikbaar op alle abonnementen, ook Hobby
    (bron: https://vercel.com/docs/deployment-protection/methods-to-bypass-deployment-protection/protection-bypass-automation).
    Vercel zet het geheim zelf als `VERCEL_AUTOMATION_BYPASS_SECRET` in je deploys. Volgens de documentatie van Vercel moet bij Environment Variables de toegang tot de
    systeemvariabelen aanstaan ("Enable access to System Environment Variables"); beheer → Systeem toont of het gelukt is.
-2. **Variabelen voor Preview:** `PAYMENTS_MODE=test` en `MOLLIE_API_KEY=test_…` (**geheim**). Opnieuw deployen.
+2. **Variabelen, alleen voor Preview:** `PAYMENTS_MODE=test` (gewone instelling) en `MOLLIE_API_KEY=test_…` (**geheim**: kies
+   "Secret"/"Sensitive"). De testsleutel staat in het Mollie-dashboard bij de API-sleutels. `SHOP_MODE` blijft `test` en
+   `PRINT_MODE` blijft `draft`. Opnieuw deployen.
 3. **Beheer → Systeem:** betalingen `test`, "Bypass van Vercel in de webhook-URL: ja", nep-betaalpagina "niet
    beschikbaar". De webhook-URL staat er met `***` in plaats van het geheim.
 4. **Bestellen** zoals hierboven. Je komt nu op de testpagina van Mollie, waar je zelf de uitkomst kiest (betaald,
@@ -162,6 +166,23 @@ Pas na een geslaagde test met nepbetalingen.
    als je geen bypass wil: Deployment Protection voor Preview uitzetten; dan kan iedereen met de link de preview zien
    (zoekmachines nog steeds niet: `noindex`).
 
+**Testlijst (vink af):**
+
+- [ ] **Gewone bestelling, betaald.** Je ziet: de testpagina van Mollie met het volle bedrag → "Bedankt voor je bestelling" →
+  in het beheer status "Betaald", kort daarna "Conceptorder bij drukker" → in de tijdlijn `mollie-webhook` → in Uitgaande
+  mails de bevestiging → in het Gelato-dashboard een **concept** (draft), geen echte order.
+- [ ] **Code maken:** Beheer → Kortingscodes → naam en vervaldatum → "Code aanmaken". Status "Ongebruikt".
+- [ ] **Bestelling met kortingscode.** Poster zonder lijst, code invullen bij het bestellen. Je ziet de volle prijs, de korting
+  en het totaal van € 1. Bij Mollie staat € 1,00. Na de betaling staat de code op "Gebruikt" met het bestelnummer, en toont het
+  bestellingenoverzicht "Kortingscode" met de naam van de tester. De mail toont de korting, niet de naam van de tester.
+- [ ] **Dezelfde code nog eens:** "Deze kortingscode is al gebruikt."
+- [ ] **Mislukte betaling met een nieuwe code.** Tijdens het betalen staat de code op "In gebruik". Kies bij Mollie "mislukt"
+  (failed): de bestelling staat op "Betaling mislukt", de code weer op "Ongebruikt", en er gaat niets naar Gelato. "Opnieuw
+  betalen" werkt daarna, met dezelfde code.
+- [ ] **Lijst kiezen:** code toepassen, terug naar het ontwerp, een lijst kiezen en opnieuw "Bestellen": de code vervalt met een
+  melding en de volle prijs staat er weer.
+- [ ] **Betaalmethoden bij € 1:** kijk of Bancontact en iDEAL op de Mollie-pagina staan bij € 1,00.
+
 Het geheim staat in de webhook-URL die Mollie bewaart. Vervangen kan altijd: nieuw geheim aanmaken in Vercel, oude
 intrekken, opnieuw deployen.
 
@@ -170,6 +191,53 @@ intrekken, opnieuw deployen.
 Alleen nodig om verzendmeldingen te testen; een conceptorder wordt niet verzonden. URL in het Gelato-dashboard:
 `https://<preview-adres>/api/webhooks/gelato?x-vercel-protection-bypass=<bypass-geheim>&token=<GELATO_WEBHOOK_SECRET>`
 (beheer → Systeem toont de URL met `***`).
+
+## Soft launch (8 testers)
+
+Ongeveer 8 testers bestellen op de openbare site met echte betalingen en echte Gelato-orders. Elke tester betaalt met een
+persoonlijke code € 1 voor één poster zonder lijst. Jij bevestigt elke order zelf in het beheer.
+
+**Vooraf**
+
+- [ ] Mollie-account op naam van de BV aangevraagd en geverifieerd.
+- [ ] Handelsnaam, bedrijfsadres, ondernemingsnummer (en btw-nummer als dat er is) en contactgegevens op de site
+  (`lib/company.ts`).
+- [ ] Algemene voorwaarden, privacybeleid, herroepingsrecht en verzendinfo gecontroleerd. Er staan nog gele
+  "[in te vullen: …]"; die zien testers ook.
+- [ ] Algemene levertermijn gekozen (fase 15).
+- [ ] Fase 12 tot 16 gemerged naar `main`; prijsopdracht uitgevoerd (`docs/prijzen-aanpassen.md`). Laat daarna ook de
+  vermelding "Voorlopige prijzen" aanpassen: die staat nu vast in de site, ook als de winkel live is.
+- [ ] Testbetaling in Mollie-testmodus geslaagd ("Testkoppeling op de preview", stap 6, volledige testlijst).
+- [ ] Migratie `0005_fase16_kortingscodes` uitgevoerd op de database van productie.
+- [ ] TODO: bestaande tabellen op Supabase afsluiten voor de publieke API (Row Level Security), zie `docs/beslissingen.md`, fase 16.
+- [ ] Vraag voor de boekhouder: hoe boek je bestellingen van € 1? (btw op het betaalde bedrag of op de gewone waarde, en of er
+  een factuur nodig is). De winkel maakt nu zelf geen facturen en splitst de btw niet uit: klanten krijgen een bevestiging met
+  "Totaal (incl. btw)", ook bij € 1.
+
+**Productie in Vercel**
+
+- [ ] `SITE_MODE=winkel`, `SHOP_MODE=live`, `PAYMENTS_MODE=live` met de live-sleutel `live_…` (**geheim**), `PRINT_MODE=live`.
+  `SHOP_MODE=live` werkt alleen samen met `PAYMENTS_MODE=live`; anders blijft de testbanner staan.
+- [ ] Ook nodig voor een werkende winkel: `DATABASE_URL`, de Supabase-variabelen, `APP_SECRET`, `GELATO_API_KEY`,
+  `GELATO_WEBHOOK_SECRET`, `ADMIN_EMAILS`, `ADMIN_NOTIFY_EMAIL`, `NEXT_PUBLIC_SITE_URL`, en `EMAIL_MODE=live` met
+  `RESEND_API_KEY` (zonder die twee krijgen testers **geen** bevestigingsmail).
+- [ ] Opnieuw deployen. Controle: Beheer → Systeem zonder waarschuwingen, de testbanner is weg.
+- [ ] `noindex` blijft: de site stuurt `X-Robots-Tag: noindex, nofollow` en `/sitemap.xml` geeft 404. Dat is zo zolang
+  `SEARCH_ENGINES_ALLOWED` in `lib/features.ts` op `false` staat.
+
+**De test**
+
+- [ ] Eerste live bestelling door jezelf met een kortingscode; Gelato-concept goedgekeurd; poster ontvangen.
+- [ ] 8 codes aangemaakt met vervaldatum en verstuurd (Beheer → Kortingscodes). Stuur de code als tekst, niet als link.
+- [ ] Feedbackformulier en toestemming voor foto's (buiten de webshop; regel je zelf).
+- [ ] Elke order nagekeken en bevestigd in het beheer. Een bevestigde order kost je de volle prijs bij Gelato.
+
+**Na de test**
+
+- [ ] Alle ongebruikte codes uitgeschakeld (Beheer → Kortingscodes → "Uitschakelen").
+
+Meldt een tester dat de code "nog op betaling wacht"? Dan loopt er nog een betaling die niet afgerond is. Annuleer die
+bestelling in het beheer; de code is dan meteen weer vrij.
 
 ## In te vullen door Martijn (fase 12)
 
@@ -278,7 +346,8 @@ Op de site staan deze als gele "[in te vullen: …]"; in de code als `<Todo>` of
 | Punt | Status | Toelichting |
 |---|---|---|
 | Mollie-bedrijfsverificatie afgerond, live sleutel, `PAYMENTS_MODE=live` | ⛔ | |
-| `SHOP_MODE=live` | ⛔ | Zet de testbanner uit en laat zoekmachines toe (geen `noindex` meer, sitemap en `/llms.txt` aan). Werkt alleen als betalingen live zijn én `SITE_MODE=winkel`. |
+| `SHOP_MODE=live` | ⛔ | Zet de testbanner uit. Werkt alleen als betalingen live zijn én `SITE_MODE=winkel`. |
+| Zoekmachines toelaten, na de soft launch (fase 16) | ⛔ | `SEARCH_ENGINES_ALLOWED` in `lib/features.ts` op `true` laten zetten: geen `noindex` meer, sitemap en `/llms.txt` aan. |
 | Na de lancering: gestructureerde gegevens nakijken (fase 13) | ⛔ | Plak `https://www.taper.be/`, `/zone-2`, `/formaten` en `/vragen` in de Rich Results Test (https://search.google.com/test/rich-results) en de Schema Markup Validator (https://validator.schema.org/). Daarna de sitemap indienen in Google Search Console. |
 | `ANALYTICS_MODE=live` (optioneel) | ⛔ | Eigen telling zonder cookies. |
 | Eén echte bestelling van begin tot eind | ⛔ | |

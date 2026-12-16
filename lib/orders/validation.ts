@@ -155,6 +155,8 @@ export const checkoutSchema = z
     shipping: addressSchema.optional(),
     giftMessage: z.string().trim().max(200).optional().default(''),
     giftWrap: z.boolean().optional().default(false),
+    /** '' = none. Checked against the database in createOrder(). */
+    discountCode: z.string().trim().max(60).optional().default(''),
     acceptTerms: z.literal(true, { message: 'Ga akkoord met de voorwaarden om te bestellen.' }),
   })
   .superRefine((v, ctx) => {

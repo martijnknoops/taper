@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import sharp from 'sharp';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { resetEnvCache } from '@/lib/env';
 import { PAGE_META, pageMetadata, type MetaPath } from '@/lib/page-meta';
 import { SITE_URL, SOCIAL_LINKS } from '@/lib/site';
@@ -71,6 +71,9 @@ function richResultProblems(data: Json): string[] {
   }
   return p;
 }
+
+// As after the real launch; during the soft launch this switch is off (tests/unit/kortingscodes.test.ts).
+vi.mock('@/lib/features', async (orig) => ({ ...(await orig<typeof import('@/lib/features')>()), SEARCH_ENGINES_ALLOWED: true }));
 
 describe('fase 13 A: socials', () => {
   it('alleen Instagram, Facebook bestaat nog niet en wordt niet getoond', () => {

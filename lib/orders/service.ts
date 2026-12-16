@@ -1,6 +1,7 @@
 import { and, eq, sql } from 'drizzle-orm';
 import { getDb, type Db } from '@/db/client';
 import { orderCounters, orderEvents, orders, type Order } from '@/db/schema';
+import { syncCodeWithOrder } from './discount';
 import { MOLLIE_ACTOR, assertTransition, type Actor, type OrderStatus } from './status';
 
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
@@ -87,6 +88,13 @@ export async function changeStatus(
       reason: opts.reason ?? null,
       data: opts.data,
     });
+    if (!(await syncCodeWithOrder(tx, updated!)))
+      await logEvent(tx, {
+        orderId,
+        type: 'betaling',
+        actor: 'systeem',
+        reason: `Betaald met kortingscode ${updated!.discountCode}, maar die hoorde niet meer bij deze bestelling: nakijken of ze twee keer gebruikt is.`,
+      });
     return { changed: true, order: updated!, from };
   });
 }

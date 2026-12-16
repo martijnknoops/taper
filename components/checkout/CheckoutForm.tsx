@@ -3,8 +3,9 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState, useTransition } from 'react';
 import { Poster } from '@/components/poster/Poster';
-import { loadDesign, type StoredDesign } from '@/components/editor/design-storage';
-import { createOrderAction } from '@/app/actions/checkout';
+import { loadDesign, loadDiscountCode, saveDiscountCode, type StoredDesign } from '@/components/editor/design-storage';
+import { checkDiscountCodeAction, createOrderAction } from '@/app/actions/checkout';
+import { applyDiscount, productProblem } from '@/lib/discount';
 import { STYLE_INFO } from '@/lib/poster/render';
 import { FORMATS, PAPERS, PRICES, formatEuro, priceBreakdown, unitPriceOrNull, type Country } from '@/lib/pricing';
 import { FRAME_LABELS } from '@/lib/frame-labels';
@@ -34,6 +35,34 @@ export function CheckoutForm() {
   // sessionStorage only exists in the browser, so the design is read after mounting.
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => setDesign(loadDesign()), []);
+
+  // Discount code (phase 16): what is typed, and the code that the server accepted.
+  const [code, setCode] = useState('');
+  const [appliedCode, setAppliedCode] = useState<string | null>(null);
+  const [codeError, setCodeError] = useState<string | null>(null);
+  const [checkingCode, startCode] = useTransition();
+  const frame = design?.product.frame;
+  const applyCode = async (text: string, withFrame: string): Promise<boolean> => {
+    const res = await checkDiscountCodeAction(text, withFrame);
+    setAppliedCode(res.ok ? res.code : null);
+    saveDiscountCode(res.ok ? res.code : null);
+    setCodeError(res.ok ? null : res.message);
+    return res.ok;
+  };
+  const dropCode = (reason: string | null) => {
+    setAppliedCode(null);
+    saveDiscountCode(null);
+    setCodeError(reason);
+  };
+  // Back from the editor: the code still counts, unless the poster got a frame in the meantime.
+  useEffect(() => {
+    const stored = loadDiscountCode();
+    if (!stored || !frame) return;
+    startCode(async () => {
+      if (productProblem({ frame })) dropCode('Je kortingscode is vervallen: ze geldt alleen voor een poster zonder lijst.');
+      else await applyCode(stored, frame);
+    });
+  }, [frame]);
 
   // dataLayer (only product and price; never the details typed in this form).
   const tracked = useRef({ checkout: false, shipping: false });
@@ -84,19 +113,29 @@ export function CheckoutForm() {
     );
 
   const country = isGift ? shipping.country : billing.country;
-  const price = priceBreakdown(choice!, country);
+  const fullPrice = priceBreakdown(choice!, country);
+  // Only for showing: the server calculates the discount again.
+  const price = appliedCode ? applyDiscount(fullPrice) : { ...fullPrice, discountCents: 0 };
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     setMessage(null);
     start(async () => {
-      const res = await createOrderAction({ design, email, phone, billing, isGift, shipping: isGift ? shipping : undefined, giftMessage, giftWrap: false, acceptTerms });
+      // A code that was typed but not applied yet: never go on to pay an amount the customer did not expect.
+      if (!appliedCode && code.trim()) {
+        const ok = await applyCode(code, design.product.frame);
+        setMessage(ok ? 'Je kortingscode is toegepast. Kijk het totaal na en klik nog eens op Betalen.' : 'Je kortingscode werkt niet. Pas ze aan of maak het vak leeg om verder te gaan.');
+        return;
+      }
+      const res = await createOrderAction({ design, email, phone, billing, isGift, shipping: isGift ? shipping : undefined, giftMessage, giftWrap: false, discountCode: appliedCode ?? '', acceptTerms });
       if (res.ok) {
         const url = res.checkoutUrl;
-        pushEvent(addPaymentInfoEvent(design.product, unitCents), () => window.location.assign(url));
+        saveDiscountCode(null);
+        pushEvent(addPaymentInfoEvent(design.product, Math.max(0, unitCents - price.discountCents)), () => window.location.assign(url));
         return;
       }
       setErrors(res.errors ?? {});
+      if (res.discount) dropCode(res.message);
       setMessage(res.message);
     });
   };
@@ -179,6 +218,12 @@ export function CheckoutForm() {
                 <span>Verzending naar {country === 'BE' ? 'België' : 'Nederland'}</span>
                 <span>{price.shippingCents ? formatEuro(price.shippingCents) : 'inbegrepen'}</span>
               </div>
+              {appliedCode && (
+                <div className="flex justify-between gap-4 text-[15px] font-semibold" data-testid="korting">
+                  <span>Kortingscode {appliedCode}</span>
+                  <span className="whitespace-nowrap tabular-nums">{formatEuro(-price.discountCents)}</span>
+                </div>
+              )}
               <div className="mt-2 flex justify-between gap-4 font-titel text-xl font-bold">
                 <span>Totaal</span>
                 <span data-testid="totaal">{formatEuro(price.totalCents)}</span>
@@ -225,6 +270,60 @@ export function CheckoutForm() {
             </div>
 
             <div className="blk">
+              <h2 className="mb-3.5 text-lg">Kortingscode</h2>
+              {appliedCode ? (
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <p role="status" className="m-0">
+                    <strong>{appliedCode}</strong> is toegepast.
+                  </p>
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-alt"
+                    onClick={() => {
+                      setCode('');
+                      dropCode(null);
+                    }}
+                  >
+                    Code verwijderen
+                  </button>
+                </div>
+              ) : (
+                <div className="fld m-0">
+                  <label htmlFor="discountCode">Kortingscode (als je er een hebt)</label>
+                  <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
+                    <input
+                      id="discountCode"
+                      value={code}
+                      maxLength={60}
+                      autoComplete="off"
+                      autoCapitalize="characters"
+                      spellCheck={false}
+                      aria-invalid={!!codeError || undefined}
+                      aria-describedby={codeError ? 'discountCode-err' : undefined}
+                      onChange={(e) => {
+                        setCode(e.target.value);
+                        setCodeError(null);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key !== 'Enter') return;
+                        e.preventDefault(); // apply the code, do not order
+                        if (code.trim()) startCode(async () => void (await applyCode(code, design.product.frame)));
+                      }}
+                    />
+                    <button type="button" className="btn btn-sm btn-alt" disabled={checkingCode || !code.trim()} onClick={() => startCode(async () => void (await applyCode(code, design.product.frame)))}>
+                      Toepassen
+                    </button>
+                  </div>
+                  {codeError && (
+                    <small id="discountCode-err" role="alert" className="err">
+                      {codeError}
+                    </small>
+                  )}
+                </div>
+              )}
+            </div>
+
+            <div className="blk">
               <label className="tog items-start">
                 <input type="checkbox" checked={acceptTerms} onChange={(e) => setAcceptTerms(e.target.checked)} aria-invalid={!!errors.acceptTerms || undefined} className="mt-1" />
                 <span>
@@ -241,7 +340,7 @@ export function CheckoutForm() {
                   {message}
                 </p>
               )}
-              <button className="btn mt-2 w-full" type="submit" disabled={pending}>
+              <button className="btn mt-2 w-full" type="submit" disabled={pending || checkingCode}>
                 {pending ? 'Even geduld…' : `Betalen (${formatEuro(price.totalCents)})`}
               </button>
               <p className="muted mt-2 text-center text-[13px]">Je kiest je betaalmethode op de volgende pagina (Mollie).</p>

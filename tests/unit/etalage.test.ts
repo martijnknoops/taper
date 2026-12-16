@@ -15,6 +15,9 @@ vi.mock('next/headers', () => ({
   },
 }));
 
+// As after the real launch; during the soft launch this switch is off (tests/unit/kortingscodes.test.ts).
+vi.mock('@/lib/features', async (orig) => ({ ...(await orig<typeof import('@/lib/features')>()), SEARCH_ENGINES_ALLOWED: true }));
+
 describe('SITE_MODE: validatie', () => {
   it('standaard winkel', () => {
     expect(parseEnv({}).modes.site).toBe('winkel');

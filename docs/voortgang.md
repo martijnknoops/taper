@@ -498,3 +498,27 @@ preview gebeurt zonder Mollie (nepbetalingen). Branch: `fase-12-paginas-ux-testk
 - Beheer → Drukker → "Levertijden opvragen" op de preview, daarna de algemene levertermijn kiezen.
 - Testprint van Antraciet en Kobalt.
 - De briefing (`docs/briefing-taper-zone2.md`, alleen-lezen) noemt nog de oude slogan en vijf stijlen.
+
+## Fase 16: kortingscodes voor de soft launch – klaar (16 december 2026)
+
+**Klaar**
+- A: Beheer → Kortingscodes: codes maken (naam, vervaldatum), kopiëren, uitschakelen en hun status volgen. Veld "Kortingscode"
+  bij het bestellen: één poster zonder lijst voor € 1 in totaal. Volle prijs en korting staan bij het bestellen, op de
+  bestelpagina, in de mails, in het beheer en in de CSV-export. Migratie `0005_fase16_kortingscodes`.
+- B: elke Gelato-order blijft een concept, ook met alles op live; vastgelegd met tests. Het bestellingenoverzicht toont
+  "Kortingscode" met de naam van de tester.
+- C en D: stappen voor de Mollie-test en de checklist "Soft launch (8 testers)" in `docs/lancering.md`.
+- `noindex` blijft nu ook staan als de winkel live is, tot `SEARCH_ENGINES_ALLOWED` op `true` gaat.
+
+**Getest**
+- `npm test`: 376 groen, nieuw `tests/unit/kortingscodes.test.ts`. Typecheck en lint schoon.
+- `npm run test:e2e`: 315 groen, 35 overgeslagen (Zone 3 geparkeerd, beheer alleen op desktop), nieuw
+  `tests/e2e/kortingscodes.spec.ts` op desktop en mobiel. Daarna is alleen nog de uitlijning van het datumveld in het beheer
+  aangepast; de kortingstests zijn toen opnieuw gedraaid.
+- Niet getest: echte betalingen bij Mollie, echte orders bij Gelato, en gelijktijdig gebruik van een code op Supabase zelf.
+
+**Open (Martijn)**
+- Na de push, vóór de volgende test: migratie `0005` op Supabase (met toestemming).
+- Testlijst in `docs/lancering.md`, "Mollie testmodus".
+- Beslissen: ook de bestaande tabellen op Supabase afsluiten voor de publieke API (`docs/beslissingen.md`, fase 16).
+- Boekhouder: hoe boek je bestellingen van € 1?

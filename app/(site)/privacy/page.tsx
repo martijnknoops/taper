@@ -16,7 +16,7 @@ export const metadata: Metadata = pageMetadata('/privacy');
  */
 export default function PrivacyPage() {
   return (
-    <LegalPage title="Privacybeleid" updated="14 december 2026">
+    <LegalPage title="Privacybeleid" updated="16 december 2026">
       <p>We verzamelen zo weinig mogelijk gegevens en gebruiken ze alleen om je poster te maken en te versturen.</p>
 
       <H>1. Verantwoordelijke</H>
@@ -38,6 +38,10 @@ export default function PrivacyPage() {
         <li>
           <strong>Bestelling:</strong> naam, e-mail, factuur- en leveradres, optioneel telefoon, cadeauboodschap en je posterontwerp. Om je
           bestelling uit te voeren (uitvoering van de overeenkomst) en voor onze boekhouding (wettelijke plicht).
+        </li>
+        <li>
+          <strong>Persoonlijke kortingscode:</strong> kreeg je van ons een code om Taper te testen, dan bewaren we bij die code je voornaam
+          en de bestelling waarvoor je ze gebruikte. <Todo>rechtsgrond en bewaartermijn van de voornaam bij een kortingscode</Todo>
         </li>
         <li>
           <strong>Mails over je bestelling:</strong> je e-mailadres, om je de bevestiging, betaalproblemen en de track-en-trace-link te

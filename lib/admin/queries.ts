@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, gte, ilike, lt, or, sql, type SQL } from 'drizzle-orm';
 import { getDb } from '@/db/client';
-import { contactRequests, emailLog, orderEvents, orderItems, orders, payments, printJobs } from '@/db/schema';
+import { contactRequests, discountCodes, emailLog, orderEvents, orderItems, orders, payments, printJobs } from '@/db/schema';
 import { isOrderStatus, type OrderStatus } from '@/lib/orders/status';
 
 export interface OrderFilter {
@@ -28,7 +28,14 @@ function orderWhere(f: OrderFilter): SQL | undefined {
 
 export async function listOrders(f: OrderFilter, limit = 500) {
   const db = await getDb();
-  return db.select().from(orders).where(orderWhere(f)).orderBy(desc(orders.createdAt)).limit(limit);
+  const rows = await db
+    .select({ order: orders, tester: discountCodes.label })
+    .from(orders)
+    .leftJoin(discountCodes, eq(discountCodes.code, orders.discountCode))
+    .where(orderWhere(f))
+    .orderBy(desc(orders.createdAt))
+    .limit(limit);
+  return rows.map((r) => ({ ...r.order, tester: r.tester }));
 }
 
 export async function statusCounts(): Promise<Partial<Record<OrderStatus, number>>> {
@@ -42,7 +49,7 @@ export async function orderDetail(id: string) {
   const db = await getDb();
   const [order] = await db.select().from(orders).where(eq(orders.id, id));
   if (!order) return null;
-  const [items, pays, jobs, events, mails] = await Promise.all([
+  const [items, pays, jobs, events, mails, codes] = await Promise.all([
     db.select().from(orderItems).where(eq(orderItems.orderId, id)),
     db.select().from(payments).where(eq(payments.orderId, id)).orderBy(asc(payments.createdAt)),
     db.select().from(printJobs).where(eq(printJobs.orderId, id)).orderBy(asc(printJobs.createdAt)),
@@ -52,8 +59,9 @@ export async function orderDetail(id: string) {
       .from(emailLog)
       .where(eq(emailLog.orderId, id))
       .orderBy(asc(emailLog.createdAt)),
+    order.discountCode ? db.select({ label: discountCodes.label }).from(discountCodes).where(eq(discountCodes.code, order.discountCode)) : [],
   ]);
-  return { order, items, payments: pays, printJobs: jobs, events, mails };
+  return { order, items, payments: pays, printJobs: jobs, events, mails, tester: codes[0]?.label ?? null };
 }
 
 export async function listEmails(type?: string, limit = 300) {

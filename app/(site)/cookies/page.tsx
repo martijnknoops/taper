@@ -6,7 +6,7 @@ export const metadata: Metadata = pageMetadata('/cookies');
 
 export default function CookiesPage() {
   return (
-    <LegalPage title="Cookiebeleid" updated="12 december 2026">
+    <LegalPage title="Cookiebeleid" updated="16 december 2026">
       <p>
         Kort: <strong>zonder je toestemming zet taper.be alleen cookies die nodig zijn om de site te laten werken</strong>. Cookies voor
         statistiek en advertenties komen er pas als je daar in de cookiebanner &ldquo;ja&rdquo; op zegt. Weigeren is even makkelijk als
@@ -25,8 +25,8 @@ export default function CookiesPage() {
           opnieuw vragen. <Todo>naam en bewaartermijn van de cookie van de gekozen cookiebanner</Todo>
         </li>
         <li>
-          <strong>Je ontwerp in je browser:</strong> tussen de editor en het bestelformulier bewaren we je ontwerp tijdelijk in het geheugen
-          van je browsertabblad (sessionStorage). Dat is geen cookie, wordt niet naar ons verstuurd tot je bestelt, en verdwijnt als je het
+          <strong>Je ontwerp in je browser:</strong> tussen de editor en het bestelformulier bewaren we je ontwerp (en een toegepaste
+          kortingscode) tijdelijk in het geheugen van je browsertabblad (sessionStorage). Dat is geen cookie, wordt niet naar ons verstuurd tot je bestelt, en verdwijnt als je het
           tabblad sluit.
         </li>
         <li>
