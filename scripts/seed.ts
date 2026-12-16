@@ -108,7 +108,7 @@ export async function seed() {
     await db.insert(orderItems).values({
       orderId: order!.id,
       ...product,
-      posterConfig: demoPosterConfig(demo, { style: (['basis', 'nachtrit', 'baanronde', 'bospad', 'ochtendloop'] as const)[i % 5]! }),
+      posterConfig: demoPosterConfig(demo, { style: (['basis', 'nachtrit', 'baanronde', 'bospad', 'ochtendloop', 'antraciet'] as const)[i % 6]! }),
       unitPriceCents: price.subtotalCents,
     });
     const path = PATHS[status];

@@ -19,7 +19,7 @@ export const PAGE_META = {
   '/': {
     title: 'Taper: jouw race, aan de muur',
     description:
-      'Taper maakt van je GPX- of FIT-bestand een poster met je route, je cijfers en een kort verhaal. Voor lopers, fietsers en zwemmers, geleverd in België en Nederland.',
+      'Taper maakt van je GPX- of FIT-bestand een poster met je route, je cijfers en een kort verhaal. Voor wandelaars, lopers, fietsers en zwemmers, in België en Nederland.',
   },
   '/maak': {
     title: 'Maak je poster',

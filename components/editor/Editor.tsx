@@ -9,6 +9,7 @@ import { STYLE_INFO, PALETTES } from '@/lib/poster/render';
 import {
   DEFAULT_OPTIONS,
   DEFAULT_ZONE3,
+  POSTER_SPORTS,
   POSTER_STYLES,
   type Collection,
   type MultiKind,
@@ -17,6 +18,7 @@ import {
   type PosterConfig,
   type PosterMulti,
   type PosterOptions,
+  type PosterSport,
   type PosterTexts,
   type RouteFacts,
   type RoutePoint,
@@ -30,7 +32,8 @@ import { FORMATS, FRAMES, PRICES, formatEuro, unitPriceOrNull, type Format, type
 import { FRAME_LABELS } from '@/lib/frame-labels';
 import { parseGpx } from '@/lib/route/gpx';
 import { DEFAULT_TRIM_M, TRIM_OPTIONS, ZONE3_ELEVATION_WEIGHT, formatDutchDate, processRaw, routeForPoster } from '@/lib/route/process';
-import { MAX_LEGS, applyDefaults, buildMultiRoute, computeTransitions, loadLeg, moveLeg, sortByStart, type LoadedLeg } from '@/lib/route/multi';
+import { factsForSport } from '@/lib/route/facts';
+import { MAX_LEGS, SPORT_LABELS, applyDefaults, buildMultiRoute, computeTransitions, loadLeg, moveLeg, sortByStart, sportFromFile, type LoadedLeg } from '@/lib/route/multi';
 import { RouteError, type ParsedFile } from '@/lib/route/types';
 import type { StoryMulti } from '@/lib/integrations/ai/types';
 import { templateStory } from '@/lib/story/template';
@@ -53,6 +56,7 @@ interface BuiltRoute {
   points: RoutePoint[];
   trimmedM: number;
   demo: boolean;
+  sport: PosterSport | null;
   facts: RouteFacts;
   multi: PosterMulti | null;
   error: string | null;
@@ -70,6 +74,23 @@ async function readFile(file: File): Promise<ParsedFile> {
   throw new RouteError('Kies een GPX- of FIT-bestand.');
 }
 
+/** Title proposal for one route without a name in the file; follows the sport until the customer types a title. */
+const SPORT_TITLES: Record<PosterSport, string> = { wandelen: 'Mijn wandeltocht', lopen: 'Mijn loop', fietsen: 'Mijn rit', zwemmen: 'Mijn zwemtocht' };
+const NEUTRAL_TITLE = 'Mijn route';
+const sportTitle = (s: PosterSport | null) => (s ? SPORT_TITLES[s] : NEUTRAL_TITLE);
+const isProposedTitle = (t: string) => t === NEUTRAL_TITLE || (Object.values(SPORT_TITLES) as string[]).includes(t);
+
+/**
+ * A walk shows no pace by default: the pace figure goes off and the line is coloured by height instead of pace. Both
+ * can be switched on again. Only when changing to or from walking, so other choices of the customer stay.
+ */
+function optionsForSport(o: PosterOptions, from: PosterSport | null, to: PosterSport | null): PosterOptions {
+  if ((from === 'wandelen') === (to === 'wandelen')) return o;
+  return to === 'wandelen'
+    ? { ...o, showPace: false, colour: o.colour === 'tempo' ? 'hoogte' : o.colour }
+    : { ...o, showPace: true, colour: o.colour === 'hoogte' ? 'tempo' : o.colour };
+}
+
 let legCounter = 0;
 
 /** One leg per file, or one per session of a multisport FIT. */
@@ -80,7 +101,7 @@ function toLegs(parsed: ParsedFile, fileName: string): LoadedLeg[] {
 
 /** Title proposal for several routes: triatlon, duatlon, or a neutral one. */
 function multiTitle(legs: LoadedLeg[], kind: MultiKind): string {
-  if (kind === 'etappes') return 'Mijn meerdaagse';
+  if (kind === 'etappes') return legs.every((l) => l.sport === 'wandelen') ? 'Mijn trektocht' : 'Mijn meerdaagse';
   const s = legs.map((l) => l.sport).join(',');
   if (s === 'zwemmen,fietsen,lopen') return 'Mijn triatlon';
   if (s === 'lopen,fietsen,lopen') return 'Mijn duatlon';
@@ -99,6 +120,8 @@ export function Editor({ orderStop = null, etalage = false }: { orderStop?: stri
   const [layout, setLayout] = useState<MultiLayout>('kaart');
   const [legs, setLegs] = useState<LoadedLeg[]>([]);
   const [source, setSource] = useState<Source>({ kind: 'demo' });
+  /** Sport of the single route; null = not recognised in the file and not chosen yet. */
+  const [sport, setSport] = useState<PosterSport | null>(null);
   const [trimM, setTrimM] = useState<number>(DEFAULT_TRIM_M);
   const [collection, setCollection] = useState<Collection>('zone2');
   const [zone3, setZone3] = useState<Zone3Options>(DEFAULT_ZONE3);
@@ -131,29 +154,31 @@ export function Editor({ orderStop = null, etalage = false }: { orderStop?: stri
   const transitions = useMemo(() => (multiKind === 'onderdelen' ? computeTransitions(legs) : []), [legs, multiKind]);
 
   const route: BuiltRoute = useMemo(() => {
-    const demo = { points: DEMO.route.points, trimmedM: 0, demo: true, facts: DEMO.facts, multi: null, error: null };
+    const demo = { points: DEMO.route.points, trimmedM: 0, demo: true, sport: null, facts: DEMO.facts, multi: null, error: null };
     if (routeMode === 'meer') {
       if (legs.length === 0) return demo;
       if (legs.length === 1) {
         // One file in "several routes": show it on its own until a second one is added.
         const one = processRaw(legs[0]!.raw);
-        return { points: routeForPoster(one.full, 0, eleWeight), trimmedM: 0, demo: false, facts: one.facts, multi: null, error: null };
+        const legSport = legs[0]!.sport === 'anders' ? null : legs[0]!.sport;
+        return { points: routeForPoster(one.full, 0, eleWeight), trimmedM: 0, demo: false, sport: legSport, facts: factsForSport(one.facts, legSport), multi: null, error: null };
       }
       try {
         const r = buildMultiRoute(legs, multiKind, trimM, eleWeight);
-        return { points: r.points, trimmedM: trimM, demo: false, facts: r.facts, multi: { kind: multiKind, layout: multiKind === 'etappes' ? layout : 'kaart', legs: r.legs, transitions: r.transitions }, error: null };
+        return { points: r.points, trimmedM: trimM, demo: false, sport: null, facts: r.facts, multi: { kind: multiKind, layout: multiKind === 'etappes' ? layout : 'kaart', legs: r.legs, transitions: r.transitions }, error: null };
       } catch (e) {
         const r = buildMultiRoute(legs.map((l) => ({ ...l, trimStart: false, trimEnd: false })), multiKind, 0, eleWeight);
-        return { points: r.points, trimmedM: 0, demo: false, facts: r.facts, multi: { kind: multiKind, layout: multiKind === 'etappes' ? layout : 'kaart', legs: r.legs, transitions: r.transitions }, error: e instanceof Error ? e.message : String(e) };
+        return { points: r.points, trimmedM: 0, demo: false, sport: null, facts: r.facts, multi: { kind: multiKind, layout: multiKind === 'etappes' ? layout : 'kaart', legs: r.legs, transitions: r.transitions }, error: e instanceof Error ? e.message : String(e) };
       }
     }
     if (source.kind === 'demo') return demo;
+    const own = { demo: false, sport, facts: factsForSport(source.facts, sport), multi: null };
     try {
-      return { points: routeForPoster(source.full, trimM, eleWeight), trimmedM: trimM, demo: false, facts: source.facts, multi: null, error: null };
+      return { ...own, points: routeForPoster(source.full, trimM, eleWeight), trimmedM: trimM, error: null };
     } catch (e) {
-      return { points: routeForPoster(source.full, 0, eleWeight), trimmedM: 0, demo: false, facts: source.facts, multi: null, error: e instanceof Error ? e.message : String(e) };
+      return { ...own, points: routeForPoster(source.full, 0, eleWeight), trimmedM: 0, error: e instanceof Error ? e.message : String(e) };
     }
-  }, [routeMode, legs, multiKind, layout, source, trimM, eleWeight]);
+  }, [routeMode, legs, multiKind, layout, source, sport, trimM, eleWeight]);
 
   const facts = route.facts;
   const storyMulti: StoryMulti | undefined = useMemo(
@@ -161,7 +186,7 @@ export function Editor({ orderStop = null, etalage = false }: { orderStop?: stri
     [route.multi],
   );
   // The template story always follows the current facts; an AI or own story stays as it is.
-  const story = storySource === 'sjabloon' ? templateStory(facts, tone, storyMulti) : texts.story;
+  const story = storySource === 'sjabloon' ? templateStory(facts, tone, storyMulti, route.sport ?? undefined) : texts.story;
   const elevationOk = hasElevation(route.points);
 
   const config: PosterConfig = useMemo(
@@ -170,6 +195,7 @@ export function Editor({ orderStop = null, etalage = false }: { orderStop?: stri
       collection,
       orientation,
       ...(zone3On ? { zone3 } : {}),
+      ...(route.sport ? { sport: route.sport } : {}),
       ...(route.multi ? { multi: route.multi } : {}),
       options,
       texts: { ...texts, story },
@@ -224,8 +250,10 @@ export function Editor({ orderStop = null, etalage = false }: { orderStop?: stri
           }
           const processed = processRaw(parsed.points);
           setSource({ kind: 'file', full: processed.full, facts: processed.facts, parsed, fileName: file.name });
-          const f = processed.facts;
-          startTexts(parsed.name || (f.isRide ? 'Mijn rit' : 'Mijn loop'), f.date);
+          const fromFile = sportFromFile(parsed.sport);
+          setSport(fromFile);
+          setOptions((o) => optionsForSport(o, sport, fromFile));
+          startTexts(parsed.name || sportTitle(fromFile), processed.facts.date);
           return;
         }
         const incoming: LoadedLeg[] = [];
@@ -244,13 +272,15 @@ export function Editor({ orderStop = null, etalage = false }: { orderStop?: stri
         if (fileInput.current) fileInput.current.value = '';
       }
     },
-    [routeMode, multiKind, legs, addLegs, startTexts],
+    [routeMode, multiKind, legs, sport, addLegs, startTexts],
   );
 
   const useDemo = () => {
     setError(null);
     setNotice(null);
     setSource({ kind: 'demo' });
+    setSport(null);
+    setOptions((o) => optionsForSport(o, sport, null));
     setLegs([]);
     setTexts({ ...DEMO.texts });
     setStorySource('sjabloon');
@@ -263,11 +293,20 @@ export function Editor({ orderStop = null, etalage = false }: { orderStop?: stri
     // The single file becomes the first part, so nothing gets lost.
     if (m === 'meer' && legs.length === 0 && source.kind === 'file') {
       try {
-        setLegs(applyDefaults(toLegs(source.parsed, source.fileName), multiKind));
+        const first = toLegs(source.parsed, source.fileName).map((l) => (sport ? { ...l, sport } : l));
+        setLegs(applyDefaults(first, multiKind));
       } catch {
         /* the file was readable before; nothing to add if it is not now */
       }
     }
+  };
+
+  const changeSport = (s: PosterSport) => {
+    setSport(s);
+    setOptions((o) => optionsForSport(o, sport, s));
+    setTexts((t) => (isProposedTitle(t.title) ? { ...t, title: sportTitle(s) } : t));
+    // An AI story was written for the previous sport ("liep je"); the customer's own text stays.
+    if (storySource === 'ai') setStorySource('sjabloon');
   };
 
   const changeKind = (k: MultiKind) => {
@@ -295,7 +334,7 @@ export function Editor({ orderStop = null, etalage = false }: { orderStop?: stri
       const res = await fetch('/api/verhaal', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ facts, tone, place: texts.sub, note, ...(storyMulti ? { multi: storyMulti } : {}) }),
+        body: JSON.stringify({ facts, tone, place: texts.sub, note, ...(route.sport ? { sport: route.sport } : {}), ...(storyMulti ? { multi: storyMulti } : {}) }),
       });
       const data = (await res.json()) as { story?: string; source?: 'ai' | 'sjabloon'; notice?: string };
       if (!res.ok || !data.story) throw new Error();
@@ -323,7 +362,8 @@ export function Editor({ orderStop = null, etalage = false }: { orderStop?: stri
   const priceCents = choice ? unitPriceOrNull(choice) : PRICES.digital;
   const ownRoute = !route.demo && (routeMode === 'een' || legs.length >= 2);
   const zone3Blocked = zone3On && !elevationOk;
-  const canOrder = !etalage && !orderStop && ownRoute && physical && priceCents !== null && !route.error && !zone3Blocked;
+  const sportMissing = routeMode === 'een' && !route.demo && !sport;
+  const canOrder = !etalage && !orderStop && ownRoute && !sportMissing && physical && priceCents !== null && !route.error && !zone3Blocked;
 
   // dataLayer: editor opened, with the poster as chosen at that moment (only product and price, never route or texts).
   const viewed = useRef(false);
@@ -477,6 +517,15 @@ export function Editor({ orderStop = null, etalage = false }: { orderStop?: stri
                 <p role="status" className="muted mt-2 text-sm" data-testid="melding">
                   {notice}
                 </p>
+              )}
+              {routeMode === 'een' && !route.demo && (
+                <div className="mt-4" data-testid="sportkeuze">
+                  <div className="lab mb-2">Sport</div>
+                  <Chips label="Sport" value={sport} onChange={changeSport} items={POSTER_SPORTS.map((s) => ({ v: s, label: SPORT_LABELS[s] }))} />
+                  <p className="muted mb-0 mt-2 text-[13px]" role="status">
+                    {sport ? 'Je sport bepaalt de cijfers op je poster en de woorden in je verhaal.' : 'We herkenden de sport niet in je bestand. Kies ze hier.'}
+                  </p>
+                </div>
               )}
               {routeMode === 'meer' && legs.length > 0 && (
                 <RouteLegs
@@ -646,7 +695,7 @@ export function Editor({ orderStop = null, etalage = false }: { orderStop?: stri
                   {show.marks && (
                     <div>
                       <div className="lab">Op de route</div>
-                      <Toggle label={route.multi ? `Nummers bij de start van elk${multiKind === 'onderdelen' ? ' onderdeel' : 'e etappe'}` : 'Markeringen: start, snelste en zwaarste km'} checked={options.marks} onChange={(v) => setOpt('marks', v)} />
+                      <Toggle label={route.multi ? `Nummers bij de start van elk${multiKind === 'onderdelen' ? ' onderdeel' : 'e etappe'}` : route.sport === 'wandelen' ? 'Markeringen: start en zwaarste km' : 'Markeringen: start, snelste en zwaarste km'} checked={options.marks} onChange={(v) => setOpt('marks', v)} />
                       {show.kms && <Toggle label="Kilometermarkers" checked={options.kms} onChange={(v) => setOpt('kms', v)} />}
                       {show.profile && <Toggle label="Hoogteprofiel" checked={options.profile} onChange={(v) => setOpt('profile', v)} />}
                     </div>
@@ -741,6 +790,10 @@ export function Editor({ orderStop = null, etalage = false }: { orderStop?: stri
                     {etalage ? (
                       <small className="muted max-w-[32ch] text-right text-[13px]" data-testid="etalage-uitleg">
                         Dit is een testversie: ontwerpen kan al, bestellen nog niet.
+                      </small>
+                    ) : sportMissing ? (
+                      <small className="muted text-[13px]" data-testid="kies-sport">
+                        Kies eerst je sport, bij stap 1.
                       </small>
                     ) : (
                       !ownRoute && <small className="muted text-[13px]">{routeMode === 'meer' ? 'Upload eerst je eigen bestanden.' : 'Upload eerst je eigen route.'}</small>

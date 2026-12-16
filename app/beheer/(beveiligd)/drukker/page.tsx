@@ -18,6 +18,7 @@ import {
   type CatalogInfo,
   type ProductWithCatalog,
 } from '@/lib/integrations/print-catalog';
+import { deliveryRange, lookUpDeliveryTimes } from '@/lib/print/delivery';
 import type { Candidate, CodeInspection, RequestFailure } from '@/lib/integrations/print-catalog';
 
 export const metadata: Metadata = { title: 'Beheer: drukker, productcodes', robots: { index: false } };
@@ -31,12 +32,13 @@ export const dynamic = 'force-dynamic';
  *   A 4xx on the filtered search falls back to reading every page without filters and filtering in code.
  * - "Ingevulde codes controleren" (?controle=1): per filled-in code the product (dimensions) and the price lookup.
  * - "Code handmatig controleren" (?code=...): any pasted product UID, same read-only lookups.
+ * - "Levertijden opvragen" (?levertijden=1): four quotes (phase 15), so Martijn can choose the general delivery time.
  * Errors show Gelato's response body (max 500 characters) and the request sent, never headers or the key.
  */
 export default async function DrukkerPage({
   searchParams,
 }: {
-  searchParams: Promise<{ ophalen?: string; controle?: string; code?: string; catalogus?: string | string[] }>;
+  searchParams: Promise<{ ophalen?: string; controle?: string; levertijden?: string; code?: string; catalogus?: string | string[] }>;
 }) {
   await requireAdmin();
   const sp = await searchParams;
@@ -54,6 +56,9 @@ export default async function DrukkerPage({
   const checks = checkNow ? await Promise.all(filledCodes().map((c) => checkCode(provider, c.key, c.productUid))) : [];
   const manualCode = typeof sp.code === 'string' && sp.code.trim() ? sp.code.slice(0, 300) : null;
   const inspection = manualCode ? await inspectCode(provider, manualCode) : null;
+
+  const deliveryRows = sp.levertijden === '1' ? await lookUpDeliveryTimes() : null;
+  const range = deliveryRows ? deliveryRange(deliveryRows) : null;
 
   return (
     <div className="mx-auto max-w-[1300px]">
@@ -179,6 +184,80 @@ export default async function DrukkerPage({
               </tbody>
             </table>
           </div>
+        )}
+      </section>
+
+      <section className="mt-8">
+        <h2 className="text-[22px]">Levertijden opvragen</h2>
+        <p className="muted mt-1 max-w-[75ch] text-sm">
+          Vraagt bij Gelato een offerte voor een poster 30 × 40 zonder lijst en een 50 × 70 met lijst, naar een voorbeeldadres in Brussel en in
+          Utrecht. Alleen lezen, geen bestelling. Taper gebruikt de goedkoopste verzendmethode (vet). Tel zelf de tijd erbij die jij nodig hebt
+          om een bestelling na te kijken en te bevestigen, en geef daarna de tekst voor de algemene levertermijn door.
+        </p>
+        <form method="get" className="mt-3">
+          <input type="hidden" name="levertijden" value="1" />
+          <button className="btn btn-sm">{deliveryRows ? 'Opnieuw opvragen' : 'Levertijden opvragen'}</button>
+        </form>
+        {deliveryRows && (
+          <>
+            <p className="mt-3" data-testid="levertijden-samenvatting">
+              {range ? (
+                <>
+                  Goedkoopste methode, alles samen: minimaal <strong>{range.minDays}</strong> en maximaal <strong>{range.maxDays}</strong> dagen.
+                </>
+              ) : (
+                'Geen levertijden ontvangen.'
+              )}
+            </p>
+            <div className="mt-3 overflow-x-auto">
+              <table className="tbl" data-testid="levertijden">
+                <thead>
+                  <tr>
+                    <th>Product</th>
+                    <th>Land</th>
+                    <th>Verzendmethode</th>
+                    <th>Dagen (min–max)</th>
+                    <th>Datums (min–max)</th>
+                    <th>Verzendprijs (Gelato)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {deliveryRows.map((r) =>
+                    r.error ? (
+                      <tr key={`${r.product}-${r.country}`}>
+                        <td>{r.product}</td>
+                        <td>{r.country}</td>
+                        <td colSpan={4}>
+                          <span className="err">{r.error}</span>
+                          <details>
+                            <summary>Verzoek en antwoord</summary>
+                            <pre className="m-0 whitespace-pre-wrap break-all text-[13px]">{JSON.stringify(r.call, null, 2)}</pre>
+                          </details>
+                        </td>
+                      </tr>
+                    ) : (
+                      r.methods.map((m) => (
+                        <tr key={`${r.product}-${r.country}-${m.uid}`} className={m.uid === r.chosen?.uid ? 'font-semibold' : ''}>
+                          <td>{r.product}</td>
+                          <td>{r.country}</td>
+                          <td>
+                            {m.name} <span className="muted text-[13px]">({m.type || m.uid})</span>
+                          </td>
+                          <td>
+                            {m.minDeliveryDays ?? '?'}–{m.maxDeliveryDays ?? '?'}
+                          </td>
+                          <td>
+                            {m.minDeliveryDate ?? '?'} – {m.maxDeliveryDate ?? '?'}
+                          </td>
+                          <td>{m.price === null ? '?' : `${m.price} ${m.currency}`}</td>
+                        </tr>
+                      ))
+                    ),
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </section>
 

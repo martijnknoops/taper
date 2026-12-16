@@ -1,4 +1,4 @@
-import type { LegSport, MultiKind, RouteFacts, Tone } from '@/lib/poster/types';
+import type { LegSport, MultiKind, PosterSport, RouteFacts, Tone } from '@/lib/poster/types';
 
 /** Several routes on one poster: per leg its name, sport and facts (never its route), plus the transitions. */
 export interface StoryMulti {
@@ -14,6 +14,8 @@ export interface StoryRequest {
   place: string;
   /** Optional note from the customer, e.g. "eerste marathon, regen". Max 200 chars. */
   note: string;
+  /** One route: the chosen sport, so the words fit (no "liep" for a walk or a ride). */
+  sport?: PosterSport;
   /** Only with several routes; `facts` then holds the totals. */
   multi?: StoryMulti;
 }

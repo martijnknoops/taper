@@ -105,6 +105,7 @@ export function RouteLegs({
                       </option>
                     ))}
                   </select>
+                  {leg.sport === 'anders' && <small>Niet herkend in je bestand? Kies de sport zelf.</small>}
                 </div>
               </div>
             </div>

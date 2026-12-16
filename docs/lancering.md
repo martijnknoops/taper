@@ -99,10 +99,12 @@ Op je Mac, in de projectmap:
    **5432**). Migraties werken niet via de transaction pooler (6543); het script weigert die
    (bron: https://supabase.com/docs/guides/database/connecting-to-postgres).
 2. `npm run db:migrate:remote`. Het script toont de database (alleen de host, nooit het wachtwoord) en de migraties
-   `0000_init`, `0001_fase9_instellingen`, `0002_fase11_wachtlijst_weg`, `0003_fase14_naam_en_bus`, en vraagt "ja".
-3. Na afloop: "De database kent nu 4 van de 4 migraties." Twee keer uitvoeren kan geen kwaad: wat al gedaan is, wordt
-   overgeslagen. Fase 14 voegt `0003` toe: uitvoeren na de push en vóór de volgende test, anders werken bestellen en het
-   beheer op de preview niet.
+   `0000_init`, `0001_fase9_instellingen`, `0002_fase11_wachtlijst_weg`, `0003_fase14_naam_en_bus`,
+   `0004_fase15_levertijd`, en vraagt "ja".
+3. Na afloop: "De database kent nu 5 van de 5 migraties." Twee keer uitvoeren kan geen kwaad: wat al gedaan is, wordt
+   overgeslagen. Fase 14 voegt `0003` toe en fase 15 `0004` (één nieuwe, lege kolom voor de verwachte levering; er
+   verandert niets aan bestaande bestellingen). Uitvoeren na de push en vóór de volgende test, anders werken bestellen en
+   het beheer op de preview niet.
 
 Terugdraaien: er is geen automatische "down"-migratie. Vraag het eerst als er iets misgaat; er wordt niets gewist.
 
@@ -179,7 +181,7 @@ Op de site staan deze als gele "[in te vullen: …]"; in de code als `<Todo>` of
 | E-mailadres voor klanten | `lib/company.ts` (`email`) |
 | Foto van jezelf | `app/(site)/over/page.tsx` (bestand in `public/`) |
 | Wie je bent, waarom je loopt of fietst, hoe het idee ontstond | `app/(site)/over/page.tsx` (drie plaatsen met een voorbeeldzin) |
-| Landen en levertermijn België/Nederland (na de Gelato-test) | `app/(site)/verzending-en-retour/page.tsx`, ook voorwaarden en FAQ |
+| Algemene levertermijn België/Nederland: beheer → Drukker → "Levertijden opvragen", daarna de tekst kiezen (fase 15) | `GENERAL_DELIVERY` in `lib/delivery.ts` (verschijnt dan vanzelf op `/verzending-en-retour`, bij de korte feiten, in de FAQ, als terugval bij het bestellen en in de gestructureerde gegevens); daarnaast `app/(site)/voorwaarden/page.tsx` |
 | Verzendprijs Nederland | `lib/pricing.ts` (via `docs/prijzen-aanpassen.md`) |
 | Aantal dagen om een drukfout of beschadiging te melden | `app/(site)/verzending-en-retour/page.tsx`, `app/(site)/voorwaarden/page.tsx` |
 | Wettelijke verwijzingen (herroepingsrecht, garantie) laten nakijken | `app/(site)/verzending-en-retour/page.tsx`, `app/(site)/voorwaarden/page.tsx` |
@@ -207,7 +209,8 @@ Op de site staan deze als gele "[in te vullen: …]"; in de code als `<Todo>` of
 | Bedrijfsgegevens invullen | 🟡 | Naam, adres, ondernemingsnummer, btw-status en e-mailadres in `lib/company.ts` (fase 12). Btw-status bepaalt ook of "incl. btw" klopt. |
 | Open prijsvragen | 🟡 | Verzending Nederland (nu € 0, TODO), cadeauverpakking, digitale versie (`lib/pricing.ts`). |
 | Tekst en foto "Over mij" | 🟡 | Opbouw klaar (fase 12), persoonlijke feiten en foto `[in te vullen]`. |
-| Levertermijn | ⛔ | Na keuze/test van Gelato; staat als TODO in voorwaarden en FAQ. |
+| Algemene levertermijn | ⛔ | Beheer → Drukker → "Levertijden opvragen", daarna de tekst doorgeven (`lib/delivery.ts`). Tel je eigen tijd om een bestelling na te kijken en te bevestigen erbij. Tot dan toont de site geen algemene termijn. |
+| TODO (juridische controle): Een consument moet vóór de aankoop weten wanneer geleverd wordt; nagaan of de getoonde verwachte periode volstaat. | ⛔ | Zonder algemene termijn ziet een klant niets over de levering als de offerte van Gelato mislukt. Vul de algemene termijn dus in vóór de lancering. |
 
 ## 1. Supabase
 
@@ -254,6 +257,7 @@ Op de site staan deze als gele "[in te vullen: …]"; in de code als `<Todo>` of
 | Veldnamen van de API controleren | ⛔ | De API-referentie was vanuit de container niet leesbaar; zie `TODO(fase 8)` in `gelato-body.ts`. |
 | Eén conceptorder maken en bekijken in het Gelato-dashboard | ⛔ | Controleer ook of het PDF zonder waarschuwing aanvaard wordt (PDF/X-4, zie beslissingen). |
 | Webhook instellen met header `X-Taper-Token` = `GELATO_WEBHOOK_SECRET` | ⛔ | URL `https://<domein>/api/webhooks/gelato`. |
+| TODO: Testprint van Antraciet (en Kobalt) bestellen voor de lancering: felle en donkere kleuren drukken anders af dan op het scherm. | ⛔ | Kost geld, doe je zelf (fase 15). |
 | Eén echte testprint naar jezelf met `PRINT_MODE=live` | ⛔ | Kost geld. Bevestigen gebeurt via de knop in het beheer (dubbele bevestiging). |
 
 ## 6. Claude API

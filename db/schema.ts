@@ -12,6 +12,7 @@ import {
   uuid,
   primaryKey,
 } from 'drizzle-orm/pg-core';
+import type { DeliveryEstimate } from '@/lib/delivery';
 import type { OrderStatus } from '@/lib/orders/status';
 import type { PosterConfig } from '@/lib/poster/types';
 
@@ -61,6 +62,8 @@ export const orders = pgTable(
     printFileKey: text('print_file_key'),
     printFileCreatedAt: timestamp('print_file_created_at', { withTimezone: true }),
     trackingUrl: text('tracking_url'),
+    /** Expected delivery at the moment of paying (phase 15); null when Gelato gave no period. */
+    deliveryEstimate: jsonb('delivery_estimate').$type<DeliveryEstimate>(),
     /** When the `purchase` dataLayer event was handed to the browser (at most once per order, phase 9). */
     purchaseTrackedAt: timestamp('purchase_tracked_at', { withTimezone: true }),
     ...timestamps,

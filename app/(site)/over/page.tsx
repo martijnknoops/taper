@@ -61,7 +61,7 @@ export default function OverPage() {
           </p>
           <p>
             De naam komt uit de duursport. De taper is de periode voor een wedstrijd waarin je je training afbouwt, zodat je lichaam herstelt
-            en scherp aan de start staat. Het werk is dan al gedaan. Rust is ook training.
+            en scherp aan de start staat. Het werk is dan al gedaan.
           </p>
           <div className="my-6 flex items-center gap-4">
             <Image src="/logo/taper-icoon-geel.svg" alt="" width={56} height={56} unoptimized className="h-14 w-14 flex-none" />

@@ -1,5 +1,6 @@
 import { Body, Container, Head, Hr, Html, Img, Link, Preview, Section, Text } from '@react-email/components';
 import type { ReactNode } from 'react';
+import { SLOGAN } from '@/lib/site';
 
 /**
  * Shared layout for all Taper mails. Docs: https://react.email/docs/components/html
@@ -34,7 +35,7 @@ export function Layout({
           <Hr style={{ borderColor: colors.rule, margin: 0 }} />
           <Section style={{ padding: '18px 28px' }}>
             <Text style={{ fontSize: 13, color: colors.muted, margin: 0 }}>
-              Taper · Rust is ook training. ·{' '}
+              Taper · {SLOGAN} ·{' '}
               <Link href={siteUrl} style={{ color: colors.muted }}>
                 {siteUrl.replace(/^https?:\/\//, '')}
               </Link>

@@ -1,3 +1,4 @@
+import { GENERAL_DELIVERY, type GeneralDelivery } from '@/lib/delivery';
 import { FORMATS, PRICES, formatEuro, type Format } from '@/lib/pricing';
 import { FAQ, answerText } from '@/content/vragen';
 import { PAGE_META } from '@/lib/page-meta';
@@ -56,12 +57,22 @@ export function organizationJsonLd() {
  * Netherlands the rate is still a TODO in lib/pricing.ts, so only "delivers to NL" is stated, without a rate.
  * Availability MadeToOrder: every poster is printed on order.
  */
-export function zone2ProductJsonLd(path: '/zone-2' | '/formaten') {
+export function zone2ProductJsonLd(path: '/zone-2' | '/formaten', general: GeneralDelivery | null = GENERAL_DELIVERY) {
   const url = absoluteUrl(path);
   const shippingBE = {
     '@type': 'OfferShippingDetails',
     shippingRate: { '@type': 'MonetaryAmount', value: schemaPrice(PRICES.shipping.BE), currency: 'EUR' },
     shippingDestination: { '@type': 'DefinedRegion', addressCountry: 'BE' },
+    // Only once Martijn chose the general delivery time. Gelato's days include production, so handling is 0.
+    ...(general
+      ? {
+          deliveryTime: {
+            '@type': 'ShippingDeliveryTime',
+            handlingTime: { '@type': 'QuantitativeValue', minValue: 0, maxValue: 0, unitCode: 'DAY' },
+            transitTime: { '@type': 'QuantitativeValue', minValue: general.minDays, maxValue: general.maxDays, unitCode: 'DAY' },
+          },
+        }
+      : {}),
   };
   const offer = (format: Format, framed: boolean) => ({
     '@type': 'Offer',
@@ -105,16 +116,18 @@ export function faqPageJsonLd() {
 
 /**
  * The short factual paragraph at the top of the main pages (components/site/ShortFacts.tsx), and the summary in
- * /llms.txt. Only what is fixed in the code and docs; no delivery time (not known yet).
+ * /llms.txt. Only what is fixed in the code and docs; the delivery time only once
+ * GENERAL_DELIVERY is filled in.
  */
-export function shortFactsText(): string {
+export function shortFactsText(general: GeneralDelivery | null = GENERAL_DELIVERY): string {
   const p = (f: Format) => formatEuro(PRICES.poster[f]);
   const fr = (f: Format) => formatEuro(PRICES.framed[f]);
   return (
-    'Taper maakt een poster van je eigen route: je uploadt het GPX- of FIT-bestand van je loop, rit of zwemtocht en krijgt een poster met je route, je cijfers en een kort verhaal. ' +
-    'Voor lopers, fietsers en zwemmers, en als cadeau. ' +
+    'Taper maakt een poster van je eigen route: je uploadt het GPX- of FIT-bestand van je wandeltocht, loop, rit of zwemtocht en krijgt een poster met je route, je cijfers en een kort verhaal. ' +
+    'Voor wandelaars, lopers, fietsers en zwemmers, en als cadeau. ' +
     `Je kiest 30 × 40 of 50 × 70 cm, staand of liggend, op mat of zijdeglanspapier, zonder lijst of in een houten lijst (zwart, wit of naturel hout). ` +
     `Een poster kost ${p('30x40')} (30 × 40) of ${p('50x70')} (50 × 70), ingelijst ${fr('30x40')} of ${fr('50x70')}, incl. btw en levering in België; zijdeglans kost ${formatEuro(PRICES.zijdeglansSurcharge)} extra. ` +
-    'Taper levert in België en Nederland.'
+    'Taper levert in België en Nederland.' +
+    (general ? ` ${general.text}` : '')
   );
 }

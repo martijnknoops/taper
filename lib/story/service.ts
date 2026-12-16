@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { ai } from '@/lib/integrations/ai';
 import type { RouteFacts } from '@/lib/poster/types';
-import { LEG_SPORTS, MULTI_KINDS, TONES } from '@/lib/poster/types';
+import { LEG_SPORTS, MULTI_KINDS, POSTER_SPORTS, TONES } from '@/lib/poster/types';
 import { MAX_LEGS } from '@/lib/route/multi';
 import { checkStory } from './check';
 import { templateStory } from './template';
@@ -16,6 +16,8 @@ export const factsSchema = z.object({
   kmSplits: z.array(z.number().min(0).max(100_000)).max(1000),
   fastestKm: z.number().int().min(1).max(1000).nullable(),
   slowestKm: z.number().int().min(1).max(1000).nullable(),
+  steepestKm: z.number().int().min(1).max(1000).nullable().optional(),
+  steepestKmGainM: z.number().int().min(0).max(10_000).nullable().optional(),
   firstHalfSecPerKm: z.number().min(0).max(100_000).nullable(),
   secondHalfSecPerKm: z.number().min(0).max(100_000).nullable(),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable(),
@@ -38,6 +40,7 @@ export const storyRequestSchema = z.object({
   tone: z.enum(TONES),
   place: z.string().trim().max(70).default(''),
   note: z.string().trim().max(200).default(''),
+  sport: z.enum(POSTER_SPORTS).optional(),
   multi: storyMultiSchema.optional(),
 });
 
@@ -45,12 +48,12 @@ export type StorySource = 'ai' | 'sjabloon';
 
 /** Asks the AI, checks every number, and falls back to the template story on any doubt or error. */
 export async function writeCheckedStory(input: z.infer<typeof storyRequestSchema>): Promise<{ story: string; source: StorySource; reason?: string }> {
-  const fallback = templateStory(input.facts, input.tone, input.multi);
+  const fallback = templateStory(input.facts, input.tone, input.multi, input.sport);
   const provider = ai();
   if (provider.mode === 'mock') return { story: fallback, source: 'sjabloon' };
   try {
     const text = (await provider.writeStory(input)).replace(/\s+/g, ' ').trim();
-    const check = checkStory(text, input.facts, input.place, input.note, input.multi);
+    const check = checkStory(text, input.facts, input.place, input.note, input.multi, input.sport);
     if (!check.ok) {
       console.warn(`[verhaal] AI-tekst afgekeurd: ${check.problems.join('; ')}`);
       return { story: fallback, source: 'sjabloon', reason: 'controle' };

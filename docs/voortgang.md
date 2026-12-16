@@ -474,3 +474,27 @@ preview gebeurt zonder Mollie (nepbetalingen). Branch: `fase-12-paginas-ux-testk
 - Na de push, vóór de volgende test: `npm run db:migrate:remote` (zie `docs/lancering.md`, "Database op Supabase").
 - Printbestand van TP-2026-00001 opnieuw bekijken: de echte route is niet lokaal getest, wel een verzonnen marathon.
 - Eén conceptorder met een busnummer nakijken in het Gelato-dashboard.
+
+## Fase 15: sporten, kleuren, slogan en levertijd – klaar (16 december 2026)
+
+**Klaar**
+- A: na het uploaden kies je Wandelen, Lopen, Fietsen of Zwemmen, vooraf ingevuld als het bestand de sport noemt. Wandelen
+  toont geen tempo en geen snelste km. Verhaal, titel en teksten op de site volgen de sport.
+- B: zes kleuren: Krijtwit, Nachtblauw, Kobalt, Bosgroen, Perzik en Antraciet. Oude ontwerpen en bestellingen blijven
+  werken.
+- C: slogan "Elke kilometer verdient een plek." op de site, in de mails en in de deelafbeelding.
+- D: verwachte levering bij het bestellen, in de bevestigingsmail en op de bestelpagina, uit de offerte van Gelato. Knop
+  "Levertijden opvragen" in beheer → Drukker. Migratie `0004_fase15_levertijd`.
+
+**Getest**
+- `npm test`: 350 groen, nieuw `tests/unit/fase15.test.ts` en `tests/unit/levertijd.test.ts`. Typecheck en lint schoon.
+- `npm run test:e2e`: 306 groen, 35 overgeslagen (Zone 3 geparkeerd, beheer alleen op desktop) en 1 fout. Die zat in de
+  nieuwe test zelf (login niet afgewacht); na de aanpassing van die test apart opnieuw gedraaid en groen. De layouttest op
+  10 breedtes, licht en donker, is groen.
+- Niet getest: een echt antwoord van Gelato. Alles liep met nagebootste offertes.
+
+**Open (Martijn)**
+- Na de push, vóór de volgende test: `npm run db:migrate:remote` (`docs/lancering.md`, "Database op Supabase").
+- Beheer → Drukker → "Levertijden opvragen" op de preview, daarna de algemene levertermijn kiezen.
+- Testprint van Antraciet en Kobalt.
+- De briefing (`docs/briefing-taper-zone2.md`, alleen-lezen) noemt nog de oude slogan en vijf stijlen.

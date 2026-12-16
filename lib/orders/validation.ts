@@ -7,6 +7,7 @@ import {
   MULTI_LAYOUTS,
   ORIENTATIONS,
   POSTER_FONTS,
+  POSTER_SPORTS,
   POSTER_STYLES,
   ROUTE_COLOURS,
   TEXTURES,
@@ -17,6 +18,7 @@ import {
   ZONE3_STYLES,
   type PosterConfig,
 } from '@/lib/poster/types';
+import { isPostalCode } from '@/lib/postal-code';
 import { allowedCollection } from '@/lib/poster/collection';
 import { hasElevation } from '@/lib/poster/zone3';
 import { MAX_LEG_NAME } from '@/lib/poster/limits';
@@ -60,6 +62,7 @@ const posterConfigBase = z.object({
   collection: z.enum(COLLECTIONS).optional(),
   orientation: z.enum(ORIENTATIONS).optional(),
   zone3: zone3Schema.optional(),
+  sport: z.enum(POSTER_SPORTS).optional(),
   multi: multiSchema.optional(),
   options: z.object({
     style: z.enum(POSTER_STYLES),
@@ -119,7 +122,6 @@ export const posterConfigSchema = posterConfigBase.superRefine((c, ctx) => {
   }
 }) satisfies z.ZodType<PosterConfig>;
 
-const postal = { BE: /^\d{4}$/, NL: /^\d{4}\s?[A-Za-z]{2}$/ } as const;
 
 export const addressSchema = z
   .object({
@@ -136,7 +138,7 @@ export const addressSchema = z
     // Browsers may autofill "Kerkstraat 12" in the street field: without this check the label would say "Kerkstraat 12 12".
     if (a.houseNumber && a.street.toLowerCase().split(/\s+/).slice(1).includes(a.houseNumber.toLowerCase()))
       ctx.addIssue({ code: 'custom', path: ['street'], message: 'Zet het huisnummer alleen in het vak "Huisnummer".' });
-    if (!postal[a.country].test(a.postalCode)) ctx.addIssue({ code: 'custom', path: ['postalCode'], message: a.country === 'BE' ? 'Een Belgische postcode heeft 4 cijfers.' : 'Een Nederlandse postcode is bv. 1234 AB.' });
+    if (!isPostalCode(a.country, a.postalCode)) ctx.addIssue({ code: 'custom', path: ['postalCode'], message: a.country === 'BE' ? 'Een Belgische postcode heeft 4 cijfers.' : 'Een Nederlandse postcode is bv. 1234 AB.' });
   })
   .transform((a) => ({ ...a, postalCode: a.country === 'NL' ? a.postalCode.replace(/\s?([A-Za-z]{2})$/, ' $1').toUpperCase() : a.postalCode }));
 

@@ -72,7 +72,8 @@ export default function PrivacyPage() {
         </li>
         <li>
           <strong>Gelato en zijn productiepartner</strong> (drukken en verzenden): naam, leveradres, e-mail, eventueel je telefoonnummer en
-          het printbestand. Die gegevens gaan ook naar de productiepartner die je poster voor Gelato drukt en verstuurt.
+          het printbestand. Vul je bij het bestellen je adres in, dan vragen we met alleen je land, postcode en gemeente de verwachte
+          leverperiode op. De gegevens van een betaalde bestelling gaan ook naar de productiepartner die je poster voor Gelato drukt en verstuurt.
         </li>
         <li>
           <strong>Resend</strong> (verzenden van onze mails): je e-mailadres en de inhoud van de mail.

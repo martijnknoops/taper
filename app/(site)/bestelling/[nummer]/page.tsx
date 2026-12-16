@@ -9,6 +9,7 @@ import { AutoRefresh } from '@/components/checkout/AutoRefresh';
 import { retryPaymentAction } from '@/app/actions/checkout';
 import { ContactEmail } from '@/components/site/Todo';
 import { canPayAgain, findOrderForCustomer } from '@/lib/orders/checkout';
+import { deliveryText } from '@/lib/delivery';
 import { STATUS_LABELS, isPaidStatus } from '@/lib/orders/status';
 import { formatEuro } from '@/lib/pricing';
 import { OrderStopNotice } from '@/components/site/SiteNotice';
@@ -47,6 +48,7 @@ export default async function BestellingPage({
   const [item] = await db.select().from(orderItems).where(eq(orderItems.orderId, order.id));
   const s = order.status;
   const payAgain = await canPayAgain(order);
+  const delivery = s === 'geleverd' ? null : deliveryText(order.deliveryEstimate);
   const { bestelstop } = await publicSettings();
   // `purchase` for the dataLayer: only when the database says paid, and at most once per order.
   const purchase = isPaidStatus(s) ? await claimPurchaseEvent(order.id) : null;
@@ -73,6 +75,11 @@ export default async function BestellingPage({
                   Je betaling is ontvangen. We sturen een bevestiging naar <strong>{order.email}</strong>. Zodra je
                   poster onderweg is, krijg je de track-en-trace-link.
                 </p>
+                {delivery && (
+                  <p className="font-semibold" data-testid="levertijd">
+                    {delivery}
+                  </p>
+                )}
                 <p className="muted">Status: {STATUS_LABELS[s]}</p>
                 {purchase && <PushEvent event={purchaseEvent(purchase)} />}
                 {order.trackingUrl && (

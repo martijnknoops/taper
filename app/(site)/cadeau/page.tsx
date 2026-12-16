@@ -11,7 +11,7 @@ export default function CadeauPage() {
       <div className="wrap">
         <h1>Geef iemand zijn race cadeau</h1>
         <p className="mt-3.5 max-w-[58ch] text-lg">
-          Een poster van de route die iemand liep of reed, met de cijfers en een kort verhaal. Ingelijst als je wil, met een persoonlijke boodschap.
+          Een poster van de route die iemand liep, wandelde, fietste of zwom, met de cijfers en een kort verhaal. Ingelijst als je wil, met een persoonlijke boodschap.
         </p>
         <div className="mt-8 grid gap-5 md:grid-cols-2">
           <div className="blk p-7">

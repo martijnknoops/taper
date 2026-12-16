@@ -1,3 +1,5 @@
+import { GENERAL_DELIVERY } from '@/lib/delivery';
+
 /**
  * The questions and answers on /vragen (phase 13: moved here from the page). The page and the FAQPage structured
  * data (lib/structured-data.ts) both read this list, so the answers in the structured data are always exactly those
@@ -24,8 +26,8 @@ export const FAQ: Faq[] = [
     ],
   },
   {
-    question: 'Werkt het ook voor fietsen en zwemmen?',
-    answer: ['Ja. Bij een rit toont de poster km/u in plaats van tempo per kilometer. Voor zwemmen in open water heb je een bestand met GPS-route nodig.'],
+    question: 'Werkt het ook voor wandelen, fietsen en zwemmen?',
+    answer: ['Ja. Na het uploaden kies je je sport: wandelen, lopen, fietsen of zwemmen. Bij een rit toont de poster km/u in plaats van tempo per kilometer. Bij een wandeltocht of trektocht staat er standaard geen tempo, wel je afstand, tijd en hoogtemeters. Voor zwemmen in open water heb je een bestand met GPS-route nodig.'],
   },
   {
     question: 'Wat gebeurt er met mijn bestand?',
@@ -40,7 +42,11 @@ export const FAQ: Faq[] = [
   { question: 'Welke lijsten zijn er?', answer: ['Zwart hout, naturel hout en wit hout, voor 30 × 40 en 50 × 70 cm.'] },
   {
     question: 'Hoe snel wordt mijn poster geleverd?',
-    answer: ['De levertijd volgt zodra de printpartner gekozen is. We leveren in België en Nederland.'],
+    // The general delivery time appears by itself once GENERAL_DELIVERY is filled in (lib/delivery.ts).
+    answer: [
+      ...(GENERAL_DELIVERY ? [`${GENERAL_DELIVERY.text} `] : []),
+      'Elke poster wordt na je betaling speciaal voor jou gemaakt. Vul je bij het bestellen je adres in, dan vragen we de verwachte leverperiode op bij onze drukker. We leveren in België en Nederland.',
+    ],
   },
   {
     question: 'Kan ik een poster terugsturen?',

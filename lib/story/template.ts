@@ -1,4 +1,4 @@
-import type { RouteFacts, Tone } from '@/lib/poster/types';
+import type { PosterSport, RouteFacts, Tone } from '@/lib/poster/types';
 import type { StoryMulti } from '@/lib/integrations/ai/types';
 import { totalIncludesTransitions } from './facts-text';
 import { fmtKm, fmtPer, fmtTime } from './format';
@@ -8,13 +8,14 @@ import { MAX_STORY_LENGTH } from './check';
  * The template story from the test page (docs/Taper Zone 2.html, function story()).
  * Deterministic: every number comes straight from the facts. Used as mock and as fallback for the AI.
  */
-export function templateStory(f: RouteFacts, tone: Tone, multi?: StoryMulti): string {
+export function templateStory(f: RouteFacts, tone: Tone, multi?: StoryMulti, sport?: PosterSport): string {
   if (multi && multi.legs.length >= 2) return multiTemplate(f, tone, multi);
+  if (sport === 'wandelen') return walkTemplate(f, tone);
   const km = fmtKm(f.distanceM);
   if (f.durationS === null || f.avgSecPerKm === null) {
     return `${km} km${f.elevationGainM ? ` en ${f.elevationGainM} hoogtemeters` : ''}. Dit bestand bevat geen tijden, daarom staan er geen tempo's op deze poster.`;
   }
-  const verb = f.isRide ? 'reed' : 'liep';
+  const verb = sport === 'zwemmen' ? 'zwom' : f.isRide ? 'reed' : 'liep';
   const fast = f.fastestKm;
   const slow = f.slowestKm;
   const F = fast ? fmtPer(f.isRide, f.kmSplits[fast - 1]!) : '';
@@ -41,6 +42,20 @@ export function templateStory(f: RouteFacts, tone: Tone, multi?: StoryMulti): st
           : ` Beide helften ${verb} je in hetzelfde tempo.`;
   }
   return t;
+}
+
+/** A walk (phase 15): distance, time and climbing. No pace, no fastest km. */
+function walkTemplate(f: RouteFacts, tone: Tone): string {
+  const km = fmtKm(f.distanceM);
+  const time = f.durationS !== null ? fmtTime(f.durationS) : null;
+  const gain = f.elevationGainM ? ` en ${f.elevationGainM} hoogtemeters` : '';
+  const hard = f.steepestKm && f.steepestKmGainM ? { km: f.steepestKm, gain: f.steepestKmGainM } : null;
+  if (tone === 'kort') return `${km} km${time ? ` in ${time}` : ''}.${hard ? ` Zwaarste km: ${hard.km}.` : ''} Gedaan.`;
+  if (tone === 'trots') {
+    const climb = hard ? ` Ook km ${hard.km}, de zwaarste van de dag (${hard.gain} hoogtemeters), wandelde je uit.` : '';
+    return `${km} km te voet${time ? `, ${time} onderweg` : ''}.${climb} Dit is het bewijs.`;
+  }
+  return `Je wandelde ${km} km${time ? ` in ${time}` : ''}${time && gain ? `, goed voor ${f.elevationGainM} hoogtemeters` : gain}.${hard ? ` Km ${hard.km} was de zwaarste, met ${hard.gain} hoogtemeters.` : ''}`;
 }
 
 /** Several routes (phase 11). Every number comes from the totals or a leg, exactly as in factsAsText(). */

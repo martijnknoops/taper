@@ -1,4 +1,5 @@
-import type { LegSport, MultiKind, PosterLeg, RouteFacts, RoutePoint } from '@/lib/poster/types';
+import { factsForSport } from './facts';
+import type { LegSport, MultiKind, PosterLeg, PosterSport, RouteFacts, RoutePoint } from '@/lib/poster/types';
 import { MAX_POINTS, normalise, processRaw, simplifyTo, smoothXY, toLocal, trimEnds } from './process';
 import { RouteError, type FileSport, type RawPoint } from './types';
 
@@ -38,14 +39,13 @@ export interface LoadedLeg {
   autoTrim: boolean;
 }
 
-export const SPORT_LABELS: Record<LegSport, string> = { zwemmen: 'Zwemmen', fietsen: 'Fietsen', lopen: 'Lopen', anders: 'Andere sport' };
+export const SPORT_LABELS: Record<LegSport, string> = { wandelen: 'Wandelen', lopen: 'Lopen', fietsen: 'Fietsen', zwemmen: 'Zwemmen', anders: 'Andere sport' };
 
-export function legSport(fileSport: FileSport | null, facts: RouteFacts): LegSport {
-  if (fileSport === 'swim') return 'zwemmen';
-  if (fileSport === 'ride') return 'fietsen';
-  if (fileSport === 'run') return 'lopen';
-  if (facts.durationS === null) return 'anders';
-  return facts.isRide ? 'fietsen' : 'lopen';
+const FILE_SPORTS: Record<FileSport, PosterSport> = { walk: 'wandelen', run: 'lopen', ride: 'fietsen', swim: 'zwemmen' };
+
+/** Sport from the file, or null when it says nothing we know: then the customer chooses (phase 15, no guess from the pace). */
+export function sportFromFile(fileSport: FileSport | null): PosterSport | null {
+  return fileSport ? FILE_SPORTS[fileSport] : null;
 }
 
 /** Reads one leg from raw points (one file, or one session of a multisport FIT). Throws RouteError. */
@@ -58,7 +58,7 @@ export function loadLeg(raw: RawPoint[], meta: { id: string; fileName: string; s
     fileName: meta.fileName,
     name: '',
     autoName: true,
-    sport: legSport(meta.sport, facts),
+    sport: sportFromFile(meta.sport) ?? 'anders',
     raw,
     facts,
     startMs: hasTime ? times[0]! : null,
@@ -189,7 +189,7 @@ export function buildMultiRoute(legs: LoadedLeg[], kind: MultiKind, trimM: numbe
     const from = all.length;
     for (const p of pts) all.push([p[0], p[1], p[2], p[3] - d0 + offset, null]);
     offset += pts[pts.length - 1]![3] - d0;
-    out.push({ name: leg.name, sport: leg.sport, from, to: all.length, facts: leg.facts, trimmedStartM: startM, trimmedEndM: endM });
+    out.push({ name: leg.name, sport: leg.sport, from, to: all.length, facts: leg.sport === 'anders' ? leg.facts : factsForSport(leg.facts, leg.sport), trimmedStartM: startM, trimmedEndM: endM });
   }
   const transitions = kind === 'onderdelen' ? computeTransitions(legs) : [];
   return { points: normalise(all), legs: out, facts: totalFacts(legs, kind, transitions), transitions };

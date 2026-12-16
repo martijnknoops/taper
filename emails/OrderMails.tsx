@@ -16,6 +16,8 @@ export interface OrderMailData {
   isGift: boolean;
   giftMessage: string | null;
   posterTitle: string;
+  /** Expected delivery in words; null = unknown, then the mail says nothing about it. */
+  delivery: string | null;
 }
 
 const eur = (c: number) => `€ ${Math.floor(c / 100)}${c % 100 ? ',' + String(c % 100).padStart(2, '0') : ''}`;
@@ -61,6 +63,7 @@ export function OrderConfirmation({ d }: { d: OrderMailData }) {
       <Text style={{ ...p, fontWeight: 600, margin: '0 0 4px' }}>{d.isGift ? 'We versturen het cadeau naar:' : 'We versturen naar:'}</Text>
       <AddressBlock a={d.shippingAddress} />
       {d.isGift && d.giftMessage && <Text style={p}>Boodschap op het kaartje: &ldquo;{d.giftMessage}&rdquo;</Text>}
+      {d.delivery && <Text style={{ ...p, fontWeight: 600 }}>{d.delivery}</Text>}
       <Text style={p}>
         We maken je printbestand klaar en kijken het na voor het naar de drukker gaat. Zodra je poster onderweg is, krijg je een mail met
         de track-en-trace-link.

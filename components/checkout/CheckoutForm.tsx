@@ -8,6 +8,9 @@ import { createOrderAction } from '@/app/actions/checkout';
 import { STYLE_INFO } from '@/lib/poster/render';
 import { FORMATS, PAPERS, PRICES, formatEuro, priceBreakdown, unitPriceOrNull, type Country } from '@/lib/pricing';
 import { FRAME_LABELS } from '@/lib/frame-labels';
+import { deliveryText, type DeliveryEstimate } from '@/lib/delivery';
+import { isPostalCode } from '@/lib/postal-code';
+import { orientationOf } from '@/lib/poster/types';
 import { designSummary, productFor } from '@/lib/poster/product';
 import { pushEvent } from '@/lib/tracking/client';
 import { addPaymentInfoEvent, addShippingInfoEvent, beginCheckoutEvent } from '@/lib/tracking/datalayer';
@@ -49,6 +52,22 @@ export function CheckoutForm() {
     tracked.current.shipping = true;
     pushEvent(addShippingInfoEvent(orderable.product, unitCents));
   }, [orderable, detailsFilled, unitCents]);
+
+  // Expected delivery for the address the poster goes to, as soon as country and postal code are known.
+  const to = isGift ? shipping : billing;
+  const delivery = useDelivery(
+    orderable && isPostalCode(to.country, to.postalCode)
+      ? JSON.stringify({
+          format: orderable.product.format,
+          paper: orderable.product.paper,
+          frame: orderable.product.frame,
+          orientation: orientationOf(orderable.config),
+          country: to.country,
+          postalCode: to.postalCode.trim(),
+          city: to.city.trim(),
+        })
+      : null,
+  );
 
   if (design === undefined) return <div className="band"><div className="wrap">Even laden…</div></div>;
   if (design === null || design.config.route.demo || !orderable)
@@ -164,6 +183,11 @@ export function CheckoutForm() {
                 <span>Totaal</span>
                 <span data-testid="totaal">{formatEuro(price.totalCents)}</span>
               </div>
+              {delivery && (
+                <p className="mb-0 mt-3 text-[15px] font-semibold" role="status" data-testid="levertijd">
+                  {delivery}
+                </p>
+              )}
               <p className="muted mb-0 mt-1 text-[13px]">Incl. btw. Voorlopige prijzen.</p>
             </div>
           </aside>
@@ -227,6 +251,38 @@ export function CheckoutForm() {
       </div>
     </section>
   );
+}
+
+type Period = Pick<DeliveryEstimate, 'from' | 'to'>;
+
+/**
+ * The delivery line in the overview: the expected period, the general wording when the quote fails, or null (nothing).
+ * Ordering never waits for this.
+ */
+function useDelivery(query: string | null): string | null {
+  const [answer, setAnswer] = useState<{ query: string; estimate: Period | null } | null>(null);
+  useEffect(() => {
+    if (!query) return;
+    const abort = new AbortController();
+    // Wait until typing stops.
+    const timer = setTimeout(async () => {
+      let estimate: Period | null = null;
+      try {
+        const res = await fetch('/api/levertijd', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: query, signal: abort.signal });
+        estimate = ((await res.json()) as { estimate?: Period | null }).estimate ?? null;
+      } catch {
+        /* no estimate: the general wording, or nothing */
+      }
+      if (!abort.signal.aborted) setAnswer({ query, estimate });
+    }, 500);
+    return () => {
+      clearTimeout(timer);
+      abort.abort();
+    };
+  }, [query]);
+  if (!query) return deliveryText(null);
+  if (answer?.query !== query) return 'Verwachte levering: even opzoeken…';
+  return deliveryText(answer.estimate);
 }
 
 function Field({

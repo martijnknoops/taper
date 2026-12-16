@@ -4,6 +4,8 @@ import { orderEvents, orderItems, orders, payments, type Order } from '@/db/sche
 import { payments as paymentProvider } from '@/lib/integrations/payments';
 import { priceBreakdown } from '@/lib/pricing';
 import { productFor } from '@/lib/poster/product';
+import { orientationOf } from '@/lib/poster/types';
+import { estimateDelivery } from '@/lib/print/delivery';
 import { randomToken } from '@/lib/security/tokens';
 import { assertOrdersOpen } from '@/lib/settings/service';
 import { assertWinkel } from '@/lib/site-mode';
@@ -106,6 +108,15 @@ export async function startPayment(orderId: string, actorLabel = 'klant'): Promi
   const [order] = await db.select().from(orders).where(eq(orders.id, orderId));
   if (!order) throw new PaymentStartError('Bestelling niet gevonden');
   if (order.status !== 'concept' && !(await canPayAgain(order))) throw new PaymentStartError('Deze bestelling kan nu niet betaald worden.');
+
+  // Expected delivery as of this payment (again for "opnieuw betalen": the old period may have passed). Takes at most
+  // 4 seconds, is usually still in the cache from the checkout page, and never blocks the payment.
+  const [item] = await db.select().from(orderItems).where(eq(orderItems.orderId, orderId));
+  const { country, postalCode, city } = order.shippingAddress;
+  const deliveryEstimate = item
+    ? await estimateDelivery({ format: item.format, paper: item.paper, frame: item.frame, orientation: orientationOf(item.posterConfig), country, postalCode, city })
+    : null;
+  await db.update(orders).set({ deliveryEstimate }).where(eq(orders.id, orderId));
 
   const previous = await db.select().from(payments).where(eq(payments.orderId, orderId));
   const provider = paymentProvider();

@@ -34,6 +34,7 @@ export const PALETTES: Record<PosterStyle, Palette> = {
   baanronde: { paper: '#2c56b8', ink: '#ffffff', line: '#ffffff', fast: '#ffd23f', slow: '#a9bdf0', mark: '#ffd23f', markInk: '#16213a' },
   bospad: { paper: '#1f3b2d', ink: '#eef3e8', line: '#f2b134', fast: '#f2b134', slow: '#7fa38a', mark: '#f2b134', markInk: '#1f3b2d' },
   ochtendloop: { paper: '#fbe4d6', ink: '#2a1530', line: '#2a1530', fast: '#e0115f', slow: '#eea387', mark: '#e0115f', markInk: '#ffffff' },
+  antraciet: { paper: '#2b2d31', ink: '#f2f1ec', line: '#f25c1f', fast: '#f25c1f', slow: '#8a8d93', mark: '#f25c1f', markInk: '#ffffff' },
 };
 
 /** Zone 3 (phase 11): Taper house colours, ink with yellow as the accent, on light or dark paper. */
@@ -42,12 +43,14 @@ export const ZONE3_PALETTES: Record<Zone3Background, Palette> = {
   donker: { paper: '#16213a', ink: '#eef0f4', line: '#eef0f4', fast: '#eef0f4', slow: '#eef0f4', mark: '#ffd400', markInk: '#16213a' },
 };
 
+/** The keys are stored in designs and orders and never change; only the labels are shown (phase 15). */
 export const STYLE_INFO: Record<PosterStyle, { label: string; font: Exclude<PosterFont, 'auto'>; texture: Exclude<Texture, 'auto'> }> = {
-  basis: { label: 'Basis', font: 'sportief', texture: 'punten' },
-  nachtrit: { label: 'Nachtrit', font: 'strak', texture: 'raster' },
-  baanronde: { label: 'Baanronde', font: 'sportief', texture: 'leeg' },
-  bospad: { label: 'Bospad', font: 'klassiek', texture: 'lijnen' },
-  ochtendloop: { label: 'Ochtendloop', font: 'klassiek', texture: 'lijnen' },
+  basis: { label: 'Krijtwit', font: 'sportief', texture: 'punten' },
+  nachtrit: { label: 'Nachtblauw', font: 'strak', texture: 'raster' },
+  baanronde: { label: 'Kobalt', font: 'sportief', texture: 'leeg' },
+  bospad: { label: 'Bosgroen', font: 'klassiek', texture: 'lijnen' },
+  ochtendloop: { label: 'Perzik', font: 'klassiek', texture: 'lijnen' },
+  antraciet: { label: 'Antraciet', font: 'strak', texture: 'raster' },
 };
 
 interface FontRole {
@@ -267,10 +270,7 @@ export function renderPoster(cfg: PosterConfig, ro: RenderOptions): { svg: strin
   const notes: [number, string][] = [];
   if (!zone3 && !multi && o.marks) {
     notes.push([1, cfg.route.demo ? t.start || 'Start' : 'Start']);
-    if (hasT && f.fastestKm && f.slowestKm) {
-      notes.push([2, `Snelste km: km ${f.fastestKm}, ${fmtPer(f.isRide, f.kmSplits[f.fastestKm - 1]!)}`]);
-      notes.push([3, `Zwaarste km: km ${f.slowestKm}, ${fmtPer(f.isRide, f.kmSplits[f.slowestKm - 1]!)}`]);
-    }
+    markedKms(cfg).forEach((m, i) => notes.push([i + 2, m.label]));
   }
   const noteCols = landscape ? 1 : 2;
   const colW = (CW - 30 * (noteCols - 1)) / noteCols;
@@ -441,6 +441,21 @@ export function renderPoster(cfg: PosterConfig, ro: RenderOptions): { svg: strin
     parts.join('') +
     `</svg>`;
   return { svg, layout: { width: W, height: H, mapHeight: artH, overflow } };
+}
+
+/**
+ * The kilometres with a number on the map and in the legend (2, 3, …; 1 is the start). A walk has no fastest km, and its
+ * hardest km is the one with the most climbing, not the slowest (that is often just a break).
+ */
+function markedKms(cfg: PosterConfig): { km: number; label: string }[] {
+  const f = cfg.facts;
+  if (cfg.sport === 'wandelen')
+    return f.steepestKm && f.steepestKmGainM ? [{ km: f.steepestKm, label: `Zwaarste km: km ${f.steepestKm}, ${f.steepestKmGainM} hoogtemeters` }] : [];
+  if (f.durationS === null || !f.fastestKm || !f.slowestKm) return [];
+  return [
+    { km: f.fastestKm, label: `Snelste km: km ${f.fastestKm}, ${fmtPer(f.isRide, f.kmSplits[f.fastestKm - 1]!)}` },
+    { km: f.slowestKm, label: `Zwaarste km: km ${f.slowestKm}, ${fmtPer(f.isRide, f.kmSplits[f.slowestKm - 1]!)}` },
+  ];
 }
 
 /** "Wissels: T1 3:05 · T2 1:40" (only the known ones; empty when none is known). */
@@ -779,10 +794,8 @@ function renderMap(cfg: PosterConfig, pal: Palette, bx: number, by: number, bw: 
   }
 
   if (o.marks) {
-    // Same conditions as the legend in renderPoster: every number in the legend is on the map.
     const marks: [number, RoutePoint][] = [[1, pts[0]!]];
-    if (f.durationS !== null && f.fastestKm && f.slowestKm)
-      marks.push([2, nearestPointAt(pts, (f.fastestKm - 0.5) * 1000)], [3, nearestPointAt(pts, (f.slowestKm - 0.5) * 1000)]);
+    markedKms(cfg).forEach((m, i) => marks.push([i + 2, nearestPointAt(pts, (m.km - 0.5) * 1000)]));
     out.push(
       renderMarkers(
         marks.map(([num, p]) => ({ num, x: X(p), y: Y(p), fill: pal.mark, ink: pal.markInk })),

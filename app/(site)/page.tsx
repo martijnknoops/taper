@@ -9,6 +9,8 @@ import { JsonLd } from '@/components/site/JsonLd';
 import { ShortFacts } from '@/components/site/ShortFacts';
 import { SfeerBeeld } from '@/components/site/Sfeer';
 import { organizationJsonLd } from '@/lib/structured-data';
+import { STYLE_INFO } from '@/lib/poster/render';
+import { SLOGAN } from '@/lib/site';
 import { homeMix, sfeerImages } from '@/lib/sfeer';
 
 export const metadata: Metadata = pageMetadata('/');
@@ -23,7 +25,7 @@ export default function HomePage() {
         {
           href: '/zone-2',
           title: 'Zone 2',
-          text: 'Je route op de kaart, met je cijfers en je verhaal. Vijf stijlen.',
+          text: 'Je route op de kaart, met je cijfers en je verhaal. Zes stijlen.',
           config: demoPosterConfig('half', { style: 'bospad', showStory: false, marks: false }, { sub: '' }),
           label: 'Voorbeeldposter Zone 2',
         },
@@ -45,11 +47,11 @@ export default function HomePage() {
         <div className="wrap grid items-end gap-[clamp(20px,4vw,64px)] md:grid-cols-[1.2fr_1fr]">
           <div>
             <h1>Jouw race, aan de muur.</h1>
-            <p className="slogan mt-3.5 text-[clamp(22px,2.4vw,28px)]">Rust is ook training.</p>
+            <p className="slogan mt-3.5 text-[clamp(22px,2.4vw,28px)]">{SLOGAN}</p>
           </div>
           <div>
             <p className="max-w-[46ch] text-lg">
-              Taper maakt van je eigen route een poster, met je cijfers en een kort verhaal over jouw race of rit.
+              Taper maakt van je eigen route een poster, met je cijfers en een kort verhaal over jouw race, rit of wandeltocht.
               Cadeau-klaar en ingelijst als je wil.
             </p>
             <ShortFacts className="max-w-[60ch] text-[15px]" />
@@ -86,7 +88,7 @@ export default function HomePage() {
           )}
           <figure className="m-0 mx-auto w-full max-w-[420px] md:max-w-none" data-testid="home-mix-poster">
             <Poster config={half} frame="zwart" label="Voorbeeldposter: halve marathon" />
-            <figcaption className="muted mt-3.5 text-center text-sm">Halve marathon · stijl Basis</figcaption>
+            <figcaption className="muted mt-3.5 text-center text-sm">Halve marathon · stijl {STYLE_INFO[half.options.style].label}</figcaption>
             <p className="muted mb-0 mt-1 text-center text-[13px]">Voorbeeldposter met een verzonnen route en verzonnen gegevens.</p>
           </figure>
           {mix && (
@@ -143,7 +145,7 @@ export default function HomePage() {
               ],
               [
                 'Pas aan',
-                'Kies een van de vijf stijlen, lees het verhaal dat Taper voorstelt en maak het helemaal van jou. Je ziet elke wijziging meteen.',
+                'Kies een van de zes stijlen, lees het verhaal dat Taper voorstelt en maak het helemaal van jou. Je ziet elke wijziging meteen.',
               ],
               [
                 'Wij printen en versturen',
@@ -167,7 +169,7 @@ export default function HomePage() {
           <div>
             <h2>Elke poster krijgt een verhaal</h2>
             <p className="mt-4 text-lg opacity-85">
-              Een kaart toont waar je liep. Het verhaal vertelt hoe het ging. Taper leest je kilometertijden en schrijft
+              Een kaart toont waar je was. Het verhaal vertelt hoe het ging. Taper leest je kilometertijden en schrijft
               er een paar zinnen bij: waar je het snelst was, waar het zwaar werd, hoe je tweede helft ging.
             </p>
             <ul className="mt-6 grid list-none gap-3 p-0">
@@ -199,7 +201,7 @@ export default function HomePage() {
           <h2>Waarom Taper</h2>
           <div className="mt-8 grid gap-[clamp(20px,3vw,40px)] sm:grid-cols-2 lg:grid-cols-4">
             {[
-              ['Met jouw verhaal', 'Geen losse kaart, maar een kaart met een kort verhaal over jouw race of rit.'],
+              ['Met jouw verhaal', 'Geen losse kaart, maar een kaart met een kort verhaal over jouw race, rit of wandeltocht.'],
               [
                 'Cadeau-klaar',
                 'Ingelijst, ook op 50 × 70 cm, met een persoonlijke boodschap. De gever heeft geen login van de sporter nodig.',
@@ -209,8 +211,8 @@ export default function HomePage() {
                 'Een Nederlandstalig merk met levering in België en Nederland. Geen anonieme posterfabriek.',
               ],
               [
-                'Vijf goede stijlen',
-                'Liever vijf stijlen die kloppen dan twaalf die je doen twijfelen. Premium papier en echte houten lijsten.',
+                'Zes goede stijlen',
+                'Liever zes stijlen die kloppen dan twaalf die je doen twijfelen. Premium papier en echte houten lijsten.',
               ],
             ].map(([t, d]) => (
               <div key={t} className="border-t border-rule pt-[18px]">

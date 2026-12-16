@@ -37,7 +37,7 @@ test('GPX: juiste afstand en tijd op de poster, bestand verlaat de browser niet'
   }
   const story = withBody.find((r) => r.url.endsWith('/api/verhaal'));
   expect(story).toBeTruthy();
-  expect(Object.keys(JSON.parse(story!.body!.toString('utf8'))).sort()).toEqual(['facts', 'note', 'place', 'tone']);
+  expect(Object.keys(JSON.parse(story!.body!.toString('utf8'))).sort()).toEqual(['facts', 'note', 'place', 'sport', 'tone']);
 });
 
 test('FIT: zelfde afstand en tijd als GPX, en geen ruwe bytes in een aanvraag', async ({ page }) => {
@@ -70,7 +70,7 @@ test('opties: stijl, toon, formaat en lijst veranderen poster en prijs', async (
   await page.getByRole('group', { name: 'Papier' }).getByRole('button', { name: /Zijdeglans/ }).click();
   await expect(page.getByTestId('prijs')).toHaveText('€ 124');
 
-  await page.getByRole('group', { name: 'Stijl' }).getByRole('button', { name: 'Nachtrit' }).click();
+  await page.getByRole('group', { name: 'Stijl' }).getByRole('button', { name: 'Nachtblauw' }).click();
   await expect(page.getByTestId('poster-preview').locator('svg rect').first()).toHaveAttribute('fill', '#111a2e');
 
   await page.getByRole('group', { name: 'Toon' }).getByRole('button', { name: 'Kort' }).click();

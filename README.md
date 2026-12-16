@@ -1,6 +1,6 @@
 # Taper – webshop voor route-posters (collectie Zone 2)
 
-Rust is ook training. Deze repository bevat de volledige webshop: website, poster-editor, bestellen en betalen,
+Elke kilometer verdient een plek. Deze repository bevat de volledige webshop: website, poster-editor, bestellen en betalen,
 klantmails, beheeromgeving en de koppeling met de drukker.
 
 Zolang er geen sleutels zijn, draait **alles in nepmodus**: er gaat geen geld, geen mail en geen printorder de deur uit.

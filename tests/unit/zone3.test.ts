@@ -101,7 +101,7 @@ describe('schaalregels hoogtelijnen', () => {
 describe('kleuren per onderdeel', () => {
   it('genoeg contrast op de achtergrond en duidelijk verschillend onderling', () => {
     const light = [PALETTES.basis.paper, PALETTES.ochtendloop.paper, ZONE3_PALETTES.licht.paper];
-    const dark = [PALETTES.nachtrit.paper, PALETTES.baanronde.paper, PALETTES.bospad.paper, ZONE3_PALETTES.donker.paper];
+    const dark = [PALETTES.nachtrit.paper, PALETTES.baanronde.paper, PALETTES.bospad.paper, PALETTES.antraciet.paper, ZONE3_PALETTES.donker.paper];
     for (const [colours, papers] of [
       [LEG_COLOURS_LIGHT, light],
       [LEG_COLOURS_DARK, dark],

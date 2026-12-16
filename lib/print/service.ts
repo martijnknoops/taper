@@ -4,7 +4,7 @@ import { getDb } from '@/db/client';
 import { orderItems, orders, payments, printJobs, type Order } from '@/db/schema';
 import { env } from '@/lib/env';
 import { printProvider, type PrintCall, type PrintOrderInput } from '@/lib/integrations/print';
-import { mapGelatoStatus } from '@/lib/integrations/print/gelato-body';
+import { mapGelatoStatus, quoteMethods } from '@/lib/integrations/print/gelato-body';
 import { productKey, productUid } from '@/lib/integrations/print/products';
 import { storage } from '@/lib/integrations/storage';
 import { sendInternalPrinterError } from '@/lib/orders/notifications';
@@ -134,7 +134,11 @@ export async function createDraftOrder(orderId: string, actorLabel: string, acto
     return { ok: false, message: `Offerte mislukt: ${quote.error}` };
   }
 
-  const draft = await provider.createDraft(input);
+  // The method the customer saw the delivery period for, as long as Gelato still offers it. Otherwise we leave it out and
+  // Gelato takes the cheapest one, the same rule as cheapestMethod().
+  const promised = order.deliveryEstimate?.shipmentMethodUid;
+  const shipmentMethodUid = quoteMethods(quote.response).some((m) => m.uid === promised) ? promised : null;
+  const draft = await provider.createDraft({ ...input, shipmentMethodUid });
   const job = await logCall(orderId, 'draft', draft);
   if (!draft.ok || !draft.externalId) {
     await handleFailure(order, 'conceptorder', { ...draft, error: draft.error ?? 'geen order-id ontvangen' }, job.id, actorLabel);

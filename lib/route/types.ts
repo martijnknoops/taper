@@ -7,7 +7,7 @@ export interface RawPoint {
   time: number | null;
 }
 
-export type FileSport = 'run' | 'ride' | 'swim';
+export type FileSport = 'walk' | 'run' | 'ride' | 'swim';
 
 /** One leg of a multisport file (e.g. the swim of a triathlon recorded as one activity). */
 export interface ParsedLeg {

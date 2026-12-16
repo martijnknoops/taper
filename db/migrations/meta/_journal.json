@@ -29,6 +29,13 @@
       "when": 1797366091251,
       "tag": "0003_fase14_naam_en_bus",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797410410768,
+      "tag": "0004_fase15_levertijd",
+      "breakpoints": true
     }
   ]
 }

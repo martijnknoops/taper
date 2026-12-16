@@ -1,6 +1,7 @@
 import { eq } from 'drizzle-orm';
 import { getDb } from '@/db/client';
 import { orderItems, type Order } from '@/db/schema';
+import { deliveryText } from '@/lib/delivery';
 import { siteUrl } from '@/lib/email/send';
 import { priceBreakdown } from '@/lib/pricing';
 import { productFor } from '@/lib/poster/product';
@@ -30,6 +31,7 @@ export async function orderMailData(order: Order): Promise<OrderMailData> {
     shippingAddress: order.shippingAddress,
     isGift: order.isGift,
     giftMessage: order.giftMessage,
+    delivery: deliveryText(order.deliveryEstimate),
     posterTitle: item?.posterConfig.texts.title ?? '',
   };
 }

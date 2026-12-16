@@ -19,7 +19,7 @@ export default function WedstrijdenPage() {
         <div className="wrap max-w-[900px]">
           <h1>Je wedstrijd op een poster</h1>
           <p className="mt-4 max-w-[62ch] text-lg">
-            Liep, fietste of zwom je een wedstrijd in België of Nederland? Upload het GPX- of FIT-bestand van je horloge of app en Taper maakt er
+            Liep, wandelde, fietste of zwom je een wedstrijd in België of Nederland? Upload het GPX- of FIT-bestand van je horloge of app en Taper maakt er
             een poster van, met je eigen route, je tijd en een kort verhaal. We leveren in België en Nederland.
           </p>
           <p className="max-w-[62ch]" data-testid="voorbeeldwedstrijden">

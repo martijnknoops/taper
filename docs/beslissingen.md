@@ -745,3 +745,76 @@ Aan Mollie sturen we nog altijd geen naam of adres; als dat verandert: `givenNam
   v2-documentatie noemt ook maximaal 25 tekens per naam; niet bevestigd voor v4, dus niet afgedwongen (wij: 50).
 - Staat het huisnummer ook in het veld Straat (dat doet automatisch invullen soms), dan vraagt het formulier om het daar
   weg te halen.
+
+## Fase 15: sporten, kleuren, slogan en levertijd
+
+**2026-12-16: Sport kiezen: vier sporten, vooraf ingevuld uit het bestand, anders zelf kiezen.**
+Waarom: het type in het bestand (GPX `type`, FIT `sport`) is betrouwbaar; gokken op snelheid is dat niet (een trage loop
+lijkt op een stevige wandeling). Herkennen we niets, dan is er niets voorgeselecteerd en kan je pas bestellen na een keuze.
+Bij meerdere routes krijgt een niet-herkend onderdeel "Andere sport". De sport zit in het bewaarde ontwerp (JSON), dus
+daarvoor was geen databasewijziging nodig. Ontwerpen van vroeger zonder sport blijven werken.
+Alternatief: raden op snelheid, zoals vroeger.
+
+**2026-12-16: Wandelen toont standaard geen tempo en kleurt de lijn op hoogte.**
+Waarom: gevraagd is "geen tempo"; een lijn gekleurd op tempo zou dat toch tonen. Beide zijn weer aan te zetten. "Zwaarste
+km" is bij wandelen de km met de meeste hoogtemeters, niet de traagste (dat is vaak gewoon een pauze). Op een vlakke
+wandeling valt ze weg.
+Alternatief: de lijn op tempo laten; dan staat er toch een snelheid op de poster.
+
+**2026-12-16: Verhaal per sport, ook gecontroleerd.**
+De AI krijgt de sport mee, en een verhaal met een werkwoord van een andere sport ("liep" bij een wandeling) wordt
+geweigerd; dan komt het sjabloonverhaal.
+
+**2026-12-16: Zes kleuren met nieuwe namen; de sleutels in de code en in oude bestellingen blijven gelijk.**
+Krijtwit (`basis`), Nachtblauw (`nachtrit`), Kobalt (`baanronde`), Bosgroen (`bospad`), Perzik (`ochtendloop`) en nieuw
+Antraciet (`antraciet`). Definitieve kleuren van Antraciet, met hun contrast op de achtergrond:
+
+| Onderdeel | Kleur | Contrast | Nodig (WCAG AA) |
+|---|---|---|---|
+| Achtergrond | `#2b2d31` | | |
+| Tekst | `#f2f1ec` | 12,2 | 4,5 |
+| Route, snelste stuk en bolletjes | `#f25c1f` (Taper-oranje) | 4,2 | 3 (lijnen) |
+| Traagste stuk van de route | `#8a8d93` | 4,2 | 3 (lijnen) |
+| Cijfers in de bolletjes | `#ffffff` op oranje | 3,3 | 3 (groot en vet) |
+
+Oranje wordt op Antraciet nooit voor gewone tekst gebruikt. De kleuren van Zone 3 zijn niet gewijzigd.
+
+**2026-12-16: Slogan "Elke kilometer verdient een plek." staat één keer in de code (`SLOGAN` in `lib/site.ts`).**
+Op /over stopt de uitleg van de naam nu bij "Het werk is dan al gedaan."; de laatste zin was de oude slogan.
+Niet aangepast: `docs/briefing-taper-zone2.md`. Dat bestand staat op alleen-lezen en die beveiliging is niet omzeild. De
+briefing noemt dus nog de oude slogan en vijf stijlen; deze opdracht gaat voor. Ook oude opdrachtbestanden blijven zoals
+ze waren.
+
+**2026-12-16: Verzendmethode: altijd de goedkoopste die Gelato aanbiedt.**
+Waarom: dat is ook wat Gelato zelf neemt als je niets kiest, dus de prijsafspraken veranderen niet. De klant ziet de
+datums van precies die methode. Ze wordt bij de bestelling bewaard en met de conceptorder meegestuurd
+(`shipmentMethodUid`), zolang Gelato ze op dat moment nog aanbiedt. Anders laten we het veld weg en neemt Gelato de
+goedkoopste.
+Alternatief: express; duurder, en die kost zit niet in de verkoopprijs.
+
+**2026-12-16: De dagen van Gelato zijn inclusief productie.**
+Volgens de documentatie is `minDeliveryDays` het minimum aantal dagen "to produce and deliver the product". We tellen er
+dus niets bij.
+- Bron offerte: https://dashboard.gelato.com/docs/orders/v4/quote/
+- Bron bestelling en verzendmethode: https://dashboard.gelato.com/docs/orders/v4/create/
+- Bron over schattingen (niet gegarandeerd): https://support.gelato.com/en/articles/8996174-getting-started-with-shipping
+- **Let op:** de pagina's van dashboard.gelato.com weigeren automatische lezers (403). Ze zijn gelezen via zoekresultaten,
+  niet op de pagina zelf. Nog niet getest met een echt antwoord van Gelato.
+- **Gevolg:** Gelato rekent vanaf het moment van de offerte. Jij kijkt elke conceptorder eerst na en bevestigt ze zelf. Elke
+  dag die daar tussen zit, komt er in werkelijkheid bij. Reken dat mee in de algemene termijn.
+
+**2026-12-16: Levertijd bij het bestellen: hoogstens 4 seconden wachten, nooit een verzonnen datum.**
+De browser vraagt de periode op via `/api/levertijd`, los van de bestelknop. Mislukt het, dan staat er de algemene termijn,
+of niets zolang die niet gekozen is. Bij het betalen wordt de periode opnieuw bepaald en bij de bestelling bewaard (kolom
+`delivery_estimate`, migratie `0004_fase15_levertijd`). Een geslaagd antwoord wordt 10 minuten onthouden, zodat de klant in
+de mail hetzelfde ziet als bij het bestellen. Verzonnen voorbeelddatums van de nepdrukker zijn alleen te zien als ook de
+betalingen nep zijn.
+
+**2026-12-16: Vóór de betaling krijgt Gelato alleen product, land, postcode en gemeente.**
+De andere verplichte velden krijgen een vaste vulling (naam "Taper Levertijd", adres "Voorbeeldstraat 1"). Er is dan nog
+geen printbestand, dus als bestand gaat het Taper-icoon van de site mee. Er wordt geen bestelling aangemaakt. De
+privacypagina vermeldt dit (concept, juridisch na te kijken).
+**TODO (Martijn):** weigert Gelato dat icoon als bestand, dan toont "Levertijden opvragen" de foutmelding; geef die door.
+
+**2026-12-16: Algemene levertermijn op één plaats (`GENERAL_DELIVERY` in `lib/delivery.ts`), nu leeg.**
+Zolang Martijn niets koos, toont de site ze niet en staat er geen `deliveryTime` in de gestructureerde gegevens.

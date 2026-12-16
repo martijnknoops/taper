@@ -37,6 +37,8 @@ async function orderUntilPayment(page: Page, opts: { gift?: boolean } = {}) {
   return email;
 }
 
+const PERIOD = /^Verwachte levering: tussen \d{1,2} [a-z]+ \d{4} en \d{1,2} [a-z]+ \d{4}$/;
+
 const status = (page: Page) => page.getByTestId('bestelstatus');
 
 /** Paid, or already further (the print file is made right after payment). */
@@ -54,6 +56,10 @@ test('betaald: bedankpagina toont betaald uit de database en er komt één beves
   const mail = await waitForMail((m) => m.to === email && m.type === 'bestelbevestiging');
   expect(mail.subject).toMatch(/TP-\d{4}-\d{5}/);
   expect(mail.text).toContain('Test Ontvanger');
+  // Expected delivery (phase 15, invented by the mock printer): the same period in the mail and on the order page.
+  const period = (await page.getByTestId('levertijd').innerText()).trim();
+  expect(period).toMatch(PERIOD);
+  expect(mail.text.replace(/\s+/g, ' ')).toContain(period);
   expect(mail.text).toContain('Proficiat!');
   expect(mail.html).toMatch(/€(\u00a0|&nbsp;| )89/);
   await waitForMail((m) => m.type === 'intern_nieuwe_bestelling' && m.subject === mail.subject.replace('Bedankt voor je bestelling', 'Nieuwe betaalde bestelling'));

@@ -9,7 +9,8 @@ export function Chips<T extends string>({
   testId,
 }: {
   label: string;
-  value: T;
+  /** null: nothing chosen yet. */
+  value: T | null;
   onChange: (v: T) => void;
   items: { v: T; label: string; swatch?: string; disabled?: boolean }[];
   testId?: string;

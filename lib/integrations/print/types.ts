@@ -16,7 +16,12 @@ export interface PrintOrderInput {
   phone: string | null;
   shippingAddress: Address;
   items: PrintItem[];
+  /** From a quote for this order. Missing: Gelato takes the cheapest method itself (its documented default). */
+  shipmentMethodUid?: string | null;
 }
+
+/** Input for a quote: the same as an order, without a chosen shipping method. */
+export type QuoteInput = Omit<PrintOrderInput, 'shipmentMethodUid'>;
 
 /** Outcome of one call. `request` is exactly what was (or would be) sent, never containing the API key. */
 export interface PrintCall {
@@ -35,7 +40,8 @@ export interface PrintCall {
 export interface PrintProvider {
   readonly partner: 'gelato';
   readonly mode: 'mock' | 'draft' | 'live';
-  quote(input: PrintOrderInput): Promise<PrintCall>;
+  /** Price and delivery time only; never creates an order. */
+  quote(input: QuoteInput, timeoutMs?: number): Promise<PrintCall>;
   createDraft(input: PrintOrderInput): Promise<PrintCall>;
   /** Turns a draft into a real order. Only allowed when mode === 'live' (checked by the caller AND here). */
   confirmDraft(externalId: string): Promise<PrintCall>;

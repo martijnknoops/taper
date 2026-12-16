@@ -5,6 +5,9 @@
  */
 export const SITE_URL = 'https://www.taper.be';
 
+/** The slogan (Martijn, 16 December 2026). Always taken from here. */
+export const SLOGAN = 'Elke kilometer verdient een plek.';
+
 export interface SocialLink {
   /** Used for the icon and in tests. */
   network: 'instagram' | 'facebook';
