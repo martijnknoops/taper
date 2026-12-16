@@ -17,6 +17,7 @@ export function shortenedNotices(l: PosterLayout): string[] {
   if (l.shortened.story === 'weg') out.push('Er is geen plaats voor het verhaal. Het staat niet op de poster.');
   if (l.shortened.legend) out.push('De legende staat iets kleiner zodat alles past.');
   if (l.shortened.profile) out.push('Het hoogteprofiel is iets lager zodat alles past.');
+  if (l.shortened.title) out.push('De titel staat iets kleiner zodat alles past.');
   return out;
 }
 

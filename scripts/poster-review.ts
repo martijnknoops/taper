@@ -12,7 +12,7 @@ import { shortenedNotices, fitProblem } from '@/lib/poster/fit';
 import { MIN_MAP_SHARE, posterSizeMm, renderPoster, type PosterLayout } from '@/lib/poster/render';
 import type { PosterConfig } from '@/lib/poster/types';
 import { FORMATS, type Format } from '@/lib/pricing';
-import { FONTS, MESSAGES, ROUTES, combinations } from '../tests/unit/poster-combinations';
+import { FONTS, MESSAGES, ROUTES, TITLES, combinations } from '../tests/unit/poster-combinations';
 import { tallMarathon } from '../tests/unit/marathon';
 import playwrightConfig from '../playwright.config';
 
@@ -67,6 +67,29 @@ async function main() {
       for (const c of cells) c.caption += ` (kaart is nu ${Math.round((100 * c.layout.mapHeight) / c.layout.height)} %)`;
       await sheet(page, path.join(OUT, `vergelijking-${format}-${name}.png`), `${format} cm staand, ${label}`, cells, 4, 480);
     }
+
+  // The longest title (40 characters) in the two wide fonts; a title of 4 lines or more may get smaller, to 75 % at least.
+  for (const orientation of ['staand', 'liggend'] as const) {
+    const cells = (['klassiek', 'strak'] as const).flatMap((font) =>
+      (['30x40', '50x70'] as const).flatMap((format) =>
+        (
+          [
+            ['', '', 'zonder boodschap'],
+            ['', 'Elke meter verdiend.', 'met boodschap'],
+            ['Testloper', 'Elke meter verdiend.', 'met naam en boodschap'],
+          ] as const
+        ).map(([name, msg, label]) => {
+          const config: PosterConfig = { ...base, orientation, options: { ...base.options, font }, texts: { ...texts, title: TITLES.lang, name, msg } };
+          const r = draw(config, format);
+          const size = Number(r.svg.match(/font-size="([\d.]+)"[^>]*letter-spacing="-1"/)![1]);
+          const normal = (font === 'strak' ? 90 : 100) * (orientation === 'liggend' ? 0.8 : 1);
+          return { ...r, caption: `${font}, ${format}, ${label}: titel op ${Math.round((100 * size) / normal)} %, ${r.layout.lines.title} regels` };
+        }),
+      ),
+    );
+    await sheet(page, path.join(OUT, `lange-titel-${orientation}.png`), `Titel van 40 tekens, ${orientation}`, cells, orientation === 'staand' ? 6 : 3, orientation === 'staand' ? 320 : 560);
+    for (const c of cells) console.log(`${orientation} ${c.caption}. ${state(c.layout)}`);
+  }
 
   const all = await combinations();
   // How often does each value shorten or block something? Only portrait: landscape does not use the value.

@@ -189,8 +189,8 @@ export interface RenderOptions {
 
 /**
  * Portrait: the map gets at least this share of the poster height (phase 17). When the texts need more room, they are
- * shortened in a fixed order (see measurePoster). TODO(Martijn): 0.40 is provisional, the lowest of the four values on the
- * comparison sheet (npx tsx scripts/poster-review.ts); Martijn chooses.
+ * shortened in a fixed order (see measurePoster). Chosen by Martijn on 16 December 2026 from the
+ * comparison sheet (npx tsx scripts/poster-review.ts).
  */
 export const MIN_MAP_SHARE = 0.4;
 /** Smallest font size of the legend and the notes, in poster units (18 = 5.4 mm or 15 pt on 30 x 40 cm). Normal is 25. */
@@ -199,6 +199,9 @@ const LEGEND_SIZE = 25;
 /** Height of the elevation profile: normal and lowest. */
 export const PROFILE_HEIGHT = 70;
 export const PROFILE_MIN_HEIGHT = 40;
+/** A title of this many lines or more may get smaller when nothing else helps, down to this share of the normal size. */
+export const TITLE_SHRINK_FROM_LINES = 4;
+export const TITLE_MIN_SCALE = 0.75;
 /** Height of the footer zone above the bottom margin. Nothing else comes here. */
 const FOOT_H = 39;
 /** Poster margins: top, sides, bottom. */
@@ -222,7 +225,7 @@ export interface PosterLayout {
   /** The texts do not fit, even after shortening: this poster cannot be ordered. */
   overflow: boolean;
   /** What was shortened automatically to make everything fit, in this order. */
-  shortened: { story: 'nee' | 'ingekort' | 'weg'; legend: boolean; profile: boolean };
+  shortened: { story: 'nee' | 'ingekort' | 'weg'; legend: boolean; profile: boolean; title: boolean };
   /** Number of lines per text, to tell the customer what is too long. */
   lines: { title: number; sub: number; name: number; msg: number };
   hasNotes: boolean;
@@ -236,7 +239,8 @@ export function renderPosterSvg(cfg: PosterConfig, ro: RenderOptions): string {
 /**
  * Measures all blocks and makes them fit. Too little room (portrait: after the minimum height of the map)? Then, in this
  * order (decided by Martijn, phase 17): (1) the story loses sentences from the end, until nothing is left; (2) the legend and the notes
- * get smaller, down to LEGEND_MIN_SIZE; (3) the elevation profile gets lower, down to PROFILE_MIN_HEIGHT. Title, subtitle,
+ * get smaller, down to LEGEND_MIN_SIZE; (3) the elevation profile gets lower, down to PROFILE_MIN_HEIGHT; (4) a title of 4 lines
+ * or more gets smaller, down to TITLE_MIN_SCALE. Title, subtitle,
  * name, figures and message always stay complete. Still no room: `overflow`, and ordering is blocked.
  */
 function measurePoster(cfg: PosterConfig, ro: RenderOptions) {
@@ -270,13 +274,16 @@ function measurePoster(cfg: PosterConfig, ro: RenderOptions) {
   // Smaller title when its longest word would not fit the column: words are never broken in two.
   const baseTitle = (fontKind === 'strak' ? 90 : 100) * (landscape ? 0.8 : 1);
   const longestWord = Math.max(1, ...(t.title || ' ').split(/\s+/).map((w) => textWidth(w, roles.title, baseTitle)));
-  const titleSize = Math.max(40, Math.min(baseTitle, (baseTitle * titleW) / longestWord));
-  const titleLines = wrapText(t.title || ' ', roles.title, titleSize, titleW);
+  const normalTitle = Math.max(40, Math.min(baseTitle, (baseTitle * titleW) / longestWord));
   const subLines = t.sub ? wrapText(t.sub, BODY, 31, titleW) : [];
   const nameLines = t.name ? wrapText(t.name, roles.name, 40, titleW) : [];
-  const headTextH =
-    titleLines.length * titleSize * 0.98 + (subLines.length ? 14 + subLines.length * 31 * 1.3 : 0) + (nameLines.length ? 10 + nameLines.length * 40 * 1.2 : 0);
-  const headH = silhouette ? Math.max(headTextH, silSize) : headTextH;
+  const subAndNameH =
+    (subLines.length ? 14 + subLines.length * 31 * 1.3 : 0) + (nameLines.length ? 10 + nameLines.length * 40 * 1.2 : 0);
+  const titleAt = (size: number) => {
+    const lines = wrapText(t.title || ' ', roles.title, size, titleW);
+    const textH = lines.length * size * 0.98 + subAndNameH;
+    return { size, lines, headH: silhouette ? Math.max(textH, silSize) : textH };
+  };
 
   const showProfile = !zone3 && !multi && o.profile && hasE;
 
@@ -331,21 +338,25 @@ function measurePoster(cfg: PosterConfig, ro: RenderOptions) {
   const onder = !landscape && !zone3 && o.titlePos === 'onder';
   const mapGap = landscape ? { above: 26, below: 0 } : onder ? { above: 0, below: 10 + 20 } : { above: 16, below: 10 };
   const minMapH = landscape ? 0 : (ro.minMapShare ?? MIN_MAP_SHARE) * H;
-  /** Room for everything under (landscape: next to the map, under) the title block. */
-  const room = H - PT - PB - FOOT_H - headH - mapGap.above - mapGap.below - minMapH;
+  /** Room for the title block and everything under it (landscape: next to the map). */
+  const room = H - PT - PB - FOOT_H - mapGap.above - mapGap.below - minMapH;
 
   const stories = o.showStory ? sentencePrefixes(t.story).map((x) => wrapText(x, BODY, 29, CW - 30)) : [];
-  const steps: { story: number; size: number; profile: number }[] = stories.map((_, i) => ({ story: i, size: LEGEND_SIZE, profile: PROFILE_HEIGHT }));
-  steps.push({ story: stories.length, size: LEGEND_SIZE, profile: PROFILE_HEIGHT });
-  if (legend.length || notes.length) for (let size = LEGEND_SIZE - 1; size >= LEGEND_MIN_SIZE; size--) steps.push({ story: stories.length, size, profile: PROFILE_HEIGHT });
-  if (showProfile) for (let h = PROFILE_HEIGHT - 5; h >= PROFILE_MIN_HEIGHT; h -= 5) steps.push({ story: stories.length, size: steps.at(-1)!.size, profile: h });
+  const steps = [...stories, null].map((_, i) => ({ story: i, size: LEGEND_SIZE, profile: PROFILE_HEIGHT, title: normalTitle }));
+  const last = () => steps.at(-1)!;
+  if (legend.length || notes.length) for (let size = LEGEND_SIZE - 1; size >= LEGEND_MIN_SIZE; size--) steps.push({ ...last(), size });
+  if (showProfile) for (let h = PROFILE_HEIGHT - 5; h >= PROFILE_MIN_HEIGHT; h -= 5) steps.push({ ...last(), profile: h });
+  if (titleAt(normalTitle).lines.length >= TITLE_SHRINK_FROM_LINES)
+    for (let pct = 98; pct >= 100 * TITLE_MIN_SCALE; pct--) if ((baseTitle * pct) / 100 < normalTitle) steps.push({ ...last(), title: (baseTitle * pct) / 100 });
 
   const blocksAt = (s: (typeof steps)[number]) =>
+    titleAt(s.title).headH +
     (showProfile ? s.profile + 16 : 0) + legendAt(s.size).height + statsH + notesAt(s.size).height + storyHeight(stories[s.story] ?? []) + msgH;
   const fitting = steps.find((s) => blocksAt(s) <= room + 0.01);
   const step = fitting ?? steps.at(-1)!;
   const overflow = !fitting;
   const blocksH = blocksAt(step);
+  const { size: titleSize, lines: titleLines, headH } = titleAt(step.title);
   // Without a fit the map gives way, only to keep the preview readable: ordering is blocked then.
   const artH = landscape ? H - PT - PB : Math.max(overflow ? 160 : minMapH, minMapH + room - blocksH);
   const artY = onder || landscape ? PT : PT + headH + mapGap.above;
@@ -361,6 +372,7 @@ function measurePoster(cfg: PosterConfig, ro: RenderOptions) {
       story: step.story === 0 || !stories.length ? 'nee' : step.story < stories.length ? 'ingekort' : 'weg',
       legend: step.size < LEGEND_SIZE,
       profile: step.profile < PROFILE_HEIGHT,
+      title: step.title < normalTitle,
     },
     lines: { title: t.title ? titleLines.length : 0, sub: subLines.length, name: nameLines.length, msg: msgLines.length },
     hasNotes: notes.length > 0,

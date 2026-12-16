@@ -15,6 +15,8 @@ test('te veel tekst: melding en bestellen geblokkeerd tot het past; ingekort ver
   await page.getByRole('group', { name: 'Lettertype' }).getByRole('button', { name: 'Klassiek' }).click();
   await page.getByLabel('Titel', { exact: true }).fill('Marathon van Duisburg met Wim en de rest');
   await page.getByLabel('Persoonlijke boodschap').fill('Voor iedereen die mee liep, riep, wachtte en reed. Volgend jaar opnieuw, en dan allemaal!');
+  await page.getByLabel('Datum en plaats').fill('Zondag 18 mei 2025 · Duisburg, langs de Rijn en door de binnenstad');
+  await page.getByLabel('Naam van de sporter').fill('Anna-Maria Vandenbroucke-Vanderstappen');
   await expect(page.getByTestId('past-niet')).toContainText('Je poster past niet');
   await expect(page.getByTestId('past-niet')).toContainText('de titel');
   await expect(page.getByTestId('past-niet-knop')).toBeVisible();
@@ -24,6 +26,8 @@ test('te veel tekst: melding en bestellen geblokkeerd tot het past; ingekort ver
   // Shorter texts: it fits again, with a shortened story and a notice about it.
   await page.getByLabel('Titel', { exact: true }).fill('Mijn marathon');
   await page.getByLabel('Persoonlijke boodschap').fill('Samen!');
+  await page.getByLabel('Datum en plaats').fill('Zondag 18 mei 2025');
+  await page.getByLabel('Naam van de sporter').fill('Anna');
   await page.getByLabel('Verhaal op de poster', { exact: true }).fill(`Eerste zin op de poster. ${'Een zin die wat langer is en ruimte vraagt. '.repeat(6)}`.trim());
   await expect(page.getByTestId('past-niet')).toHaveCount(0);
   await expect(page.getByTestId('ingekort')).toContainText('Het verhaal is ingekort');
@@ -48,7 +52,7 @@ test('een ontwerp dat niet past, wordt ook bij het bestellen geweigerd', async (
     const d = JSON.parse(sessionStorage.getItem('taper-ontwerp')!);
     d.config.orientation = 'liggend';
     d.config.options.font = 'klassiek';
-    Object.assign(d.config.texts, { title: 'Marathon van Duisburg met Wim en de rest', name: 'Testloper', msg: 'Voor iedereen die mee liep, riep, wachtte en reed. Volgend jaar opnieuw!' });
+    Object.assign(d.config.texts, { title: 'Marathon van Duisburg met Wim en de rest', sub: 'Zondag 18 mei 2025 · Duisburg, langs de Rijn en door de binnenstad', name: 'Anna-Maria Vandenbroucke-Vanderstappen', msg: 'Voor iedereen die mee liep, riep, wachtte en reed. Volgend jaar opnieuw, en dan allemaal!' });
     sessionStorage.setItem('taper-ontwerp', JSON.stringify(d));
   });
   await page.reload();

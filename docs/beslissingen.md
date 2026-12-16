@@ -923,8 +923,8 @@ behalve na afkortingen zoals "bv." en "St." (`lib/poster/sentences.ts`).
 Beide gebruiken dezelfde meting als de voorvertoning en het printbestand (`lib/poster/fit.ts`). De melding raadt niet aan om het
 verhaal uit te zetten: dat staat er op dat moment al niet meer op.
 
-**2026-12-16: `MIN_MAP_SHARE` staat VOORLOPIG op 40 procent. TODO (Martijn kiest).**
-Het is de laagste van de vier waarden op het vergelijkingsblad (`npx tsx scripts/poster-review.ts`, map `docs/review/fase-17/`,
+**2026-12-16: `MIN_MAP_SHARE` is 40 procent (gekozen door Martijn).**
+Vergeleken met 45, 50 en 55 procent op het vergelijkingsblad (`npx tsx scripts/poster-review.ts`, map `docs/review/fase-17/`,
 niet in Git). De route in de voorbeelden is verzonnen, met de vorm van een hoge marathonroute; het echte parcours van Duisburg staat
 niet in het project. Hoogte van de route op de voorbeeldposter (verhaal en boodschap aan), vergeleken met vóór deze fase:
 
@@ -939,6 +939,10 @@ niet in het project. Hoogte van de route op de voorbeeldposter (verhaal en boods
 Precies genoeg voor een marker op het uiterste punt. De marge tussen titel en kaart ging van 26 naar 16, onder de kaart van 14
 naar 10. De route wordt niet gedraaid: het noorden blijft boven.
 
-**Open punt:** een titel van 40 tekens in Klassiek of Strak past vaak niet, vooral liggend (5 regels in de smalle kolom). De klant
-krijgt dan de melding. Alternatief: de titel automatisch kleiner zetten zodra hij meer dan 3 regels vraagt. Niet gedaan, want
-dat staat niet in de afgesproken volgorde.
+**2026-12-16: Een titel van 4 regels of meer mag kleiner, tot 75 procent van de normale grootte (beslist door Martijn).**
+Het is de laatste stap vóór het blokkeren, na verhaal, legende en hoogteprofiel. De titel gaat per procent omlaag, niet verder dan
+nodig. Een titel met één heel lang woord werd al vroeger kleiner om dat woord niet te breken; dat staat los van deze stap.
+
+**Open punt (Martijn):** staand is een titel van 40 tekens 3 regels lang, dus daar helpt deze stap niet. In de test blijven 36 van de
+432 combinaties geblokkeerd, vrijwel allemaal staand met de langste titel. Vanaf 3 regels zouden dat er 2 zijn
+(`TITLE_SHRINK_FROM_LINES` in `lib/poster/render.ts`).

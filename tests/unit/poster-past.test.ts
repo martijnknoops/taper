@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { checkoutSchema } from '@/lib/orders/validation';
 import { fitProblem, layoutFor, shortenedNotices } from '@/lib/poster/fit';
-import { LEGEND_MIN_SIZE, MIN_MAP_SHARE, PROFILE_HEIGHT, PROFILE_MIN_HEIGHT, posterSizeMm, renderPoster } from '@/lib/poster/render';
+import { LEGEND_MIN_SIZE, MIN_MAP_SHARE, PROFILE_HEIGHT, PROFILE_MIN_HEIGHT, TITLE_MIN_SCALE, posterSizeMm, renderPoster } from '@/lib/poster/render';
 import { sentencePrefixes } from '@/lib/poster/sentences';
 import { orientationOf, type PosterConfig } from '@/lib/poster/types';
 import { FORMATS, type Format } from '@/lib/pricing';
@@ -100,7 +100,8 @@ describe('volgorde van inkorten', () => {
     const seen: number[] = [];
     for (let i = 0; i < 16; i++) {
       const l = layoutFor(landscape(i), '30x40');
-      const { story, legend, profile } = l.shortened;
+      const { story, legend, profile, title } = l.shortened;
+      expect(title).toBe(false); // one line: never smaller
       if (legend) expect(story).toBe('weg');
       if (profile) expect(legend).toBe(true);
       if (l.overflow) expect(profile).toBe(true);
@@ -138,6 +139,50 @@ describe('volgorde van inkorten', () => {
   });
 });
 
+describe('lange titel', () => {
+  const LONG = 'Marathon van Duisburg met Wim en de rest';
+  const make = (font: 'klassiek' | 'strak', orientation: 'staand' | 'liggend', msg: string, title = LONG): PosterConfig => {
+    const b = tallMarathon();
+    return { ...b, orientation, options: { ...b.options, font, profile: true }, texts: { ...b.texts, title, sub: 'Zondag 18 mei 2025', msg } };
+  };
+  const titleSize = (svg: string) => Number(svg.match(/font-size="([\d.]+)"[^>]*letter-spacing="-1"/)![1]); // only the title has this spacing
+  const normal = (font: 'klassiek' | 'strak', o: 'staand' | 'liggend') => (font === 'strak' ? 90 : 100) * (o === 'liggend' ? 0.8 : 1);
+
+  it('wordt pas kleiner als laatste stap, vanaf 4 regels, nooit onder 75 %', () => {
+    let smaller = 0;
+    for (const font of ['klassiek', 'strak'] as const)
+      for (const o of ['staand', 'liggend'] as const)
+        for (const format of ['30x40', '50x70'] as const)
+          for (let i = 0; i < 12; i++) {
+            const c = make(font, o, Array(i).fill('Samen').join('\n'));
+            const { svg, layout: l } = render(c, format);
+            const lines = layoutFor({ ...c, texts: { ...c.texts, msg: '' }, options: { ...c.options, marks: false, profile: false, showStory: false } }, format).lines.title;
+            const size = titleSize(svg);
+            expect(size).toBeGreaterThanOrEqual(normal(font, o) * TITLE_MIN_SCALE - 0.05);
+            expect(textOf(svg)).toContain(LONG);
+            if (!l.shortened.title) expect(size).toBeCloseTo(normal(font, o), 1);
+            else {
+              smaller++;
+              expect(lines).toBeGreaterThanOrEqual(4);
+              expect(l.shortened).toMatchObject({ story: 'weg', legend: true, profile: true });
+            }
+            if (l.overflow && lines >= 4) expect(size).toBeCloseTo(normal(font, o) * TITLE_MIN_SCALE, 1);
+            if (!l.overflow) expect(problems(c, format)).toEqual([]);
+          }
+    expect(smaller).toBeGreaterThan(0);
+  });
+
+  it('een titel van 40 tekens liggend in Klassiek en Strak is nu te bestellen', () => {
+    for (const font of ['klassiek', 'strak'] as const) {
+      const c = make(font, 'liggend', 'Elke meter verdiend.');
+      const plain = { ...c, texts: { ...c.texts, name: 'Testloper' }, options: { ...c.options, profile: false } };
+      const l = layoutFor(plain, '30x40');
+      expect(l.shortened.title).toBe(true);
+      expect(orderable(plain, '30x40').success).toBe(true);
+    }
+  });
+});
+
 describe('zinnen', () => {
   it('knipt alleen op het einde van een zin', () => {
     expect(sentencePrefixes('Een. Twee! Drie?')).toEqual(['Een. Twee! Drie?', 'Een. Twee!', 'Een.']);
@@ -171,9 +216,9 @@ describe('meldingen', () => {
 
   it('ingekort: de klant krijgt te zien wat er veranderde', () => {
     const b = { width: 0, height: 0, mapHeight: 0, map: { x: 0, y: 0, w: 0, h: 0 }, foot: { x: 0, y: 0, w: 0, h: 0 }, overflow: false, lines: { title: 1, sub: 1, name: 1, msg: 1 }, hasNotes: true, hasProfile: true };
-    expect(shortenedNotices({ ...b, shortened: { story: 'nee', legend: false, profile: false } })).toEqual([]);
-    expect(shortenedNotices({ ...b, shortened: { story: 'ingekort', legend: false, profile: false } })).toEqual(['Het verhaal is ingekort zodat alles op de poster past.']);
-    expect(shortenedNotices({ ...b, shortened: { story: 'weg', legend: true, profile: true } })).toHaveLength(3);
+    expect(shortenedNotices({ ...b, shortened: { story: 'nee', legend: false, profile: false, title: false } })).toEqual([]);
+    expect(shortenedNotices({ ...b, shortened: { story: 'ingekort', legend: false, profile: false, title: false } })).toEqual(['Het verhaal is ingekort zodat alles op de poster past.']);
+    expect(shortenedNotices({ ...b, shortened: { story: 'weg', legend: true, profile: true, title: true } })).toHaveLength(4);
   });
 });
 
