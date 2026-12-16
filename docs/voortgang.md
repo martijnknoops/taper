@@ -529,7 +529,7 @@ preview gebeurt zonder Mollie (nepbetalingen). Branch: `fase-12-paginas-ux-testk
 ## Fase 17: de poster past altijd, en de route wordt groter – klaar (16 december 2026)
 
 **Klaar**
-- A: vaste voettekstzone; inkorten in de volgorde verhaal (per zin), legende, hoogteprofiel, titel (vanaf 4 regels, tot 75 procent). De editor meldt wat er ingekort is. Past
+- A: vaste voettekstzone; inkorten in de volgorde verhaal (per zin), legende, hoogteprofiel, titel (vanaf 3 regels, tot 75 procent). De editor meldt wat er ingekort is. Past
   het dan nog niet, dan zegt de editor wat te lang is en is "Bestellen" geblokkeerd, ook op de server.
 - B: staande posters geven de kaart minstens `MIN_MAP_SHARE` van de hoogte (40 procent, gekozen door Martijn) en gebruiken de ruimte rond de
   route beter. Vergelijkingsblad in `docs/review/fase-17/` (niet in Git; maken met `npx tsx scripts/poster-review.ts`).
@@ -538,9 +538,8 @@ preview gebeurt zonder Mollie (nepbetalingen). Branch: `fase-12-paginas-ux-testk
 
 **Getest**
 - `npm test`: 394 groen. `npm run test:e2e`: 319 groen, 35 overgeslagen (zoals voordien). Typecheck en lint schoon.
-- Na de stap "titel kleiner": `npm test` 396 groen; van de browsertests alleen die van de editor en fase 17 opnieuw gedraaid (groen).
+- Na de stap "titel kleiner": `npm test` 396 groen en `npm run test:e2e` opnieuw volledig groen.
 - Niet getest: de echte route van Duisburg en een print op papier.
 
 **Open (Martijn)**
-- Beslissen: een lange titel ook vanaf 3 regels kleiner (`docs/beslissingen.md`, fase 17)?
 - Een testprint van een staande poster, om de kleinere legende op papier te zien.

@@ -68,7 +68,7 @@ async function main() {
       await sheet(page, path.join(OUT, `vergelijking-${format}-${name}.png`), `${format} cm staand, ${label}`, cells, 4, 480);
     }
 
-  // The longest title (40 characters) in the two wide fonts; a title of 4 lines or more may get smaller, to 75 % at least.
+  // The longest title (40 characters) in the two wide fonts; a title of 3 lines or more may get smaller, to 75 % at least.
   for (const orientation of ['staand', 'liggend'] as const) {
     const cells = (['klassiek', 'strak'] as const).flatMap((font) =>
       (['30x40', '50x70'] as const).flatMap((format) =>

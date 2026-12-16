@@ -939,10 +939,8 @@ niet in het project. Hoogte van de route op de voorbeeldposter (verhaal en boods
 Precies genoeg voor een marker op het uiterste punt. De marge tussen titel en kaart ging van 26 naar 16, onder de kaart van 14
 naar 10. De route wordt niet gedraaid: het noorden blijft boven.
 
-**2026-12-16: Een titel van 4 regels of meer mag kleiner, tot 75 procent van de normale grootte (beslist door Martijn).**
+**2026-12-16: Een titel van 3 regels of meer mag kleiner, tot 75 procent van de normale grootte (beslist door Martijn).**
 Het is de laatste stap vóór het blokkeren, na verhaal, legende en hoogteprofiel. De titel gaat per procent omlaag, niet verder dan
-nodig. Een titel met één heel lang woord werd al vroeger kleiner om dat woord niet te breken; dat staat los van deze stap.
-
-**Open punt (Martijn):** staand is een titel van 40 tekens 3 regels lang, dus daar helpt deze stap niet. In de test blijven 36 van de
-432 combinaties geblokkeerd, vrijwel allemaal staand met de langste titel. Vanaf 3 regels zouden dat er 2 zijn
-(`TITLE_SHRINK_FROM_LINES` in `lib/poster/render.ts`).
+nodig. Eerst gold dit vanaf 4 regels, maar staand is een titel van 40 tekens maar 3 regels lang: toen bleven 36 van de 432
+combinaties uit de test geblokkeerd, nu 2. Een titel met één heel lang woord werd al vroeger kleiner om dat woord niet te breken;
+dat staat los van deze stap.

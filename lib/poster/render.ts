@@ -200,7 +200,7 @@ const LEGEND_SIZE = 25;
 export const PROFILE_HEIGHT = 70;
 export const PROFILE_MIN_HEIGHT = 40;
 /** A title of this many lines or more may get smaller when nothing else helps, down to this share of the normal size. */
-export const TITLE_SHRINK_FROM_LINES = 4;
+export const TITLE_SHRINK_FROM_LINES = 3;
 export const TITLE_MIN_SCALE = 0.75;
 /** Height of the footer zone above the bottom margin. Nothing else comes here. */
 const FOOT_H = 39;
@@ -239,7 +239,7 @@ export function renderPosterSvg(cfg: PosterConfig, ro: RenderOptions): string {
 /**
  * Measures all blocks and makes them fit. Too little room (portrait: after the minimum height of the map)? Then, in this
  * order (decided by Martijn, phase 17): (1) the story loses sentences from the end, until nothing is left; (2) the legend and the notes
- * get smaller, down to LEGEND_MIN_SIZE; (3) the elevation profile gets lower, down to PROFILE_MIN_HEIGHT; (4) a title of 4 lines
+ * get smaller, down to LEGEND_MIN_SIZE; (3) the elevation profile gets lower, down to PROFILE_MIN_HEIGHT; (4) a title of 3 lines
  * or more gets smaller, down to TITLE_MIN_SCALE. Title, subtitle,
  * name, figures and message always stay complete. Still no room: `overflow`, and ordering is blocked.
  */

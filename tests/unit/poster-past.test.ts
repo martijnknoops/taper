@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { checkoutSchema } from '@/lib/orders/validation';
 import { fitProblem, layoutFor, shortenedNotices } from '@/lib/poster/fit';
-import { LEGEND_MIN_SIZE, MIN_MAP_SHARE, PROFILE_HEIGHT, PROFILE_MIN_HEIGHT, TITLE_MIN_SCALE, posterSizeMm, renderPoster } from '@/lib/poster/render';
+import { LEGEND_MIN_SIZE, MIN_MAP_SHARE, PROFILE_HEIGHT, PROFILE_MIN_HEIGHT, TITLE_MIN_SCALE, TITLE_SHRINK_FROM_LINES, posterSizeMm, renderPoster } from '@/lib/poster/render';
 import { sentencePrefixes } from '@/lib/poster/sentences';
 import { orientationOf, type PosterConfig } from '@/lib/poster/types';
 import { FORMATS, type Format } from '@/lib/pricing';
@@ -148,7 +148,7 @@ describe('lange titel', () => {
   const titleSize = (svg: string) => Number(svg.match(/font-size="([\d.]+)"[^>]*letter-spacing="-1"/)![1]); // only the title has this spacing
   const normal = (font: 'klassiek' | 'strak', o: 'staand' | 'liggend') => (font === 'strak' ? 90 : 100) * (o === 'liggend' ? 0.8 : 1);
 
-  it('wordt pas kleiner als laatste stap, vanaf 4 regels, nooit onder 75 %', () => {
+  it('wordt pas kleiner als laatste stap, vanaf 3 regels, nooit onder 75 %', () => {
     let smaller = 0;
     for (const font of ['klassiek', 'strak'] as const)
       for (const o of ['staand', 'liggend'] as const)
@@ -163,18 +163,18 @@ describe('lange titel', () => {
             if (!l.shortened.title) expect(size).toBeCloseTo(normal(font, o), 1);
             else {
               smaller++;
-              expect(lines).toBeGreaterThanOrEqual(4);
+              expect(lines).toBeGreaterThanOrEqual(TITLE_SHRINK_FROM_LINES);
               expect(l.shortened).toMatchObject({ story: 'weg', legend: true, profile: true });
             }
-            if (l.overflow && lines >= 4) expect(size).toBeCloseTo(normal(font, o) * TITLE_MIN_SCALE, 1);
+            if (l.overflow && lines >= TITLE_SHRINK_FROM_LINES) expect(size).toBeCloseTo(normal(font, o) * TITLE_MIN_SCALE, 1);
             if (!l.overflow) expect(problems(c, format)).toEqual([]);
           }
     expect(smaller).toBeGreaterThan(0);
   });
 
-  it('een titel van 40 tekens liggend in Klassiek en Strak is nu te bestellen', () => {
-    for (const font of ['klassiek', 'strak'] as const) {
-      const c = make(font, 'liggend', 'Elke meter verdiend.');
+  it('een titel van 40 tekens in Klassiek en Strak is te bestellen, met naam en boodschap', () => {
+    for (const [font, o] of [['klassiek', 'staand'], ['klassiek', 'liggend'], ['strak', 'staand'], ['strak', 'liggend']] as const) {
+      const c = make(font, o, 'Elke meter verdiend.');
       const plain = { ...c, texts: { ...c.texts, name: 'Testloper' }, options: { ...c.options, profile: false } };
       const l = layoutFor(plain, '30x40');
       expect(l.shortened.title).toBe(true);
