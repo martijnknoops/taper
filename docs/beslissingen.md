@@ -888,6 +888,17 @@ je deze schakelaar op `true`. Alternatief: een variabele in Vercel; bewust niet,
 **2026-12-16: De tabel met codes is afgesloten voor de publieke API van Supabase (Row Level Security).**
 De winkel zelf verbindt als eigenaar van de tabellen en merkt daar niets van.
 Bron: https://supabase.com/docs/guides/database/postgres/row-level-security
-**TODO (Martijn beslist):** de bestaande tabellen (bestellingen, adressen, mails) hebben die afscherming in onze migraties nog
-niet. Of ze nu van buitenaf leesbaar zijn, hangt af van de instellingen van het Supabase-project; dat is niet nagekeken.
-Voorstel: een kleine extra migratie die ze ook afsluit, vóór er echte klantgegevens in staan.
+
+**2026-12-16: Migratie `0006_fase16_rls`: alle tabellen dicht voor de publieke API van Supabase (gevraagd door Martijn).**
+Nagekeken op Supabase, alleen-lezen (`scripts/check-db-access.ts`): op 13 van de 14 tabellen stond RLS uit, en de publieke
+rollen `anon` en `authenticated` hadden er alle rechten op (lezen, wijzigen, wissen). `0006` zet RLS overal aan, zonder
+policies, en trekt die rechten in, ook voor tabellen uit latere migraties. `service_role` (geheime sleutel) blijft ongewijzigd.
+- **Rol van de winkel:** `postgres`, eigenaar van alle tabellen en met BYPASSRLS, dus RLS geldt niet voor de winkel. Rechtstreeks
+  gezien voor `DATABASE_MIGRATION_URL`. `DATABASE_URL` staat alleen in Vercel; afgeleid, want er bestaat geen andere eigen
+  loginrol in de database (enkel interne rollen van Supabase).
+- **Inloggen** gebruikt Supabase Auth (schema `auth`) en geen tabellen in `public`; `0006` raakt dat niet.
+- **Opslag:** de bucket `printbestanden` is privé en er zijn geen policies op bestanden; de winkel geeft ondertekende, tijdelijke links.
+- **Niet gedekt:** tabellen die Supabase zelf (`supabase_admin`) in `public` zou maken, houden de standaardrechten van
+  Supabase; onze rol mag die niet wijzigen. Maak tabellen dus altijd via een migratie.
+- Alternatief: de publieke API in Supabase helemaal uitzetten. Kan later nog, als extra slot.
+Bron: https://supabase.com/docs/guides/database/postgres/row-level-security

@@ -101,10 +101,10 @@ Op je Mac, in de projectmap:
    (bron: https://supabase.com/docs/guides/database/connecting-to-postgres).
 2. `npm run db:migrate:remote`. Het script toont de database (alleen de host, nooit het wachtwoord) en de migraties
    `0000_init`, `0001_fase9_instellingen`, `0002_fase11_wachtlijst_weg`, `0003_fase14_naam_en_bus`,
-   `0004_fase15_levertijd`, `0005_fase16_kortingscodes`, en vraagt "ja".
-3. Na afloop: "De database kent nu 6 van de 6 migraties." Twee keer uitvoeren kan geen kwaad: wat al gedaan is, wordt
-   overgeslagen. `0000` tot en met `0004` zijn op 16 december 2026 uitgevoerd. Fase 16 voegt `0005` toe: een nieuwe tabel
-   voor de kortingscodes en twee kolommen bij de bestellingen (bestaande bestellingen krijgen "geen code, korting 0").
+   `0004_fase15_levertijd`, `0005_fase16_kortingscodes`, `0006_fase16_rls`, en vraagt "ja".
+3. Na afloop: "De database kent nu 7 van de 7 migraties." Twee keer uitvoeren kan geen kwaad: wat al gedaan is, wordt
+   overgeslagen. `0000` tot en met `0005` zijn op 16 december 2026 uitgevoerd. **`0006` nog niet: wacht op akkoord van Martijn.**
+   `0006` sluit alle tabellen af voor de publieke API van Supabase (geen wijziging aan de gegevens).
    Uitvoeren na de push en vóór de volgende test, anders werken bestellen en
    het beheer op de preview niet.
 
@@ -145,7 +145,7 @@ eerst de webhook aan; wordt die door de login van Vercel tegengehouden (401), da
 
 ### 6. Mollie testmodus (aparte stap, vóór de soft launch)
 
-Pas na een geslaagde test met nepbetalingen. Voer eerst migratie `0005` uit (stap 3). Een testbetaling kost niets.
+Pas na een geslaagde test met nepbetalingen. Migratie `0005` is uitgevoerd (16 december 2026). Een testbetaling kost niets.
 
 1. **Bypass aanmaken:** Vercel → Project → Settings → **Deployment Protection** → "Protection Bypass for Automation" →
    een geheim aanmaken. Beschikbaar op alle abonnementen, ook Hobby
@@ -209,7 +209,8 @@ persoonlijke code € 1 voor één poster zonder lijst. Jij bevestigt elke order
   vermelding "Voorlopige prijzen" aanpassen: die staat nu vast in de site, ook als de winkel live is.
 - [ ] Testbetaling in Mollie-testmodus geslaagd ("Testkoppeling op de preview", stap 6, volledige testlijst).
 - [ ] Migratie `0005_fase16_kortingscodes` uitgevoerd op de database van productie.
-- [ ] TODO: bestaande tabellen op Supabase afsluiten voor de publieke API (Row Level Security), zie `docs/beslissingen.md`, fase 16.
+- [ ] Migratie `0006_fase16_rls` uitgevoerd (tabellen dicht voor de publieke API van Supabase). Controle, alleen-lezen:
+  `npx tsx scripts/check-db-access.ts` toont bij elke tabel `rls: true` en niets onder `anon` en `authenticated`.
 - [ ] Vraag voor de boekhouder: hoe boek je bestellingen van € 1? (btw op het betaalde bedrag of op de gewone waarde, en of er
   een factuur nodig is). De winkel maakt nu zelf geen facturen en splitst de btw niet uit: klanten krijgen een bevestiging met
   "Totaal (incl. btw)", ook bij € 1.

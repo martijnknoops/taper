@@ -36,6 +36,10 @@ const timestamps = {
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 };
 
+// Every table has .enableRLS() and no policies: closed for Supabase's public API (anon key). The app connects as the
+// owner of the tables and skips RLS. A new table needs .enableRLS() too; tests/unit/rls.test.ts checks this.
+// Docs: https://supabase.com/docs/guides/database/postgres/row-level-security , https://orm.drizzle.team/docs/rls
+
 export const orders = pgTable(
   'orders',
   {
@@ -72,7 +76,7 @@ export const orders = pgTable(
     ...timestamps,
   },
   (t) => [uniqueIndex('orders_number_idx').on(t.number), index('orders_status_idx').on(t.status), index('orders_created_idx').on(t.createdAt)],
-);
+).enableRLS();
 
 export const orderItems = pgTable('order_items', {
   id: uuid('id').primaryKey().defaultRandom(),
@@ -86,7 +90,7 @@ export const orderItems = pgTable('order_items', {
   quantity: integer('quantity').notNull().default(1),
   unitPriceCents: integer('unit_price_cents').notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-});
+}).enableRLS();
 
 export const payments = pgTable(
   'payments',
@@ -106,7 +110,7 @@ export const payments = pgTable(
     ...timestamps,
   },
   (t) => [uniqueIndex('payments_mollie_idx').on(t.molliePaymentId), index('payments_order_idx').on(t.orderId)],
-);
+).enableRLS();
 
 export const printJobs = pgTable(
   'print_jobs',
@@ -130,7 +134,7 @@ export const printJobs = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index('print_jobs_order_idx').on(t.orderId), index('print_jobs_external_idx').on(t.externalId)],
-);
+).enableRLS();
 
 export const emailLog = pgTable(
   'email_log',
@@ -153,7 +157,7 @@ export const emailLog = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [uniqueIndex('email_log_idem_idx').on(t.idempotencyKey), index('email_log_order_idx').on(t.orderId)],
-);
+).enableRLS();
 
 export const orderEvents = pgTable(
   'order_events',
@@ -173,7 +177,7 @@ export const orderEvents = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index('order_events_order_idx').on(t.orderId, t.createdAt)],
-);
+).enableRLS();
 
 export const contactRequests = pgTable('contact_requests', {
   id: uuid('id').primaryKey().defaultRandom(),
@@ -183,7 +187,7 @@ export const contactRequests = pgTable('contact_requests', {
   message: text('message').notNull().default(''),
   handledAt: timestamp('handled_at', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-});
+}).enableRLS();
 
 /**
  * Personal discount codes for testers (phase 16). The status is derived, see codeStatus() in lib/orders/discount.ts:
@@ -206,15 +210,13 @@ export const discountCodes = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [uniqueIndex('discount_codes_code_idx').on(t.code), index('discount_codes_order_idx').on(t.orderId)],
-  // No policies: closed for Supabase's public API (anon key). The app connects as the owner of the table and is not affected.
-  // Docs: https://supabase.com/docs/guides/database/postgres/row-level-security , https://orm.drizzle.team/docs/rls
 ).enableRLS();
 
 /** Atomic yearly counter for order numbers TP-2026-00001. */
 export const orderCounters = pgTable('order_counters', {
   year: integer('year').primaryKey(),
   last: integer('last').notNull().default(0),
-});
+}).enableRLS();
 
 /** Rate limiting (e.g. AI story requests per visitor per hour). Key is a salted hash, never a raw IP. */
 export const rateLimits = pgTable(
@@ -225,7 +227,7 @@ export const rateLimits = pgTable(
     count: integer('count').notNull().default(0),
   },
   (t) => [primaryKey({ columns: [t.key, t.windowStart] })],
-);
+).enableRLS();
 
 /** Cookieless, aggregated page views: only a day, a path and a count. No IP, no user agent, no id. */
 export const pageViews = pgTable(
@@ -236,7 +238,7 @@ export const pageViews = pgTable(
     count: integer('count').notNull().default(0),
   },
   (t) => [primaryKey({ columns: [t.day, t.path] })],
-);
+).enableRLS();
 
 /**
  * Operational switches that an admin may change in /beheer/instellingen (phase 9): order stop and site notice.
@@ -247,7 +249,7 @@ export const settings = pgTable('settings', {
   value: jsonb('value').notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   updatedBy: text('updated_by').notNull(),
-});
+}).enableRLS();
 
 /** Audit trail: every change of a setting (who, which, old, new, when). */
 export const settingsEvents = pgTable(
@@ -261,7 +263,7 @@ export const settingsEvents = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index('settings_events_created_idx').on(t.createdAt)],
-);
+).enableRLS();
 
 /** Mock-only: state of fake Mollie payments, so the mock behaves like an external service. */
 export const mockPayments = pgTable('mock_payments', {
@@ -277,7 +279,7 @@ export const mockPayments = pgTable('mock_payments', {
   expiresAt: timestamp('expires_at', { withTimezone: true })
     .notNull()
     .default(sql`now() + interval '15 minutes'`),
-});
+}).enableRLS();
 
 export type Order = typeof orders.$inferSelect;
 export type NewOrder = typeof orders.$inferInsert;

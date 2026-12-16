@@ -515,10 +515,13 @@ preview gebeurt zonder Mollie (nepbetalingen). Branch: `fase-12-paginas-ux-testk
 - `npm run test:e2e`: 315 groen, 35 overgeslagen (Zone 3 geparkeerd, beheer alleen op desktop), nieuw
   `tests/e2e/kortingscodes.spec.ts` op desktop en mobiel. Daarna is alleen nog de uitlijning van het datumveld in het beheer
   aangepast; de kortingstests zijn toen opnieuw gedraaid.
+- Na toevoeging van migratie `0006`: `npm test` 381 groen en `npm run test:e2e` opnieuw volledig groen. Een eerdere ronde brak af
+  door een crash van de ontwikkelserver van Next.js (beschadigde cache in `.next`); na het wissen van die map was alles groen.
 - Niet getest: echte betalingen bij Mollie, echte orders bij Gelato, en gelijktijdig gebruik van een code op Supabase zelf.
 
 **Open (Martijn)**
-- Na de push, vóór de volgende test: migratie `0005` op Supabase (met toestemming).
+- Migratie `0005` is uitgevoerd op Supabase (16 december 2026, met toestemming).
+- Migratie `0006_fase16_rls` is klaar en lokaal getest (`tests/unit/rls.test.ts`); uitvoeren op Supabase pas na akkoord.
+  Daarna op de preview: inloggen, Beheer openen, één testbestelling.
 - Testlijst in `docs/lancering.md`, "Mollie testmodus".
-- Beslissen: ook de bestaande tabellen op Supabase afsluiten voor de publieke API (`docs/beslissingen.md`, fase 16).
-- Boekhouder: hoe boek je bestellingen van € 1?
+- Boekhouder: hoe boek je bestellingen van € 1? Martijn vraagt het na; tot dan geen facturen bouwen.

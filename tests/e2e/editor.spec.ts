@@ -23,7 +23,7 @@ test('GPX: juiste afstand en tijd op de poster, bestand verlaat de browser niet'
 
   // Ask for a story too: that request may only contain computed facts.
   await page.getByRole('button', { name: 'Stel een verhaal voor' }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'cijfers' })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'standaardverhaal' })).toBeVisible();
   await expect(page.getByLabel('Verhaal op de poster', { exact: true })).toHaveValue(/10,0 km in 50:00/);
 
   const raw = fs.readFileSync(GPX, 'utf8');
