@@ -56,8 +56,8 @@ export type GiftCardSetting = z.infer<typeof giftCardSettingSchema>;
 export const SETTING_DEFAULTS = {
   bestelstop: { enabled: false, message: '' } satisfies OrderStopSetting,
   melding: { enabled: false, text: '', link: '' } satisfies NoticeSetting,
-  // 1 year: decision Martijn, 17 December 2026 (legal check is a TODO in docs/lancering.md).
-  cadeaubon: { minCents: null, maxCents: null, validMonths: 12 } as GiftCardSetting,
+  // 2 years: decision Martijn, 17 December 2026 (first 1 year; legal check is a TODO in docs/lancering.md).
+  cadeaubon: { minCents: null, maxCents: null, validMonths: 24 } as GiftCardSetting,
 };
 
 export type SettingKey = keyof typeof SETTING_DEFAULTS;

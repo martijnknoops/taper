@@ -948,7 +948,7 @@ dat staat los van deze stap.
 ## Fase 18: Cadeaubon en contactformulier
 
 **2026-12-17: Eén code per bestelling: een kortingscode of een cadeaubon.**
-Aanname uit de opdracht, te bevestigen door Martijn. Alternatief: meerdere bonnen of een bon samen met een kortingscode. Dat maakt
+Bevestigd door Martijn (17 december 2026). Alternatief: meerdere bonnen of een bon samen met een kortingscode. Dat maakt
 terugzetten na een mislukte betaling ingewikkelder.
 
 **2026-12-17: De cadeaubon is niet te koop zolang minimum en maximum leeg zijn.**
@@ -992,3 +992,7 @@ zegt wat je dan moet doen. Alleen berichten over samenwerking tellen als "lead" 
 
 **2026-12-17: In de etalage verandert niets.**
 De nieuwe teksten (cadeaupagina, vragen, voorwaarden, privacy, cookies, contact) verschijnen alleen in winkelmodus.
+
+**2026-12-17: De cadeaubon is 2 jaar geldig vanaf de aankoop (beslist door Martijn).**
+Eerst 12 maanden. De termijn is een instelling in maanden in het beheer (standaard 24); `/cadeau` en de voorwaarden lezen ze daar, dus tekst en
+bon kunnen niet verschillen. Op de PDF en in de mails staat altijd de laatste dag. Na die dag is ook het restsaldo niet meer bruikbaar.

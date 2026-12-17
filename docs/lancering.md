@@ -276,8 +276,8 @@ bestelling in het beheer; de code is dan meteen weer vrij.
 
 - [ ] TODO: Juridisch nakijken: volgens Unizo moet een cadeaubon in België minstens 2 jaar geldig zijn (bron:
   https://www.unizo.be/advies/als-klanten-goederen-uit-uw-webshop-terugsturen-mag-u-hen-dan-met-waardebons-terugbetalen). Nederland: wet die
-  2 jaar voorschrijft (Staatsblad 2021, 506); inwerkingtreding nagaan. Nu staat de geldigheid op 12 maanden (keuze Martijn). Aanpassen kan in
-  Beheer → Instellingen → Cadeaubon; dat geldt alleen voor bonnen die daarna gekocht worden.
+  2 jaar voorschrijft (Staatsblad 2021, 506); inwerkingtreding nagaan. De geldigheid staat op 24 maanden (2 jaar, keuze Martijn van
+  17 december 2026; eerst 12 maanden). Nog bevestigen dat 2 jaar voor beide landen volstaat. Aanpassen kan in Beheer → Instellingen → Cadeaubon; dat geldt alleen voor bonnen die daarna gekocht worden.
 - [ ] TODO: bedenktijd. De uitzondering voor gepersonaliseerde posters geldt misschien niet voor een cadeaubon. Laten nakijken of een koper
   14 dagen bedenktijd heeft, en hoe dat werkt als de bon al gebruikt is. De voorwaarden hebben daarvoor een gele "[in te vullen]" (artikel 13).
 - [ ] TODO privacybeleid: contactaanvragen worden in de database bewaard. Kies een bewaartermijn. Hetzelfde voor cadeaubonnen (naam en

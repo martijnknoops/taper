@@ -567,6 +567,7 @@ preview gebeurt zonder Mollie (nepbetalingen). Branch: `fase-12-paginas-ux-testk
 
 **Open (Martijn)**
 - Minimum en maximum van de cadeaubon kiezen.
-- Migratie `0007_fase18_cadeaubonnen` op Supabase: wacht op akkoord.
-- "Eén code per bestelling" bevestigen. Geldigheid en bedenktijd juridisch laten nakijken.
+- Migratie `0007_fase18_cadeaubonnen` op Supabase: Martijn gaat eerst na of preview en productie dezelfde database gebruiken en of er een
+  recente back-up is; daarna beslist hij.
+- Geldigheid (nu 2 jaar, beslist op 17 december 2026) en bedenktijd juridisch laten nakijken. "Eén code per bestelling" is bevestigd.
 - Op `/cadeau` staan van vroeger nog "Cadeauverpakking: prijs volgt" en "op een kaartje erbij"; die zijn niet gebouwd.

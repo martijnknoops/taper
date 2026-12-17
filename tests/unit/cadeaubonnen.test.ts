@@ -20,6 +20,7 @@ import {
   lastSendDate,
   looksLikeGiftCode,
   normalizeGiftCode,
+  validityText,
 } from '@/lib/gift-card';
 import { normalizeCode } from '@/lib/discount';
 import { correctGiftCard, disableGiftCard, parseCorrection, setGiftCardRecipient } from '@/lib/gift-cards/admin';
@@ -40,6 +41,7 @@ import { checkoutSchema } from '@/lib/orders/validation';
 import { demoPosterConfig } from '@/lib/poster/demo-config';
 import { NotPaidError, assertPrintable } from '@/lib/print/service';
 import { formatEuro, priceBreakdown } from '@/lib/pricing';
+import { defaultSettings } from '@/lib/settings/schema';
 import { OrderStopError, saveSetting } from '@/lib/settings/service';
 
 /** Phase 18: buying a gift card and paying with it. The amounts here are test values, not a decision. */
@@ -121,7 +123,7 @@ async function finish(orderId: string, status: 'paid' | 'failed' | 'expired' | '
 const refused = (reason: string) => expect.objectContaining({ name: 'GiftCardError', reason });
 
 beforeEach(async () => {
-  await saveSetting('cadeaubon', { minCents: MIN, maxCents: MAX, validMonths: 12 }, 'test');
+  await saveSetting('cadeaubon', { minCents: MIN, maxCents: MAX, validMonths: 24 }, 'test');
 });
 afterEach(async () => {
   vi.restoreAllMocks();
@@ -169,6 +171,11 @@ describe('regels', () => {
     expect(applyGiftCard(price, 10000)).toMatchObject({ giftCardCents: 3900, totalCents: 0 });
   });
 
+  it('standaard 2 jaar geldig, en de teksten volgen de instelling', () => {
+    expect(defaultSettings().cadeaubon.validMonths).toBe(24);
+    expect([24, 12, 18, 1].map(validityText)).toEqual(['2 jaar', '1 jaar', '18 maanden', '1 maand']);
+  });
+
   it('correctie lezen', () => {
     expect(parseCorrection('10')).toBe(1000);
     expect(parseCorrection('-5,50')).toBe(-550);
@@ -179,12 +186,12 @@ describe('regels', () => {
 
 describe('kopen', () => {
   it('zonder minimum en maximum is de bon niet te koop', async () => {
-    await saveSetting('cadeaubon', { minCents: null, maxCents: null, validMonths: 12 }, 'test');
+    await saveSetting('cadeaubon', { minCents: null, maxCents: null, validMonths: 24 }, 'test');
     await expect(createGiftCard(purchase())).rejects.toThrow('niet te koop');
-    expect((await saveSetting('cadeaubon', { minCents: 1000, maxCents: null, validMonths: 12 }, 'test')).ok).toBe(
+    expect((await saveSetting('cadeaubon', { minCents: 1000, maxCents: null, validMonths: 24 }, 'test')).ok).toBe(
       false,
     );
-    expect((await saveSetting('cadeaubon', { minCents: 5000, maxCents: 1000, validMonths: 12 }, 'test')).ok).toBe(
+    expect((await saveSetting('cadeaubon', { minCents: 5000, maxCents: 1000, validMonths: 24 }, 'test')).ok).toBe(
       false,
     );
     expect((await saveSetting('cadeaubon', { minCents: 1000, maxCents: 5000, validMonths: 0 }, 'test')).ok).toBe(false);
@@ -213,7 +220,7 @@ describe('kopen', () => {
     expect(await errors({ acceptTerms: false })).toEqual(['acceptTerms']);
     expect(await errors({ sendTo: 'ontvanger' })).toEqual(expect.arrayContaining(['recipientEmail', 'sendOn']));
     for (const bad of [dayFromNow(-1), '2099-01-01']) expect(await errors(toRecipient(bad))).toEqual(['sendOn']);
-    expect(await errors(toRecipient(lastSendDate(today, 12)))).toEqual([]);
+    expect(await errors(toRecipient(lastSendDate(today, 24)))).toEqual([]);
   });
 
   it('na de betaling: code, vervaldatum, saldo, logboek en één mail met PDF naar de koper', async () => {
@@ -227,7 +234,7 @@ describe('kopen', () => {
 
     const after = await reload(c.id);
     expect(after.code).toMatch(/^TAPER-BON-/);
-    expect(after).toMatchObject({ balanceCents: 5000, expiresOn: addMonths(today, 12), paymentStatus: 'paid' });
+    expect(after).toMatchObject({ balanceCents: 5000, expiresOn: addMonths(today, 24), paymentStatus: 'paid' });
     expect(giftCardStatus(after)).toBe('actief');
     expect((await moves(c.id)).map((m) => [m.type, m.amountCents])).toEqual([['aankoop', 5000]]);
     expect((await mailsOf(c.id)).map((m) => [m.type, m.recipient])).toEqual([['cadeaubon', 'koper@voorbeeld.test']]);
@@ -429,6 +436,19 @@ describe('gebruiken', () => {
     expect((await createOrder(checkout(c.code))).giftCardCents).toBe(Math.min(PRICE, 10000 - PRICE));
   });
 
+  it('het restsaldo blijft bruikbaar over meerdere bestellingen, tot de bon leeg is', async () => {
+    const c = await paidCard({ amountCents: 10000 });
+    const seen: number[] = [];
+    for (let i = 0; i < 3; i++) {
+      const o = await createOrder(checkout(c.code));
+      await startPayment(o.id);
+      if (o.totalCents > 0) await finish(o.id, 'paid');
+      seen.push((await reload(c.id)).balanceCents);
+    }
+    expect(seen).toEqual([10000 - PRICE, 10000 - 2 * PRICE, 0]);
+    expect((await reload(c.id)).expiresOn).toBe(addMonths(today, 24)); // using it does not change the last day
+  });
+
   it('zonder volledige dekking wordt niets "betaald" buiten Mollie om', async () => {
     const c = await paidCard({ amountCents: 2000 });
     const partly = await createOrder(checkout(c.code));
@@ -603,10 +623,10 @@ describe('beheer', () => {
 
   it('een nieuwe geldigheid geldt niet voor een aankoop die al bezig is', async () => {
     const c = await started();
-    await saveSetting('cadeaubon', { minCents: MIN, maxCents: MAX, validMonths: 24 }, 'test');
+    await saveSetting('cadeaubon', { minCents: MIN, maxCents: MAX, validMonths: 36 }, 'test');
     await setMockPaymentStatus(c.molliePaymentId!, 'paid');
     await processMolliePayment(c.molliePaymentId!);
-    expect((await reload(c.id)).expiresOn).toBe(addMonths(today, 12));
-    expect((await paidCard()).expiresOn).toBe(addMonths(today, 24));
+    expect((await reload(c.id)).expiresOn).toBe(addMonths(today, 24));
+    expect((await paidCard()).expiresOn).toBe(addMonths(today, 36));
   });
 });

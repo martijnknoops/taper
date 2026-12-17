@@ -76,3 +76,9 @@ export function amountProblem(amountCents: number, { minCents, maxCents }: GiftC
     return null;
   return `Kies een bedrag in hele euro's, van ${formatEuro(minCents)} tot ${formatEuro(maxCents)}.`;
 }
+
+/** 24 → "2 jaar", 18 → "18 maanden". Always from the setting, so the texts and the cards cannot differ. */
+export function validityText(months: number): string {
+  if (months % 12 === 0) return `${months / 12} jaar`;
+  return months === 1 ? '1 maand' : `${months} maanden`;
+}

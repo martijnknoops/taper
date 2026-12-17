@@ -3,7 +3,7 @@ import { pageMetadata } from '@/lib/page-meta';
 import Link from 'next/link';
 import { GiftCardForm } from '@/components/gift-card/GiftCardForm';
 import { OrderStopNotice } from '@/components/site/SiteNotice';
-import { addMonths, lastSendDate } from '@/lib/gift-card';
+import { addMonths, lastSendDate, validityText } from '@/lib/gift-card';
 import { brusselsDate } from '@/lib/orders/discount';
 import { PRICES, formatEuro } from '@/lib/pricing';
 import { publicSettings } from '@/lib/settings/public';
@@ -85,7 +85,8 @@ async function GiftCard() {
         <>
           <p className="muted text-sm">
             Je kiest zelf het bedrag. Ter vergelijking: een poster van 30 × 40 kost {formatEuro(PRICES.poster['30x40'])}, ingelijst{' '}
-            {formatEuro(PRICES.framed['30x40'])}. Is de poster goedkoper dan de bon, dan blijft de rest erop staan.
+            {formatEuro(PRICES.framed['30x40'])}. Is de poster goedkoper dan de bon, dan blijft de rest erop staan. De bon is{' '}
+            {validityText(cadeaubon.validMonths)} geldig vanaf de aankoop.
           </p>
           <GiftCardForm {...limits} today={today} lastSendOn={lastSendDate(today, cadeaubon.validMonths)} expiresOn={addMonths(today, cadeaubon.validMonths)} />
         </>

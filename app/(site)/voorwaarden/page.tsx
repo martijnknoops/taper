@@ -1,12 +1,15 @@
 import type { Metadata } from 'next';
 import { pageMetadata } from '@/lib/page-meta';
 import Link from 'next/link';
+import { validityText } from '@/lib/gift-card';
+import { publicSettings } from '@/lib/settings/public';
 import { isEtalage } from '@/lib/site-mode';
 import { CompanyDetails, ContactEmail, H, LegalPage, Todo } from '@/components/legal/Legal';
 
 export const metadata: Metadata = pageMetadata('/voorwaarden');
 
-export default function VoorwaardenPage() {
+export default async function VoorwaardenPage() {
+  const { cadeaubon } = await publicSettings();
   return (
     <LegalPage title="Algemene voorwaarden" updated={isEtalage() ? '10 december 2026' : '17 december 2026'}>
       <H>1. Wie we zijn</H>
@@ -82,12 +85,12 @@ export default function VoorwaardenPage() {
         <>
           <H>13. Cadeaubonnen</H>
           <p>
-            Een cadeaubon is digitaal: je krijgt hem als PDF per mail, of wij mailen hem op de dag die je kiest naar de ontvanger. De bon is geldig tot en
-            met de datum die erop staat. <Todo>minimale geldigheidsduur voor België en Nederland laten nakijken</Todo>
+            Een cadeaubon is digitaal: je krijgt hem als PDF per mail, of wij mailen hem op de dag die je kiest naar de ontvanger. De bon is{' '}
+            {validityText(cadeaubon.validMonths)} geldig vanaf de aankoop; de laatste dag staat op de bon. <Todo>geldigheidsduur voor België en Nederland laten nakijken</Todo>
           </p>
           <p>
             Je gebruikt de code bij het bestellen op taper.be, voor één of meer bestellingen. Kost je bestelling minder dan het saldo, dan blijft de rest op
-            de bon staan. Kost ze meer, dan betaal je het verschil. Per bestelling kan je één code gebruiken: een cadeaubon of een kortingscode. Wie de code
+            de bon staan tot de laatste dag. Kost ze meer, dan betaal je het verschil. Per bestelling kan je één code gebruiken: een cadeaubon of een kortingscode. Wie de code
             heeft, kan de bon gebruiken.
           </p>
           <p>
