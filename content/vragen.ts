@@ -12,7 +12,7 @@ export interface Faq {
   answer: AnswerPart[];
 }
 
-export const FAQ: Faq[] = [
+const QUESTIONS: Faq[] = [
   {
     question: 'Hoe werkt het?',
     answer: ['Je uploadt je route, kiest een stijl, leest het voorgestelde verhaal na en past aan wat je wil. Na je akkoord en betaling printen en versturen wij de poster.'],
@@ -59,12 +59,23 @@ export const FAQ: Faq[] = [
   {
     question: 'Kan ik een poster cadeau geven zonder de route te hebben?',
     answer: [
-      'Vraag de sporter om het bestand, of wacht op de cadeaubon die binnenkort komt. Meer uitleg op de ',
+      'Vraag de sporter om het bestand, of geef een cadeaubon: dan maakt de sporter de poster zelf, met de eigen route. De code van de bon vul je in bij het bestellen. Wat je niet gebruikt, blijft op de bon staan tot de vervaldatum. Een cadeaubon kopen doe je op de ',
       { href: '/cadeau', text: 'cadeaupagina' },
       '.',
     ],
   },
 ];
+
+/** In the showcase (SITE_MODE=etalage) nothing is sold, so there the gift card is still to come. */
+const SHOWCASE_GIFT_ANSWER: AnswerPart[] = [
+  'Vraag de sporter om het bestand, of wacht op de cadeaubon die binnenkort komt. Meer uitleg op de ',
+  { href: '/cadeau', text: 'cadeaupagina' },
+  '.',
+];
+
+export function faq(etalage: boolean): Faq[] {
+  return etalage ? QUESTIONS.map((q, i) => (i === QUESTIONS.length - 1 ? { ...q, answer: SHOWCASE_GIFT_ANSWER } : q)) : QUESTIONS;
+}
 
 /** The answer as plain text, exactly as it reads on the page. */
 export function answerText(answer: AnswerPart[]): string {

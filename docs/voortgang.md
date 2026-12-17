@@ -543,3 +543,30 @@ preview gebeurt zonder Mollie (nepbetalingen). Branch: `fase-12-paginas-ux-testk
 
 **Open (Martijn)**
 - Een testprint van een staande poster, om de kleinere legende op papier te zien.
+
+## Fase 18: cadeaubon en contactformulier – klaar (17 december 2026)
+
+**Klaar**
+- Kopen op `/cadeau`: bedrag, boodschap, naar de koper of op een gekozen dag rechtstreeks naar de ontvanger (tot 3 maanden vooruit). Na de
+  betaling: code `TAPER-BON-…`, PDF (A5) en mails. Bij een mislukte betaling geen code, en opnieuw betalen kan.
+- Gebruiken in het vak "Kortingscode of cadeaubon": de rest blijft op de bon, het verschil gaat via Mollie. Dekt de bon alles, dan is de
+  bestelling meteen betaald. Bij mislukken, verlopen, annuleren of terugbetalen gaat het bedrag terug op de bon.
+- Beheer → Cadeaubonnen: overzicht, logboek, PDF, mail opnieuw sturen, adres van de ontvanger wijzigen, saldo corrigeren, uitschakelen, en
+  geplande mails nu versturen. Minimum, maximum en geldigheid in Beheer → Instellingen.
+- Dagelijkse taak op Vercel voor geplande bonnen (`vercel.json`, `CRON_SECRET`).
+- Contactformulier voor iedereen op `/contact`, met onderwerp en bestelnummer, Reply-To naar de afzender en een kopie voor de afzender.
+- `docs/lancering.md`: stappen voor Resend, vragen voor de boekhouder, juridische punten, testlijst voor de preview.
+- In de etalage verandert niets.
+
+**Getest**
+- `npm test`: 442 groen. Typecheck, lint en productiebuild slagen.
+- `npm run test:e2e`: 336 groen, 35 overgeslagen, 1 fout: de detailpagina van een bon was op een gsm te breed. Dat is opgelost; daarna zijn alleen
+  de browsertests voor cadeaubon en contact herhaald (18 groen, desktop en mobiel), niet de volledige set.
+- Niet getest: echte mails, echte of Mollie-testbetalingen, de dagelijkse taak op Vercel, en twee klanten tegelijk op de echte database.
+  De lokale database verwerkt alles na elkaar; daar houdt de test met 6 bestellingen tegelijk stand.
+
+**Open (Martijn)**
+- Minimum en maximum van de cadeaubon kiezen.
+- Migratie `0007_fase18_cadeaubonnen` op Supabase: wacht op akkoord.
+- "Eén code per bestelling" bevestigen. Geldigheid en bedenktijd juridisch laten nakijken.
+- Op `/cadeau` staan van vroeger nog "Cadeauverpakking: prijs volgt" en "op een kaartje erbij"; die zijn niet gebouwd.

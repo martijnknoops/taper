@@ -54,7 +54,10 @@ export async function codeProblem(input: string, db?: DbOrTx): Promise<DiscountR
   return s === 'ongebruikt' ? null : REASON[s];
 }
 
-const MAX_WRONG_PER_HOUR = 10;
+/** Limit on wrong codes per visitor, shared with the gift cards (lib/gift-cards/ledger.ts). */
+export const CODE_BUCKET = 'kortingscode';
+export const MAX_WRONG_PER_HOUR = 10;
+export const TOO_MANY_WRONG = 'Te veel foute codes. Probeer het over een uur opnieuw, of bestel zonder code.';
 /** A wrong guess. A valid code with a frame, or one that still waits for a payment, is not a guess. */
 const WRONG: DiscountReason[] = ['onbekend', 'verlopen', 'gebruikt', 'uitgeschakeld'];
 
@@ -63,9 +66,9 @@ const WRONG: DiscountReason[] = ['onbekend', 'verlopen', 'gebruikt', 'uitgeschak
  * Returns the message to show, or null when the code works for this poster. Every check by a visitor goes through here.
  */
 export async function checkCodeForVisitor(input: string, frame: ProductChoice['frame'], subject: string): Promise<string | null> {
-  if (!(await rateLimit('kortingscode', subject, MAX_WRONG_PER_HOUR, 3600)).ok) return 'Te veel foute codes. Probeer het over een uur opnieuw, of bestel zonder kortingscode.';
+  if (!(await rateLimit(CODE_BUCKET, subject, MAX_WRONG_PER_HOUR, 3600)).ok) return TOO_MANY_WRONG;
   const problem = await codeProblem(input);
-  if (!problem || !WRONG.includes(problem)) await refundRateLimit('kortingscode', subject, 3600);
+  if (!problem || !WRONG.includes(problem)) await refundRateLimit(CODE_BUCKET, subject, 3600);
   const reason = problem ?? productProblem({ frame });
   return reason ? DISCOUNT_MESSAGES[reason] : null;
 }
@@ -133,9 +136,10 @@ export async function syncCodeWithOrder(tx: DbOrTx, order: Pick<Order, 'id' | 'd
 
 // ---------- /beheer ----------
 
-export function randomCode(): string {
+/** "TAPER-7KQ4-M9XD", or "TAPER-BON-7KQ4-M9XD" for a gift card. */
+export function randomCode(prefix = 'TAPER'): string {
   const part = () => Array.from({ length: 4 }, () => CODE_ALPHABET[randomInt(CODE_ALPHABET.length)]).join('');
-  return `TAPER-${part()}-${part()}`;
+  return `${prefix}-${part()}-${part()}`;
 }
 
 export async function createCode(label: string, expiresOn: string, createdBy: string): Promise<DiscountCode> {

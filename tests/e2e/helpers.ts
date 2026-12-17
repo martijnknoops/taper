@@ -11,6 +11,7 @@ export interface OutboxMail {
   html: string;
   text: string;
   type: string;
+  replyTo?: string;
 }
 
 /** Mails the app "sent" in mock mode (oldest first). */

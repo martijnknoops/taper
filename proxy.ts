@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
-import { ORDER_COOKIE_MAX_AGE, isOrderNumber, orderCookieName } from '@/lib/orders/access';
+import { ORDER_COOKIE_MAX_AGE, giftCardCookieName, isOrderNumber, orderCookieName } from '@/lib/orders/access';
 import { env } from '@/lib/env';
 import { indexingAllowed } from '@/lib/seo';
 import { isBlockedInEtalage, isEtalage } from '@/lib/site-mode';
@@ -10,7 +10,7 @@ import { isBlockedInEtalage, isEtalage } from '@/lib/site-mode';
  * - /beheer: keeps the Supabase login session fresh. It does NOT decide who gets access: every page, action and route
  *   in /beheer checks that on the server.
  * - /bestelling/<number>?t=...: moves the customer's access code from the URL into an httpOnly cookie for that page only,
- *   then redirects to the clean URL. So the code never reaches browser history, referrers or analytics tags (phase 9).
+ *   then redirects to the clean URL. The same for /cadeaubon/<id>?t=... (phase 18). So the code never reaches browser history, referrers or analytics tags (phase 9).
  * - Showcase (SITE_MODE=etalage, phase 10): shop, order, admin, dev and API paths are a 404, and so is
  *   every server action request. The routes themselves refuse as well (lib/site-mode.ts).
  * - /wachtlijst and everything below it (removed in phase 11): permanent redirect (308) to the homepage, in every mode.
@@ -31,7 +31,7 @@ export async function proxy(request: NextRequest) {
   }
   // Fake payments: never on a Vercel production deployment (lib/env.ts, mockCheckoutAllowed). The pages refuse too.
   if ((path === '/dev' || path.startsWith('/dev/')) && !e.mockCheckoutAllowed) return notFound(request);
-  if (path.startsWith('/bestelling/')) return orderAccess(request);
+  if (path.startsWith('/bestelling/') || path.startsWith('/cadeaubon/')) return customerAccess(request);
   if (path.startsWith('/beheer')) return refreshSupabaseSession(request);
   return NextResponse.next();
 }
@@ -47,11 +47,14 @@ function notFound(request: NextRequest) {
   return NextResponse.rewrite(new URL('/__niet-gevonden', request.url));
 }
 
-function orderAccess(request: NextRequest) {
+const GIFT_CARD_ID = /^[0-9a-f-]{36}$/;
+
+function customerAccess(request: NextRequest) {
   const url = request.nextUrl;
   const token = url.searchParams.get('t');
-  const number = url.pathname.split('/')[2] ?? '';
-  if (token === null || !isOrderNumber(number)) return NextResponse.next();
+  const [, page, key = ''] = url.pathname.split('/');
+  const giftCard = page === 'cadeaubon';
+  if (token === null || !(giftCard ? GIFT_CARD_ID.test(key) : isOrderNumber(key))) return NextResponse.next();
   // Client-side (RSC) navigations get no redirect: the page can still read ?t=, and the cookie is set for next time.
   const isRsc = request.headers.get('rsc') === '1' || url.searchParams.has('_rsc');
   let response: NextResponse;
@@ -62,11 +65,11 @@ function orderAccess(request: NextRequest) {
     response = NextResponse.redirect(clean, 303);
   }
   if (token && token.length <= 100) {
-    response.cookies.set(orderCookieName(number), token, {
+    response.cookies.set(giftCard ? giftCardCookieName(key) : orderCookieName(key), token, {
       httpOnly: true,
       sameSite: 'lax',
       secure: url.protocol === 'https:',
-      path: `/bestelling/${number}`,
+      path: `/${page}/${key}`,
       maxAge: ORDER_COOKIE_MAX_AGE,
     });
   }

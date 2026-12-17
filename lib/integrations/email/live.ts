@@ -4,6 +4,7 @@ import type { EmailProvider, OutgoingEmail } from './types';
 /**
  * Resend. Docs: https://resend.com/docs/api-reference/emails/send-email
  * Idempotency: https://resend.com/docs/dashboard/emails/idempotency-keys
+ * Attachments: https://resend.com/docs/dashboard/emails/attachments (a mail is at most 40 MB, attachments included)
  */
 export function createResendEmail(apiKey: string, from: string, defaultReplyTo: string): EmailProvider {
   const resend = new Resend(apiKey);
@@ -18,6 +19,7 @@ export function createResendEmail(apiKey: string, from: string, defaultReplyTo: 
           html: mail.html,
           text: mail.text,
           replyTo: mail.replyTo ?? defaultReplyTo,
+          ...(mail.attachments ? { attachments: mail.attachments.map((a) => ({ filename: a.filename, content: Buffer.from(a.content), contentType: a.contentType })) } : {}),
         },
         { idempotencyKey: mail.idempotencyKey },
       );

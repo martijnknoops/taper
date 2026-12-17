@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import {
   boolean,
+  check,
   date,
   index,
   integer,
@@ -12,6 +13,7 @@ import {
   uuid,
   primaryKey,
 } from 'drizzle-orm/pg-core';
+import type { ContactSubject } from '@/lib/contact/subjects';
 import type { DeliveryEstimate } from '@/lib/delivery';
 import type { OrderStatus } from '@/lib/orders/status';
 import type { PosterConfig } from '@/lib/poster/types';
@@ -61,9 +63,12 @@ export const orders = pgTable(
     giftWrap: boolean('gift_wrap').notNull().default(false),
     subtotalCents: integer('subtotal_cents').notNull(),
     shippingCents: integer('shipping_cents').notNull().default(0),
-    /** Discount code of this order (phase 16). subtotal_cents stays the full price; total = subtotal + shipping - discount. */
+    /** Discount code of this order (phase 16). subtotal_cents stays the full price; total = subtotal + shipping - discount - gift card. */
     discountCode: text('discount_code'),
     discountCents: integer('discount_cents').notNull().default(0),
+    /** Gift card used for this order (phase 18) and how much of it. total_cents is what is left for Mollie (0 = fully paid by the card). */
+    giftCardCode: text('gift_card_code'),
+    giftCardCents: integer('gift_card_cents').notNull().default(0),
     totalCents: integer('total_cents').notNull(),
     currency: text('currency').notNull().default('EUR'),
     printFileKey: text('print_file_key'),
@@ -142,6 +147,7 @@ export const emailLog = pgTable(
     id: uuid('id').primaryKey().defaultRandom(),
     orderId: uuid('order_id').references(() => orders.id, { onDelete: 'set null' }),
     contactRequestId: uuid('contact_request_id').references(() => contactRequests.id, { onDelete: 'set null' }),
+    giftCardId: uuid('gift_card_id').references(() => giftCards.id, { onDelete: 'set null' }),
     type: text('type').notNull(),
     recipient: text('recipient').notNull(),
     subject: text('subject').notNull(),
@@ -156,7 +162,7 @@ export const emailLog = pgTable(
     previewText: text('preview_text'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [uniqueIndex('email_log_idem_idx').on(t.idempotencyKey), index('email_log_order_idx').on(t.orderId)],
+  (t) => [uniqueIndex('email_log_idem_idx').on(t.idempotencyKey), index('email_log_order_idx').on(t.orderId), index('email_log_gift_card_idx').on(t.giftCardId)],
 ).enableRLS();
 
 export const orderEvents = pgTable(
@@ -182,9 +188,14 @@ export const orderEvents = pgTable(
 export const contactRequests = pgTable('contact_requests', {
   id: uuid('id').primaryKey().defaultRandom(),
   name: text('name').notNull(),
+  /** Race or club, only with the subject "samenwerking" ('' = none). */
   organisation: text('organisation').notNull(),
   email: text('email').notNull(),
   message: text('message').notNull().default(''),
+  /** Phase 18. Requests from before that all came from the form for races and clubs: hence the default. */
+  subject: text('subject').$type<ContactSubject>().notNull().default('samenwerking'),
+  /** As typed by the visitor, not checked. */
+  orderNumber: text('order_number'),
   handledAt: timestamp('handled_at', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 }).enableRLS();
@@ -210,6 +221,71 @@ export const discountCodes = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [uniqueIndex('discount_codes_code_idx').on(t.code), index('discount_codes_order_idx').on(t.orderId)],
+).enableRLS();
+
+/**
+ * Gift cards (phase 18). A row is made when the buyer starts to pay; `code`, `expires_on` and the balance only come after
+ * the payment (lib/gift-cards/purchase.ts). `balance_cents` is the balance now, and every change of it is written to
+ * gift_card_moves in the same transaction, so balance = sum of the moves.
+ */
+export const giftCards = pgTable(
+  'gift_cards',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    /** Random secret so the buyer can see the status page and pay again without login. */
+    accessToken: text('access_token').notNull(),
+    amountCents: integer('amount_cents').notNull(),
+    buyerName: text('buyer_name').notNull(),
+    buyerEmail: text('buyer_email').notNull(),
+    recipientName: text('recipient_name').notNull(),
+    message: text('message'),
+    /** Who gets the mail with the card: koper | ontvanger. Only with ontvanger: recipient_email and send_on (Belgian date). */
+    sendTo: text('send_to').$type<'koper' | 'ontvanger'>().notNull(),
+    recipientEmail: text('recipient_email'),
+    sendOn: date('send_on'),
+    /** Validity in months as shown to the buyer, so a later change of the setting does not touch this card. */
+    validMonths: integer('valid_months').notNull(),
+    /** Latest Mollie payment. Paying again is only possible after the previous one ended, so one is enough. */
+    molliePaymentId: text('mollie_payment_id'),
+    paymentStatus: text('payment_status').notNull().default('open'),
+    paymentAttempts: integer('payment_attempts').notNull().default(0),
+    paidAt: timestamp('paid_at', { withTimezone: true }),
+    /** TAPER-BON-XXXX-XXXX; null = not paid. */
+    code: text('code'),
+    /** Last day the card works (Belgian date). */
+    expiresOn: date('expires_on'),
+    balanceCents: integer('balance_cents').notNull().default(0),
+    /** When the mail with the card went out. */
+    sentAt: timestamp('sent_at', { withTimezone: true }),
+    disabledAt: timestamp('disabled_at', { withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex('gift_cards_code_idx').on(t.code),
+    uniqueIndex('gift_cards_mollie_idx').on(t.molliePaymentId),
+    index('gift_cards_created_idx').on(t.createdAt),
+    // Last line of defence: whatever the code does, a card can never be used for more than its balance.
+    check('gift_cards_balance_check', sql`${t.balanceCents} >= 0`),
+  ],
+).enableRLS();
+
+/** Every change of a gift card balance. Rows are only added, never changed. */
+export const giftCardMoves = pgTable(
+  'gift_card_moves',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    giftCardId: uuid('gift_card_id')
+      .notNull()
+      .references(() => giftCards.id, { onDelete: 'restrict' }),
+    type: text('type').$type<'aankoop' | 'gebruik' | 'vrijgave' | 'correctie'>().notNull(),
+    /** Positive = balance up, negative = balance down. */
+    amountCents: integer('amount_cents').notNull(),
+    orderId: uuid('order_id').references(() => orders.id, { onDelete: 'set null' }),
+    actor: text('actor').notNull(),
+    reason: text('reason'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('gift_card_moves_card_idx').on(t.giftCardId, t.createdAt), index('gift_card_moves_order_idx').on(t.orderId)],
 ).enableRLS();
 
 /** Atomic yearly counter for order numbers TP-2026-00001. */
@@ -241,8 +317,8 @@ export const pageViews = pgTable(
 ).enableRLS();
 
 /**
- * Operational switches that an admin may change in /beheer/instellingen (phase 9): order stop and site notice.
- * Never amounts, *_MODE switches, keys or anything that puts scripts on the site.
+ * What an admin may change in /beheer/instellingen (phase 9): order stop, site notice and (phase 18) the limits of the
+ * gift card. Never prices, *_MODE switches, keys or anything that puts scripts on the site.
  */
 export const settings = pgTable('settings', {
   key: text('key').primaryKey(),
@@ -290,4 +366,6 @@ export type EmailLogRow = typeof emailLog.$inferSelect;
 export type OrderEvent = typeof orderEvents.$inferSelect;
 export type ContactRequest = typeof contactRequests.$inferSelect;
 export type DiscountCode = typeof discountCodes.$inferSelect;
+export type GiftCard = typeof giftCards.$inferSelect;
+export type GiftCardMove = typeof giftCardMoves.$inferSelect;
 export type SettingsEvent = typeof settingsEvents.$inferSelect;

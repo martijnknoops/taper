@@ -70,6 +70,17 @@ describe('op een database zoals Supabase (rollen en standaardrechten nagebouwd)'
     await db.exec('set role winkel; drop table later');
   });
 
+  it('0007 (cadeaubonnen): de nieuwe tabellen zijn meteen dicht voor de publieke rollen', async () => {
+    await db.exec('set role winkel');
+    await run(db, '0007_fase18_cadeaubonnen');
+    for (const role of ['anon', 'authenticated']) {
+      await db.exec(`set role ${role}`);
+      for (const t of ['gift_cards', 'gift_card_moves']) await expect(db.query(`select * from ${t}`), `${role} ${t}`).rejects.toThrow(/permission denied/);
+    }
+    await db.exec('set role winkel');
+    expect((await db.query('select * from gift_cards')).rows).toHaveLength(0);
+  });
+
   it('twee keer uitvoeren kan geen kwaad', async () => {
     await db.exec('set role winkel');
     await run(db, '0006_fase16_rls');
@@ -81,7 +92,7 @@ describe('de winkel met een rol zonder superuser', () => {
     const r = await (await getDb()).execute(sql`
       select relname, relrowsecurity as rls, relforcerowsecurity as force, (select count(*)::int from pg_policy where polrelid = c.oid) as policies
       from pg_class c where relnamespace = 'public'::regnamespace and relkind = 'r'`);
-    expect(r.rows).toHaveLength(14);
+    expect(r.rows).toHaveLength(16);
     for (const t of r.rows) expect(t).toMatchObject({ rls: true, force: false, policies: 0 });
   });
 

@@ -944,3 +944,51 @@ Het is de laatste stap vóór het blokkeren, na verhaal, legende en hoogteprofie
 nodig. Eerst gold dit vanaf 4 regels, maar staand is een titel van 40 tekens maar 3 regels lang: toen bleven 36 van de 432
 combinaties uit de test geblokkeerd, nu 2. Een titel met één heel lang woord werd al vroeger kleiner om dat woord niet te breken;
 dat staat los van deze stap.
+
+## Fase 18: Cadeaubon en contactformulier
+
+**2026-12-17: Eén code per bestelling: een kortingscode of een cadeaubon.**
+Aanname uit de opdracht, te bevestigen door Martijn. Alternatief: meerdere bonnen of een bon samen met een kortingscode. Dat maakt
+terugzetten na een mislukte betaling ingewikkelder.
+
+**2026-12-17: De cadeaubon is niet te koop zolang minimum en maximum leeg zijn.**
+Martijn kiest de bedragen (Beheer → Instellingen). Alleen hele euro's. De grens van € 10.000 en 120 maanden vangt enkel tikfouten op. De
+browsertests gebruiken eigen testbedragen.
+
+**2026-12-17: Een bon kan hoogstens 3 maanden vooruit gepland worden, en nooit voorbij de vervaldatum.**
+Genoeg voor een verjaardag of een wedstrijd, en de ontvanger houdt genoeg tijd over: de geldigheid telt vanaf de aankoop, niet vanaf de
+ontvangst. Aan te passen met `MAX_SCHEDULE_MONTHS` in `lib/gift-card.ts`.
+
+**2026-12-17: Saldo plus logboek, altijd samen gewijzigd.**
+`gift_cards.balance_cents` is het saldo, `gift_card_moves` elke beweging (aankoop, gebruik, vrijgave, correctie). Eén voorwaardelijke update
+beslist of er genoeg saldo is, en de database weigert een saldo onder nul. Het bedrag gaat van de bon zodra de bestelling gemaakt wordt en
+komt terug als de betaling mislukt, verloopt of geannuleerd wordt. Ook als Martijn een betaalde bestelling annuleert of op terugbetaald zet:
+het Mollie-deel betaalt hij zelf terug, het deel van de bon komt vanzelf terug.
+
+**2026-12-17: Dekt de bon alles, dan wordt de bestelling betaald zonder Mollie.**
+Uitzondering op "alleen betaald na een Mollie-webhook", gevraagd in de opdracht. Ze kan alleen als het totaal € 0 is én de bon het bedrag
+echt vasthoudt; dat wordt in dezelfde databasestap gecontroleerd, en nog eens voor er iets naar de drukker gaat.
+
+**2026-12-17: Geplande mails via een dagelijkse taak van Vercel (Cron), om 6 uur UTC.**
+Op het Hobby-plan mag een taak hoogstens één keer per dag, op een moment binnen het gekozen uur; ze draait alleen op productie, wordt niet
+herhaald na een fout en kan soms twee keer lopen. Daarom neemt de taak telkens alles wat nog openstaat en vertrekt elke mail maar één keer.
+We beloven de dag, geen uur. Op een preview is er een knop in het beheer. Een bon voor vandaag vertrekt meteen na de betaling.
+Bronnen: https://vercel.com/docs/cron-jobs/usage-and-pricing en https://vercel.com/docs/cron-jobs/manage-cron-jobs.
+
+**2026-12-17: Een mislukte mail met een bon wordt niet automatisch opnieuw geprobeerd.**
+Zoals bij alle andere mails: ze staat als fout in het beheer, met een knop. Zo krijgt niemand dezelfde bon twee keer.
+
+**2026-12-17: De code staat alleen in de mail, niet op de pagina na het betalen.**
+Wie de code heeft, kan de bon gebruiken. Gaat de bon rechtstreeks naar de ontvanger, dan krijgt ook de koper de code niet te zien.
+
+**2026-12-17: Foute bonnen en foute kortingscodes tellen samen voor dezelfde limiet (10 per uur per bezoeker).**
+
+**2026-12-17: In het beheer kan het adres van de ontvanger aangepast worden (niet gevraagd in de opdracht).**
+Een tikfout in dat adres is de meest waarschijnlijke vraag van een koper; zonder deze knop zou de bon naar een vreemde gaan.
+
+**2026-12-17: Het contactformulier stuurt een kopie naar het ingevulde adres.**
+Gevraagd in de opdracht. Iemand kan zo een vreemd adres invullen; de honeypot en de limiet van 5 berichten per uur beperken dat, en de mail
+zegt wat je dan moet doen. Alleen berichten over samenwerking tellen als "lead" in de statistieken.
+
+**2026-12-17: In de etalage verandert niets.**
+De nieuwe teksten (cadeaupagina, vragen, voorwaarden, privacy, cookies, contact) verschijnen alleen in winkelmodus.

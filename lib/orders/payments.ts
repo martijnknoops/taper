@@ -4,6 +4,7 @@ import { getDb } from '@/db/client';
 import { orders, payments } from '@/db/schema';
 import { payments as paymentProvider } from '@/lib/integrations/payments';
 import { fromMollieAmount } from '@/lib/pricing';
+import { processGiftCardPayment } from '@/lib/gift-cards/purchase';
 import { logEvent } from './service';
 import { MOLLIE_ACTOR } from './status';
 import { transition } from './transition';
@@ -21,7 +22,7 @@ export async function processMolliePayment(molliePaymentId: string): Promise<{ o
   if (!/^tr_[A-Za-z0-9_]{1,64}$/.test(molliePaymentId)) return { outcome: 'onbekend' };
   const db = await getDb();
   const [ours] = await db.select().from(payments).where(eq(payments.molliePaymentId, molliePaymentId));
-  if (!ours) return { outcome: 'onbekend' };
+  if (!ours) return processGiftCardPayment(molliePaymentId); // a gift card being bought, or unknown (phase 18)
   const remote = await paymentProvider().getPayment(molliePaymentId);
   if (!remote) return { outcome: 'onbekend' };
 

@@ -15,6 +15,7 @@ import { StatusPill } from '@/components/admin/StatusPill';
 import { AdminForm } from '@/components/admin/AdminForm';
 import { PrintPanel } from '@/components/admin/PrintPanel';
 import { addNoteAction, cancelOrderAction, changeStatusAction, resendMailAction, setTrackingAction } from '@/app/beheer/actions';
+import { findGiftCard } from '@/lib/gift-cards/ledger';
 import { canPayAgain } from '@/lib/orders/checkout';
 import { fullName, streetLine } from '@/lib/orders/address';
 import type { Address } from '@/db/schema';
@@ -40,6 +41,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
   const targets = allowedTargets(o.status, 'admin').filter((s) => s !== 'geannuleerd');
   const canCancel = allowedTargets(o.status, 'admin').includes('geannuleerd');
   const provider = paymentProvider();
+  const giftCard = o.giftCardCode ? await findGiftCard(o.giftCardCode) : null;
 
   const mailTypes = [
     isPaidStatus(o.status) || (['geannuleerd', 'terugbetaald'].includes(o.status) && payments.some((p) => p.status === 'paid')) ? 'bestelbevestiging' : null,
@@ -64,6 +66,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
         <h1 className="text-[32px]">{o.number}</h1>
         <StatusPill status={o.status} />
         {o.discountCode && <span className="pill">Kortingscode{tester ? `: ${tester}` : ''}</span>}
+        {o.giftCardCode && <span className="pill">Cadeaubon</span>}
         <span className="muted text-sm">aangemaakt {fmt.format(o.createdAt)}</span>
       </div>
 
@@ -134,8 +137,16 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
                         <td className="text-right">{formatEuro(-o.discountCents)}</td>
                       </tr>
                     )}
+                    {giftCard && (
+                      <tr data-testid="betaald-met-bon">
+                        <td>
+                          Cadeaubon <Link href={`/beheer/cadeaubonnen/${giftCard.id}`}>{giftCard.code}</Link> (saldo nu {formatEuro(giftCard.balanceCents)})
+                        </td>
+                        <td className="text-right">{formatEuro(-o.giftCardCents)}</td>
+                      </tr>
+                    )}
                     <tr>
-                      <td className="font-bold">Totaal (opgeslagen)</td>
+                      <td className="font-bold">{giftCard ? 'Via Mollie (opgeslagen)' : 'Totaal (opgeslagen)'}</td>
                       <td className="text-right font-bold">{formatEuro(o.totalCents)}</td>
                     </tr>
                   </tbody>
@@ -174,9 +185,9 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
                 </tbody>
               </table>
             ) : (
-              <p className="muted m-0">Nog geen betaling.</p>
+              <p className="muted m-0">{o.giftCardCode && o.totalCents === 0 ? 'Geen: de cadeaubon dekt het hele bedrag.' : 'Nog geen betaling.'}</p>
             )}
-            <p className="muted mb-0 mt-3 text-sm">Terugbetalen gebeurt in het Mollie-dashboard. Zet daarna hier de status op &ldquo;Terugbetaald&rdquo;.</p>
+            <p className="muted mb-0 mt-3 text-sm">Terugbetalen gebeurt in het Mollie-dashboard. Zet daarna hier de status op &ldquo;Terugbetaald&rdquo;.{o.giftCardCode && ' Het deel van de cadeaubon komt bij annuleren of terugbetalen vanzelf weer op de bon: betaal alleen het Mollie-bedrag terug.'}</p>
           </section>
 
           <PrintPanel order={o} jobs={printJobs} />
@@ -225,7 +236,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
             ) : (
               <p className="muted m-0">Vanuit deze status kan je niets manueel kiezen.</p>
             )}
-            <p className="muted mb-0 mt-2 text-[13px]">Betaald zetten kan alleen via Mollie, nooit manueel.</p>
+            <p className="muted mb-0 mt-2 text-[13px]">Betaald zetten kan alleen via Mollie of een cadeaubon, nooit manueel.</p>
           </section>
 
           {canCancel && (

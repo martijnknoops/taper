@@ -30,7 +30,8 @@ export async function claimPurchaseEvent(orderId: string, enabled = trackingEnab
     .select({ format: orderItems.format, paper: orderItems.paper, frame: orderItems.frame, unitPriceCents: orderItems.unitPriceCents, quantity: orderItems.quantity })
     .from(orderItems)
     .where(eq(orderItems.orderId, orderId));
-  // With a discount code: the amount really paid (always one poster). The code itself is not sent.
+  // With a discount code: the amount really paid (always one poster). The code itself is not sent. A gift card does not
+  // lower the value: the poster was sold for its price, and buying the card itself is not counted as a purchase.
   const { discountCents, ...order } = claimed;
   const paid = (cents: number) => Math.max(0, cents - discountCents);
   return { ...order, subtotalCents: paid(order.subtotalCents), items: items.map((i) => ({ ...i, unitPriceCents: paid(i.unitPriceCents) })) };

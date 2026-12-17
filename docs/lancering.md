@@ -101,10 +101,12 @@ Op je Mac, in de projectmap:
    (bron: https://supabase.com/docs/guides/database/connecting-to-postgres).
 2. `npm run db:migrate:remote`. Het script toont de database (alleen de host, nooit het wachtwoord) en de migraties
    `0000_init`, `0001_fase9_instellingen`, `0002_fase11_wachtlijst_weg`, `0003_fase14_naam_en_bus`,
-   `0004_fase15_levertijd`, `0005_fase16_kortingscodes`, `0006_fase16_rls`, en vraagt "ja".
-3. Na afloop: "De database kent nu 7 van de 7 migraties." Twee keer uitvoeren kan geen kwaad: wat al gedaan is, wordt
+   `0004_fase15_levertijd`, `0005_fase16_kortingscodes`, `0006_fase16_rls`, `0007_fase18_cadeaubonnen`, en vraagt "ja".
+3. Na afloop: "De database kent nu 8 van de 8 migraties." Twee keer uitvoeren kan geen kwaad: wat al gedaan is, wordt
    overgeslagen. `0000` tot en met `0006` zijn op 16 december 2026 uitgevoerd.
    `0006` sluit alle tabellen af voor de publieke API van Supabase (geen wijziging aan de gegevens).
+   **`0007` is nog niet uitgevoerd** (wacht op akkoord van Martijn). Ze maakt twee nieuwe tabellen voor de cadeaubonnen, met RLS, en
+   voegt velden toe aan bestellingen, mails en contactaanvragen. Er wordt niets gewist.
    Uitvoeren na de push en vóór de volgende test, anders werken bestellen en
    het beheer op de preview niet.
 
@@ -192,6 +194,24 @@ Alleen nodig om verzendmeldingen te testen; een conceptorder wordt niet verzonde
 `https://<preview-adres>/api/webhooks/gelato?x-vercel-protection-bypass=<bypass-geheim>&token=<GELATO_WEBHOOK_SECRET>`
 (beheer → Systeem toont de URL met `***`).
 
+### 8. Testlijst cadeaubon en contactformulier (fase 18)
+
+Eerst migratie `0007_fase18_cadeaubonnen` uitvoeren (stap 3) en in Beheer → Instellingen → Cadeaubon een minimum en maximum invullen.
+
+- [ ] `/cadeau`: zonder minimum en maximum staat er "De cadeaubon is nu niet te koop"; met bedragen verschijnt het formulier.
+- [ ] Bon kopen voor jezelf, betalen met "Betaald". In Beheer → Uitgaande mails staat de mail met de PDF als bijlage. Print de PDF eens.
+- [ ] Bon kopen met "Mislukt": geen code en geen mail. Daarna "Opnieuw betalen".
+- [ ] Bon rechtstreeks naar een ontvanger, vandaag: twee mails (bon naar de ontvanger, bevestiging naar de koper).
+- [ ] Bon naar een ontvanger, morgen: nu alleen de bevestiging. Morgen in Beheer → Cadeaubonnen op "Geplande mails nu versturen" klikken
+      (op een preview draait de dagelijkse taak niet).
+- [ ] Poster bestellen met een bon die groter is dan de prijs: geen betaalpagina, meteen "Betaald", het restsaldo klopt op de
+      bestelpagina, in de mail en in het beheer, en er staat een conceptorder bij Gelato.
+- [ ] Poster bestellen met een bon die kleiner is dan de prijs: je betaalt alleen het verschil. Kies eens "Mislukt": het bedrag staat
+      weer op de bon.
+- [ ] Fouten: onbekende code, lege bon, uitgeschakelde bon.
+- [ ] Beheer → Cadeaubonnen: mail opnieuw sturen, adres van de ontvanger wijzigen, saldo corrigeren met reden, bon uitschakelen.
+- [ ] `/contact`: een bericht per onderwerp. Mail naar Taper, kopie naar de afzender, en zichtbaar in Beheer → Contactaanvragen.
+
 ## Soft launch (8 testers)
 
 Ongeveer 8 testers bestellen op de openbare site met echte betalingen en echte Gelato-orders. Elke tester betaalt met een
@@ -211,8 +231,9 @@ persoonlijke code € 1 voor één poster zonder lijst. Jij bevestigt elke order
 - [ ] Migratie `0005_fase16_kortingscodes` uitgevoerd op de database van productie.
 - [x] Migratie `0006_fase16_rls` uitgevoerd op 16 december 2026 (tabellen dicht voor de publieke API van Supabase). Controle, alleen-lezen:
   `npx tsx scripts/check-db-access.ts` toont bij elke tabel `rls: true` en niets onder `anon` en `authenticated`.
-- [ ] Vraag voor de boekhouder: hoe boek je bestellingen van € 1? (btw op het betaalde bedrag of op de gewone waarde, en of er
-  een factuur nodig is). De winkel maakt nu zelf geen facturen en splitst de btw niet uit: klanten krijgen een bevestiging met
+- [ ] Migratie `0007_fase18_cadeaubonnen` uitgevoerd (cadeaubonnen en contactformulier). Zonder deze migratie werken bestellen en het
+  beheer niet met de nieuwe code.
+- [ ] Vragen aan de boekhouder gesteld (zie "Vragen voor de boekhouder"). De winkel maakt nu zelf geen facturen en splitst de btw niet uit: klanten krijgen een bevestiging met
   "Totaal (incl. btw)", ook bij € 1.
 
 **Productie in Vercel**
@@ -222,6 +243,8 @@ persoonlijke code € 1 voor één poster zonder lijst. Jij bevestigt elke order
 - [ ] Ook nodig voor een werkende winkel: `DATABASE_URL`, de Supabase-variabelen, `APP_SECRET`, `GELATO_API_KEY`,
   `GELATO_WEBHOOK_SECRET`, `ADMIN_EMAILS`, `ADMIN_NOTIFY_EMAIL`, `NEXT_PUBLIC_SITE_URL`, en `EMAIL_MODE=live` met
   `RESEND_API_KEY` (zonder die twee krijgen testers **geen** bevestigingsmail).
+- [ ] `CRON_SECRET`: minstens 16 willekeurige tekens (**geheim**, alleen voor Production). Vercel stuurt het mee met de dagelijkse taak die
+  geplande cadeaubonnen mailt. Zonder dit weigert de taak en vertrekken geplande bonnen niet vanzelf.
 - [ ] Opnieuw deployen. Controle: Beheer → Systeem zonder waarschuwingen, de testbanner is weg.
 - [ ] `noindex` blijft: de site stuurt `X-Robots-Tag: noindex, nofollow` en `/sitemap.xml` geeft 404. Dat is zo zolang
   `SEARCH_ENGINES_ALLOWED` in `lib/features.ts` op `false` staat.
@@ -240,6 +263,26 @@ persoonlijke code € 1 voor één poster zonder lijst. Jij bevestigt elke order
 Meldt een tester dat de code "nog op betaling wacht"? Dan loopt er nog een betaling die niet afgerond is. Annuleer die
 bestelling in het beheer; de code is dan meteen weer vrij.
 
+## Vragen voor de boekhouder
+
+- **Btw op cadeaubonnen:** is de btw verschuldigd bij de verkoop van de bon of pas bij het gebruik? Dat hangt af van het soort voucher
+  (voor enkelvoudig of meervoudig gebruik). Maakt het verschil dat klanten in Nederland de bon ook kunnen gebruiken? De winkel berekent of
+  splitst nu geen btw op bonnen.
+- **Bestellingen van € 1 met een kortingscode:** hoe boek je die? Btw op het betaalde bedrag of op de gewone waarde?
+- **Facturen voor particulieren:** verplicht, of volstaat de bevestigingsmail? De winkel maakt nu geen facturen.
+- **Btw op bestellingen naar Nederland**, nu Gelato daar lokaal print: welke btw, en moet er iets geregistreerd worden?
+
+## Juridisch nakijken (fase 18)
+
+- [ ] TODO: Juridisch nakijken: volgens Unizo moet een cadeaubon in België minstens 2 jaar geldig zijn (bron:
+  https://www.unizo.be/advies/als-klanten-goederen-uit-uw-webshop-terugsturen-mag-u-hen-dan-met-waardebons-terugbetalen). Nederland: wet die
+  2 jaar voorschrijft (Staatsblad 2021, 506); inwerkingtreding nagaan. Nu staat de geldigheid op 12 maanden (keuze Martijn). Aanpassen kan in
+  Beheer → Instellingen → Cadeaubon; dat geldt alleen voor bonnen die daarna gekocht worden.
+- [ ] TODO: bedenktijd. De uitzondering voor gepersonaliseerde posters geldt misschien niet voor een cadeaubon. Laten nakijken of een koper
+  14 dagen bedenktijd heeft, en hoe dat werkt als de bon al gebruikt is. De voorwaarden hebben daarvoor een gele "[in te vullen]" (artikel 13).
+- [ ] TODO privacybeleid: contactaanvragen worden in de database bewaard. Kies een bewaartermijn. Hetzelfde voor cadeaubonnen (naam en
+  e-mailadres van koper en ontvanger). Er wordt nu niets automatisch gewist.
+
 ## In te vullen door Martijn (fase 12)
 
 Op de site staan deze als gele "[in te vullen: …]"; in de code als `<Todo>` of `null`.
@@ -251,6 +294,7 @@ Op de site staan deze als gele "[in te vullen: …]"; in de code als `<Todo>` of
 | Foto van jezelf | `app/(site)/over/page.tsx` (bestand in `public/`) |
 | Wie je bent, waarom je loopt of fietst, hoe het idee ontstond | `app/(site)/over/page.tsx` (drie plaatsen met een voorbeeldzin) |
 | Algemene levertermijn België/Nederland: beheer → Drukker → "Levertijden opvragen", daarna de tekst kiezen (fase 15) | `GENERAL_DELIVERY` in `lib/delivery.ts` (verschijnt dan vanzelf op `/verzending-en-retour`, bij de korte feiten, in de FAQ, als terugval bij het bestellen en in de gestructureerde gegevens); daarnaast `app/(site)/voorwaarden/page.tsx` |
+| Minimum en maximum van de cadeaubon (fase 18) | Beheer → Instellingen → Cadeaubon; zolang ze leeg zijn, is de bon niet te koop |
 | Verzendprijs Nederland | `lib/pricing.ts` (via `docs/prijzen-aanpassen.md`) |
 | Aantal dagen om een drukfout of beschadiging te melden | `app/(site)/verzending-en-retour/page.tsx`, `app/(site)/voorwaarden/page.tsx` |
 | Wettelijke verwijzingen (herroepingsrecht, garantie) laten nakijken | `app/(site)/verzending-en-retour/page.tsx`, `app/(site)/voorwaarden/page.tsx` |
@@ -301,6 +345,26 @@ Op de site staan deze als gele "[in te vullen: …]"; in de code als `<Todo>` of
 | `NEXT_PUBLIC_SITE_URL` op het Vercel-domein zetten | ⛔ | Bepaalt links in mails, webhooks en sitemap. |
 
 ## 3. Resend
+
+Stappen, zelf te doen (sleutels nooit in de code of in een bericht aan Claude):
+
+1. Maak een account op https://resend.com. Het gratis plan laat 100 mails per dag en 3.000 per maand toe (gelezen op 17 december 2026); daarboven
+   weigert Resend en komen mails als "fout" in het beheer.
+2. Domains → Add domain → `taper.be`, regio in Europa. (Resend raadt een subdomein zoals `mail.taper.be` aan; dan is het afzenderadres
+   `…@mail.taper.be`. Met `taper.be` zelf werkt het ook.)
+3. Zet de DNS-records bij de beheerder van je domein, **precies zoals het tabblad Records ze toont**. Meestal zijn dat:
+   - DKIM: een TXT-record op `resend._domainkey`;
+   - SPF: een MX-record en een TXT-record op `send`. Bij nieuwe domeinen kan Resend in plaats daarvan CNAME-records tonen: neem dan die;
+   - DMARC (optioneel, na de verificatie): een TXT-record op `_dmarc`, bv. `v=DMARC1; p=none;`.
+   Je bestaande MX-records voor je gewone mail blijven staan.
+   Bronnen: https://resend.com/docs/add-a-domain en https://resend.com/docs/dashboard/domains/dmarc.
+4. Wacht op de status "Verified". Vaak binnen een kwartier, soms tot 72 uur.
+5. API Keys → Create, met recht "Sending access", beperkt tot `taper.be`.
+6. In Vercel, voor Production: `RESEND_API_KEY` (**geheim**), `EMAIL_MODE=live`, `EMAIL_FROM` (bv. `Taper <info@taper.be>`),
+   `EMAIL_REPLY_TO` (waar antwoorden van klanten toekomen) en `ADMIN_NOTIFY_EMAIL=info@taper.be`. Daarna opnieuw deployen.
+   Zorg dat de mailbox info@taper.be echt bestaat.
+7. Test met je eigen adres: het contactformulier (beantwoord de mail eens: het antwoord moet naar de afzender gaan), een bestelmail en een
+   cadeaubon met PDF. Kijk telkens ook in de spammap, best in Gmail én Outlook.
 
 | Punt | Status | Toelichting |
 |---|---|---|

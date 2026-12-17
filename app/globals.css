@@ -122,6 +122,7 @@
   .fld small { font-size: 13px; color: var(--muted); }
   .fld [aria-invalid='true'] { border-color: #c0262d; }
   .err { color: #c0262d; font-size: 14px; }
+  .fld small.err { color: #c0262d; }
   .tog { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
   .tog input { width: 20px; height: 20px; accent-color: var(--acc); flex: none; }
   .sr-only-focusable:not(:focus) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }

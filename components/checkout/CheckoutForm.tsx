@@ -4,8 +4,9 @@ import Link from 'next/link';
 import { useEffect, useRef, useState, useTransition } from 'react';
 import { Poster } from '@/components/poster/Poster';
 import { loadDesign, loadDiscountCode, saveDiscountCode, type StoredDesign } from '@/components/editor/design-storage';
-import { checkDiscountCodeAction, createOrderAction } from '@/app/actions/checkout';
+import { checkCodeAction, createOrderAction, type AppliedCode } from '@/app/actions/checkout';
 import { applyDiscount, productProblem } from '@/lib/discount';
+import { applyGiftCard, formatDay, looksLikeGiftCode } from '@/lib/gift-card';
 import { STYLE_INFO } from '@/lib/poster/render';
 import { FORMATS, PAPERS, PRICES, formatEuro, priceBreakdown, unitPriceOrNull, type Country } from '@/lib/pricing';
 import { FRAME_LABELS } from '@/lib/frame-labels';
@@ -36,30 +37,30 @@ export function CheckoutForm() {
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => setDesign(loadDesign()), []);
 
-  // Discount code (phase 16): what is typed, and the code that the server accepted.
+  // Discount code (phase 16) or gift card (phase 18), one per order: what is typed, and what the server accepted.
   const [code, setCode] = useState('');
-  const [appliedCode, setAppliedCode] = useState<string | null>(null);
+  const [applied, setApplied] = useState<AppliedCode | null>(null);
   const [codeError, setCodeError] = useState<string | null>(null);
   const [checkingCode, startCode] = useTransition();
   const frame = design?.product.frame;
   const applyCode = async (text: string, withFrame: string): Promise<boolean> => {
-    const res = await checkDiscountCodeAction(text, withFrame);
-    setAppliedCode(res.ok ? res.code : null);
-    saveDiscountCode(res.ok ? res.code : null);
+    const res = await checkCodeAction(text, withFrame);
+    setApplied(res.ok ? res.applied : null);
+    saveDiscountCode(res.ok ? res.applied.code : null);
     setCodeError(res.ok ? null : res.message);
     return res.ok;
   };
   const dropCode = (reason: string | null) => {
-    setAppliedCode(null);
+    setApplied(null);
     saveDiscountCode(null);
     setCodeError(reason);
   };
-  // Back from the editor: the code still counts, unless the poster got a frame in the meantime.
+  // Back from the editor: the code still counts, unless the poster got a frame in the meantime (a gift card always counts).
   useEffect(() => {
     const stored = loadDiscountCode();
     if (!stored || !frame) return;
     startCode(async () => {
-      if (productProblem({ frame })) dropCode('Je kortingscode is vervallen: ze geldt alleen voor een poster zonder lijst.');
+      if (!looksLikeGiftCode(stored) && productProblem({ frame })) dropCode('Je kortingscode is vervallen: ze geldt alleen voor een poster zonder lijst.');
       else await applyCode(stored, frame);
     });
   }, [frame]);
@@ -115,7 +116,9 @@ export function CheckoutForm() {
   const country = isGift ? shipping.country : billing.country;
   const fullPrice = priceBreakdown(choice!, country);
   // Only for showing: the server calculates the discount again.
-  const price = appliedCode ? applyDiscount(fullPrice) : { ...fullPrice, discountCents: 0 };
+  const giftCard = applied?.kind === 'cadeaubon' ? applied : null;
+  const price = { ...fullPrice, discountCents: 0, giftCardCents: 0, ...(giftCard ? applyGiftCard(fullPrice, giftCard.balanceCents) : applied ? applyDiscount(fullPrice) : {}) };
+  const appliedCode = applied?.code ?? null;
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -124,10 +127,10 @@ export function CheckoutForm() {
       // A code that was typed but not applied yet: never go on to pay an amount the customer did not expect.
       if (!appliedCode && code.trim()) {
         const ok = await applyCode(code, design.product.frame);
-        setMessage(ok ? 'Je kortingscode is toegepast. Kijk het totaal na en klik nog eens op Betalen.' : 'Je kortingscode werkt niet. Pas ze aan of maak het vak leeg om verder te gaan.');
+        setMessage(ok ? 'Je code is toegepast. Kijk het totaal na en klik nog eens op de knop.' : 'Je code werkt niet. Pas ze aan of maak het vak leeg om verder te gaan.');
         return;
       }
-      const res = await createOrderAction({ design, email, phone, billing, isGift, shipping: isGift ? shipping : undefined, giftMessage, giftWrap: false, discountCode: appliedCode ?? '', acceptTerms });
+      const res = await createOrderAction({ design, email, phone, billing, isGift, shipping: isGift ? shipping : undefined, giftMessage, giftWrap: false, discountCode: appliedCode ?? '', expectedTotalCents: price.totalCents, acceptTerms });
       if (res.ok) {
         const url = res.checkoutUrl;
         saveDiscountCode(null);
@@ -218,16 +221,24 @@ export function CheckoutForm() {
                 <span>Verzending naar {country === 'BE' ? 'België' : 'Nederland'}</span>
                 <span>{price.shippingCents ? formatEuro(price.shippingCents) : 'inbegrepen'}</span>
               </div>
-              {appliedCode && (
+              {applied && (
                 <div className="flex justify-between gap-4 text-[15px] font-semibold" data-testid="korting">
-                  <span>Kortingscode {appliedCode}</span>
-                  <span className="whitespace-nowrap tabular-nums">{formatEuro(-price.discountCents)}</span>
+                  <span>
+                    {giftCard ? 'Cadeaubon' : 'Kortingscode'} {applied.code}
+                  </span>
+                  <span className="whitespace-nowrap tabular-nums">{formatEuro(-(giftCard ? price.giftCardCents : price.discountCents))}</span>
                 </div>
               )}
               <div className="mt-2 flex justify-between gap-4 font-titel text-xl font-bold">
-                <span>Totaal</span>
+                <span>{giftCard ? 'Nog te betalen' : 'Totaal'}</span>
                 <span data-testid="totaal">{formatEuro(price.totalCents)}</span>
               </div>
+              {giftCard && (
+                <p className="mb-0 mt-2 text-[15px]" data-testid="restsaldo">
+                  Na deze bestelling staat er nog {formatEuro(giftCard.balanceCents - price.giftCardCents)} op je cadeaubon, geldig tot en met{' '}
+                  {formatDay(giftCard.expiresOn)}.
+                </p>
+              )}
               {delivery && (
                 <p className="mb-0 mt-3 text-[15px] font-semibold" role="status" data-testid="levertijd">
                   {delivery}
@@ -270,7 +281,7 @@ export function CheckoutForm() {
             </div>
 
             <div className="blk">
-              <h2 className="mb-3.5 text-lg">Kortingscode</h2>
+              <h2 className="mb-3.5 text-lg">Kortingscode of cadeaubon</h2>
               {appliedCode ? (
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <p role="status" className="m-0">
@@ -289,7 +300,7 @@ export function CheckoutForm() {
                 </div>
               ) : (
                 <div className="fld m-0">
-                  <label htmlFor="discountCode">Kortingscode (als je er een hebt)</label>
+                  <label htmlFor="discountCode">Kortingscode of cadeaubon (als je er een hebt)</label>
                   <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
                     <input
                       id="discountCode"
@@ -341,9 +352,9 @@ export function CheckoutForm() {
                 </p>
               )}
               <button className="btn mt-2 w-full" type="submit" disabled={pending || checkingCode}>
-                {pending ? 'Even geduld…' : `Betalen (${formatEuro(price.totalCents)})`}
+                {pending ? 'Even geduld…' : price.totalCents === 0 ? 'Bestellen met je cadeaubon' : `Betalen (${formatEuro(price.totalCents)})`}
               </button>
-              <p className="muted mt-2 text-center text-[13px]">Je kiest je betaalmethode op de volgende pagina (Mollie).</p>
+              <p className="muted mt-2 text-center text-[13px]">{price.totalCents === 0 ? 'Je cadeaubon dekt het hele bedrag. Je hoeft niets meer te betalen.' : 'Je kiest je betaalmethode op de volgende pagina (Mollie).'}</p>
             </div>
           </form>
         </div>

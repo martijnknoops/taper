@@ -3,6 +3,7 @@ import { assertWinkel } from '@/lib/site-mode';
 import { getDb } from '@/db/client';
 import { orderItems, orders, payments, printJobs, type Order } from '@/db/schema';
 import { env } from '@/lib/env';
+import { heldByOrder } from '@/lib/gift-cards/ledger';
 import { printProvider, type PrintCall, type PrintOrderInput } from '@/lib/integrations/print';
 import { mapGelatoStatus, quoteMethods } from '@/lib/integrations/print/gelato-body';
 import { productKey, productUid } from '@/lib/integrations/print/products';
@@ -34,10 +35,18 @@ export class NotPaidError extends Error {
 
 export class PrintFlowError extends Error {}
 
-/** Paid = a paid-family status AND a Mollie payment with status "paid" for exactly the order total. */
+/**
+ * Paid = a paid-family status AND a Mollie payment with status "paid" for exactly the order total. Only when a gift card
+ * covers everything (total 0) there is no Mollie payment: then the card must really hold the full price (phase 18).
+ */
 export async function assertPrintable(order: Order): Promise<void> {
   if (!isPaidStatus(order.status)) throw new NotPaidError(order.number);
   const db = await getDb();
+  if (order.totalCents === 0) {
+    const covered = order.giftCardCode && order.giftCardCents === order.subtotalCents + order.shippingCents && (await heldByOrder(db, order.id)) === order.giftCardCents;
+    if (!covered) throw new NotPaidError(order.number);
+    return;
+  }
   const paid = await db
     .select()
     .from(payments)

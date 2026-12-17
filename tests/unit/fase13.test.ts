@@ -8,7 +8,7 @@ import { PAGE_META, pageMetadata, type MetaPath } from '@/lib/page-meta';
 import { SITE_URL, SOCIAL_LINKS } from '@/lib/site';
 import { PUBLIC_PAGES } from '@/components/site/nav';
 import { FORMATS, PRICES, formatEuro, type Format } from '@/lib/pricing';
-import { FAQ, answerText } from '@/content/vragen';
+import { answerText, faq } from '@/content/vragen';
 import { faqPageJsonLd, jsonLdString, organizationJsonLd, schemaPrice, shortFactsText, zone2ProductJsonLd } from '@/lib/structured-data';
 import { llmsText } from '@/lib/llms';
 import sitemap from '@/app/sitemap';
@@ -134,8 +134,8 @@ describe('fase 13 B: gestructureerde gegevens (JSON-LD)', () => {
   it('FAQPage: exact dezelfde vragen en antwoorden als op de pagina', () => {
     const f = faqPageJsonLd();
     expect(richResultProblems(f)).toEqual([]);
-    expect(f.mainEntity.map((q) => q.name)).toEqual(FAQ.map((q) => q.question));
-    expect(f.mainEntity.map((q) => q.acceptedAnswer.text)).toEqual(FAQ.map((q) => answerText(q.answer)));
+    expect(f.mainEntity.map((q) => q.name)).toEqual(faq(false).map((q) => q.question));
+    expect(f.mainEntity.map((q) => q.acceptedAnswer.text)).toEqual(faq(false).map((q) => answerText(q.answer)));
     expect(f.mainEntity[1]!.acceptedAnswer.text).toContain('lees je in zo haal je je route uit je app. Een koppeling');
   });
 

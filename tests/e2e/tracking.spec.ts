@@ -173,9 +173,10 @@ test('contactformulier geeft generate_lead, zonder gegevens van de bezoeker', as
   const email = uniqueEmail('club');
   await page.goto('/wedstrijden');
   await page.getByLabel('Je naam').fill('Geheime Organisator');
-  await page.getByLabel('Wedstrijd of club').fill('Testclub');
+  await page.getByLabel(/Wedstrijd of club/).last().fill('Testclub');
   await page.getByLabel('E-mailadres').fill(email);
-  await page.getByRole('button', { name: 'Neem contact op' }).click();
+  await page.getByLabel('Bericht').fill('Graag meer info.');
+  await page.getByRole('button', { name: 'Versturen' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'goed aangekomen' })).toBeVisible();
   await expect.poll(async () => (await loggedEvents(page)).filter((e) => e.event === 'generate_lead')).toEqual([{ event: 'generate_lead', lead_source: 'wedstrijden_en_clubs' }]);
   const all = JSON.stringify(await loggedEvents(page));

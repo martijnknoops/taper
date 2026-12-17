@@ -1,6 +1,7 @@
 import { Button, Link, Section, Text } from '@react-email/components';
 import type { Address } from '@/db/schema';
 import { fullName, streetLine } from '@/lib/orders/address';
+import { formatDay } from '@/lib/gift-card';
 import { Layout, button, colors, h1, p, small } from './Layout';
 
 export interface OrderMailData {
@@ -12,6 +13,8 @@ export interface OrderMailData {
   lines: { label: string; cents: number }[];
   shippingCents: number;
   discount: { code: string; cents: number } | null;
+  /** Gift card: what it paid, and the balance now. `used` false = the payment failed, the amount is back on the card. */
+  giftCard: { code: string; cents: number; balanceCents: number; expiresOn: string; used: boolean } | null;
   totalCents: number;
   shippingAddress: Address;
   isGift: boolean;
@@ -38,7 +41,20 @@ function Summary({ d }: { d: OrderMailData }) {
           Kortingscode {d.discount.code}: -{eur(d.discount.cents)}
         </Text>
       )}
-      <Text style={{ ...p, fontWeight: 700, margin: 0 }}>Totaal (incl. btw): {eur(d.totalCents)}</Text>
+      {d.giftCard && (
+        <Text style={{ ...p, margin: '0 0 4px' }}>
+          Cadeaubon {d.giftCard.code}: -{eur(d.giftCard.cents)}
+        </Text>
+      )}
+      <Text style={{ ...p, fontWeight: 700, margin: 0 }}>
+        {!d.giftCard ? 'Totaal' : d.giftCard.used ? 'Zelf betaald' : 'Nog te betalen'} (incl. btw): {eur(d.totalCents)}
+      </Text>
+      {d.giftCard && (
+        <Text style={{ ...small, margin: '8px 0 0' }}>
+          {d.giftCard.used ? 'Resterend saldo op je cadeaubon' : 'Het bedrag staat weer op je cadeaubon. Saldo'}: {eur(d.giftCard.balanceCents)}, geldig tot en met{' '}
+          {formatDay(d.giftCard.expiresOn)}.
+        </Text>
+      )}
     </Section>
   );
 }

@@ -15,8 +15,8 @@ export interface CreatePaymentInput {
   description: string;
   redirectUrl: string;
   webhookUrl: string;
-  /** Stored as metadata.orderId; checked again on every webhook. */
-  orderId: string;
+  /** What is being paid: an order or a gift card (phase 18). Checked again on every webhook. */
+  metadata: { orderId: string } | { giftCardId: string };
   /** Prevents duplicate payments when a request is retried. */
   idempotencyKey: string;
 }

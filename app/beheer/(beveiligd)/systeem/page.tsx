@@ -54,6 +54,7 @@ export default async function SystemPage() {
         <ul className="m-0 grid gap-1 pl-5" style={{ listStyle: 'disc' }}>
           <li>Vercel: {e.platform.vercel ? `ja (${e.platform.vercelEnv ?? 'onbekend'})` : 'nee (lokaal)'}</li>
           <li>Nep-betaalpagina /dev/betaling: {e.mockCheckoutAllowed ? 'beschikbaar' : 'niet beschikbaar'}</li>
+          <li>CRON_SECRET (dagelijkse taak voor geplande cadeaubonnen, alleen op productie): {e.CRON_SECRET ? 'ingesteld' : 'niet ingesteld'}</li>
           <li>Bypass van Vercel in de webhook-URL: {bypassApplies(e) ? 'ja' : 'nee'}</li>
           <li>
             Webhook Mollie: <code className="break-all">{redactUrl(webhookUrl('/api/webhooks/mollie', e))}</code>

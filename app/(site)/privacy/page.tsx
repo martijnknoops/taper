@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { pageMetadata } from '@/lib/page-meta';
 import Link from 'next/link';
+import { isEtalage } from '@/lib/site-mode';
 import { CompanyDetails, ContactEmail, H, LegalPage, Todo } from '@/components/legal/Legal';
 
 export const metadata: Metadata = pageMetadata('/privacy');
@@ -15,8 +16,9 @@ export const metadata: Metadata = pageMetadata('/privacy');
  * Complaint authority: https://www.gegevensbeschermingsautoriteit.be (Belgium).
  */
 export default function PrivacyPage() {
+  const winkel = !isEtalage(); // gift cards and the contact form for everybody (phase 18) only exist in the shop
   return (
-    <LegalPage title="Privacybeleid" updated="16 december 2026">
+    <LegalPage title="Privacybeleid" updated={winkel ? '17 december 2026' : '16 december 2026'}>
       <p>We verzamelen zo weinig mogelijk gegevens en gebruiken ze alleen om je poster te maken en te versturen.</p>
 
       <H>1. Verantwoordelijke</H>
@@ -48,8 +50,24 @@ export default function PrivacyPage() {
           sturen (uitvoering van de overeenkomst). We sturen geen nieuwsbrief.
         </li>
         <li>
-          <strong>Contactformulier wedstrijden en clubs:</strong> naam, organisatie, e-mail en je bericht, om je te antwoorden.
+          {winkel ? (
+            <>
+              <strong>Contactformulier:</strong> naam, e-mail, onderwerp, je bericht, en als je ze invult je bestelnummer en je wedstrijd of club, om je te
+              antwoorden. We bewaren je bericht in onze database en je krijgt er een kopie van per mail.
+            </>
+          ) : (
+            <>
+              <strong>Contactformulier wedstrijden en clubs:</strong> naam, organisatie, e-mail en je bericht, om je te antwoorden.
+            </>
+          )}
         </li>
+        {winkel && (
+          <li>
+            <strong>Cadeaubon:</strong> de naam en het e-mailadres van de koper, de naam van de ontvanger, de boodschap, en als de bon rechtstreeks naar de
+            ontvanger gaat ook diens e-mailadres. Om de bon te maken en te versturen, en om het saldo bij te houden. We gebruiken het adres van de ontvanger
+            nergens anders voor.
+          </li>
+        )}
         <li>
           <strong>Verhaalvoorstel:</strong> klik je op &ldquo;Stel een verhaal voor&rdquo;, dan sturen we alleen je berekende cijfers, de
           toon, de ingevulde plaats en je optionele notitie naar onze AI-dienst. Nooit je naam, je adres, je route of je bestand.
@@ -122,6 +140,11 @@ export default function PrivacyPage() {
         <li>
           Printbestanden: <Todo>termijn na levering</Todo>
         </li>
+        {winkel && (
+          <li>
+            Cadeaubonnen: <Todo>termijn na de vervaldatum</Todo>
+          </li>
+        )}
         <li>
           Gegevens in Google Analytics, Google Ads en Meta: <Todo>bewaartermijn per dienst (instelling in elk account)</Todo>
         </li>

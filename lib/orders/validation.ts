@@ -165,8 +165,10 @@ export const checkoutSchema = z
     shipping: addressSchema.optional(),
     giftMessage: z.string().trim().max(200).optional().default(''),
     giftWrap: z.boolean().optional().default(false),
-    /** '' = none. Checked against the database in createOrder(). */
+    /** Discount code or gift card, '' = none. Checked against the database in createOrder(). */
     discountCode: z.string().trim().max(60).optional().default(''),
+    /** The total the customer saw. Only with a gift card: refused when the balance changed in the meantime. */
+    expectedTotalCents: z.number().int().min(0).optional(),
     acceptTerms: z.literal(true, { message: 'Ga akkoord met de voorwaarden om te bestellen.' }),
   })
   .superRefine((v, ctx) => {

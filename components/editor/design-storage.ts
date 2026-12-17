@@ -34,7 +34,7 @@ export function loadDesign(): StoredDesign | null {
 }
 
 /**
- * The discount code the visitor applied at checkout (phase 16), kept in this tab only, so it is still there after a trip
+ * The discount code (phase 16) or gift card (phase 18) the visitor applied at checkout, kept in this tab only, so it is still there after a trip
  * back to the editor. The checkout checks it again every time. null removes it.
  */
 const CODE_KEY = 'taper-kortingscode';

@@ -1,12 +1,13 @@
 import type { Metadata } from 'next';
 import { pageMetadata } from '@/lib/page-meta';
+import { isEtalage } from '@/lib/site-mode';
 import { H, LegalPage, Todo } from '@/components/legal/Legal';
 
 export const metadata: Metadata = pageMetadata('/cookies');
 
 export default function CookiesPage() {
   return (
-    <LegalPage title="Cookiebeleid" updated="16 december 2026">
+    <LegalPage title="Cookiebeleid" updated={isEtalage() ? '16 december 2026' : '17 december 2026'}>
       <p>
         Kort: <strong>zonder je toestemming zet taper.be alleen cookies die nodig zijn om de site te laten werken</strong>. Cookies voor
         statistiek en advertenties komen er pas als je daar in de cookiebanner &ldquo;ja&rdquo; op zegt. Weigeren is even makkelijk als
@@ -20,13 +21,19 @@ export default function CookiesPage() {
           bewaren we de toegangscode in een cookie die alleen naar die ene pagina gaat (<code>taper_bestelling_…</code>, 30 dagen). Zo staat
           de code niet in de adresbalk of je browsergeschiedenis.
         </li>
+        {!isEtalage() && (
+          <li>
+            <strong>Je cadeaubon bekijken:</strong> koop je een cadeaubon, dan werkt de pagina van die aankoop op dezelfde manier (<code>taper_cadeaubon_…</code>,
+            30 dagen).
+          </li>
+        )}
         <li>
           <strong>Je keuze in de cookiebanner:</strong> de cookiebanner bewaart of je toestemming gaf, zodat we het je niet bij elke pagina
           opnieuw vragen. <Todo>naam en bewaartermijn van de cookie van de gekozen cookiebanner</Todo>
         </li>
         <li>
           <strong>Je ontwerp in je browser:</strong> tussen de editor en het bestelformulier bewaren we je ontwerp (en een toegepaste
-          kortingscode) tijdelijk in het geheugen van je browsertabblad (sessionStorage). Dat is geen cookie, wordt niet naar ons verstuurd tot je bestelt, en verdwijnt als je het
+          kortingscode{!isEtalage() && ' of cadeaubon'}) tijdelijk in het geheugen van je browsertabblad (sessionStorage). Dat is geen cookie, wordt niet naar ons verstuurd tot je bestelt, en verdwijnt als je het
           tabblad sluit.
         </li>
         <li>

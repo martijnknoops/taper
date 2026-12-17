@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { FAQ, answerText } from '../../content/vragen';
+import { answerText, faq } from '../../content/vragen';
 
 /** Phase 13: socials, findability, mood photos (example photos via TAPER_SFEER_VOORBEELD) and the editor steps. */
 const F = (name: string) => `tests/fixtures/${name}`;
@@ -57,12 +57,12 @@ test('JSON-LD: Organization op home, Product op /zone-2 en /formaten, FAQPage op
     expect(JSON.stringify(prod)).not.toMatch(/aggregateRating|review/i);
   }
   await page.goto('/vragen');
-  const [faq] = (await jsonLd(page)) as { mainEntity: { name: string; acceptedAnswer: { text: string } }[] }[];
+  const [data] = (await jsonLd(page)) as { mainEntity: { name: string; acceptedAnswer: { text: string } }[] }[];
   const summaries = await page.locator('details summary').allTextContents();
-  expect(faq!.mainEntity.map((q) => q.name)).toEqual(summaries);
+  expect(data!.mainEntity.map((q) => q.name)).toEqual(summaries);
   const answers = await page.locator('details p').allTextContents();
-  expect(faq!.mainEntity.map((q) => q.acceptedAnswer.text)).toEqual(answers);
-  expect(answers).toEqual(FAQ.map((f) => answerText(f.answer)));
+  expect(data!.mainEntity.map((q) => q.acceptedAnswer.text)).toEqual(answers);
+  expect(answers).toEqual(faq(false).map((f) => answerText(f.answer)));
 });
 
 test('korte feitelijke alinea op home, zone-2, formaten en vragen; wedstrijden noemt België en Nederland', async ({ page }) => {

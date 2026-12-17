@@ -8,6 +8,7 @@ import path from 'node:path';
 import sharp from 'sharp';
 import { closeDb } from '@/db/client';
 import { env } from '@/lib/env';
+import { saveSetting } from '@/lib/settings/service';
 import { seed } from './seed';
 import { processSfeer } from './sfeer-verwerken';
 
@@ -40,6 +41,9 @@ async function main() {
     throw new Error('e2e-prepare draait alleen op .data/e2e of .data/e2e-tracking');
   fs.rmSync(dir, { recursive: true, force: true });
   await seed();
+  // TEST values, only so the tests can buy a gift card. The real minimum and maximum are Martijn's choice in /beheer.
+  const gift = await saveSetting('cadeaubon', { minCents: 1000, maxCents: 20000, validMonths: 12 }, 'e2e');
+  if (!gift.ok) throw new Error('Testinstelling voor de cadeaubon geweigerd');
   await closeDb();
   if (process.env.TAPER_SFEER_VOORBEELD === '1') await exampleMoodPhotos();
 }

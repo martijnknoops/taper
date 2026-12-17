@@ -75,6 +75,8 @@ const schema = z.object({
   /** Protection Bypass for Automation: added to our webhook URLs on previews only (lib/webhooks.ts). Never logged. */
   VERCEL_AUTOMATION_BYPASS_SECRET: optionalString,
   APP_SECRET: optionalString,
+  /** Vercel sends it along with the daily task (app/api/cron). Without it the task refuses. Never logged. */
+  CRON_SECRET: optionalString,
 });
 
 export type RawEnv = z.infer<typeof schema>;
@@ -185,6 +187,8 @@ export function parseEnv(input: Record<string, string | undefined>): Env {
     if (database !== 'postgres') warnings.push('Op Vercel zonder DATABASE_URL: er is geen database (geen schijf voor PGlite).');
     if (storage !== 'live') warnings.push('Op Vercel zonder Supabase Storage (NEXT_PUBLIC_SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY): printbestanden kunnen niet bewaard worden.');
     if (!raw.APP_SECRET || raw.APP_SECRET.length < 32) warnings.push('Op Vercel zonder APP_SECRET (min. 32 tekens): ondertekende links werken niet.');
+    // Vercel only runs scheduled tasks on production.
+    if (vercelEnv === 'production' && !raw.CRON_SECRET) warnings.push('Productie zonder CRON_SECRET: geplande cadeaubonmails vertrekken niet vanzelf.');
   }
   const mockCheckoutAllowed = payments === 'mock' && site === 'winkel' && vercelEnv !== 'production';
   if (payments === 'mock' && site === 'winkel' && vercelEnv === 'production')

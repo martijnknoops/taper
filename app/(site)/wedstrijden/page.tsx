@@ -43,7 +43,7 @@ export default function WedstrijdenPage() {
             </p>
             <p className="muted">Dit bouwen we later uit. Wil je erbij zijn, laat dan iets weten.</p>
           </div>
-          <Contact />
+          <Contact subject="samenwerking" />
         </div>
       </section>
     </>

@@ -59,7 +59,13 @@ test('geen wachtlijst meer, contactformulier vervangen door een korte tekst', as
   }
   await page.goto('/wedstrijden');
   await expect(page.getByTestId('contact-binnenkort')).toHaveText('Contact opnemen kan binnenkort.');
-  await expect(page.getByRole('button', { name: 'Neem contact op' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Versturen' })).toHaveCount(0);
+  // Phase 18 changes nothing here: no gift card form, and the old text.
+  await page.goto('/cadeau');
+  await expect(page.getByText('De cadeaubon komt er binnenkort')).toBeVisible();
+  await expect(page.getByTestId('cadeaubon-formulier')).toHaveCount(0);
+  await page.goto('/contact');
+  await expect(page.locator('form')).toHaveCount(0);
   await expect(page.locator('form')).toHaveCount(0);
 });
 

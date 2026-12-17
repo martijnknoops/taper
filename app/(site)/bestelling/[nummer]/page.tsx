@@ -11,6 +11,8 @@ import { ContactEmail } from '@/components/site/Todo';
 import { canPayAgain, findOrderForCustomer } from '@/lib/orders/checkout';
 import { deliveryText } from '@/lib/delivery';
 import { DISCOUNT_MESSAGES, isDiscountReason } from '@/lib/discount';
+import { GIFT_CARD_MESSAGES, formatDay, isGiftCardReason } from '@/lib/gift-card';
+import { findGiftCard } from '@/lib/gift-cards/ledger';
 import { STATUS_LABELS, isPaidStatus } from '@/lib/orders/status';
 import { formatEuro } from '@/lib/pricing';
 import { OrderStopNotice } from '@/components/site/SiteNotice';
@@ -49,6 +51,8 @@ export default async function BestellingPage({
   const [item] = await db.select().from(orderItems).where(eq(orderItems.orderId, order.id));
   const s = order.status;
   const discountFault = fout?.replace(/^korting-/, ''); // set by retryPaymentAction
+  const giftCardFault = fout?.replace(/^cadeaubon-/, '');
+  const giftCard = order.giftCardCode ? await findGiftCard(order.giftCardCode) : null;
   const payAgain = await canPayAgain(order);
   const delivery = s === 'geleverd' ? null : deliveryText(order.deliveryEstimate);
   const { bestelstop } = await publicSettings();
@@ -102,9 +106,11 @@ export default async function BestellingPage({
                 </p>
                 {fout && fout !== 'bestelstop' && (
                   <p role="alert" className="err">
-                    {isDiscountReason(discountFault)
+                    {isDiscountReason(discountFault) && fout.startsWith('korting-')
                       ? `${DISCOUNT_MESSAGES[discountFault]} Met deze bestelling kan je dus niet verder. Een nieuwe bestelling aan de gewone prijs kan altijd.`
-                      : 'Het opnieuw starten van de betaling lukte niet. Probeer het zo meteen nog eens.'}
+                      : isGiftCardReason(giftCardFault) && fout.startsWith('cadeaubon-')
+                        ? `${GIFT_CARD_MESSAGES[giftCardFault]} Met deze bestelling kan je dus niet verder. Een nieuwe bestelling kan altijd.`
+                        : 'Het opnieuw starten van de betaling lukte niet. Probeer het zo meteen nog eens.'}
                   </p>
                 )}
                 {bestelstop.enabled ? (
@@ -137,6 +143,21 @@ export default async function BestellingPage({
               <dt className="font-bold">Totaal (incl. btw)</dt>
               <dd className="m-0 text-right font-bold tabular-nums">{formatEuro(order.totalCents)}</dd>
             </dl>
+          )}
+          {giftCard && (
+            <div data-testid="prijs">
+              <dl className="mt-6 grid max-w-[420px] grid-cols-[1fr_auto] gap-x-6 gap-y-1">
+                <dt>Volle prijs</dt>
+                <dd className="m-0 text-right tabular-nums">{formatEuro(order.totalCents + order.giftCardCents)}</dd>
+                <dt>Cadeaubon {giftCard.code}</dt>
+                <dd className="m-0 text-right tabular-nums">{formatEuro(-order.giftCardCents)}</dd>
+                <dt className="font-bold">{isPaidStatus(s) ? 'Zelf betaald' : 'Nog te betalen'} (incl. btw)</dt>
+                <dd className="m-0 text-right font-bold tabular-nums">{formatEuro(order.totalCents)}</dd>
+              </dl>
+              <p className="mt-3" data-testid="restsaldo">
+                Saldo op je cadeaubon: {formatEuro(giftCard.balanceCents)}, geldig tot en met {formatDay(giftCard.expiresOn!)}.
+              </p>
+            </div>
           )}
           <p className="mt-8">
             <Link href="/">Terug naar de homepage</Link>

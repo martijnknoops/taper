@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { pageMetadata } from '@/lib/page-meta';
-import { FAQ } from '@/content/vragen';
+import { faq } from '@/content/vragen';
+import { isEtalage } from '@/lib/site-mode';
 import { faqPageJsonLd } from '@/lib/structured-data';
 import { JsonLd } from '@/components/site/JsonLd';
 import { ShortFacts } from '@/components/site/ShortFacts';
@@ -16,7 +17,7 @@ export default function VragenPage() {
         <h1>Veelgestelde vragen</h1>
         <ShortFacts className="mt-4 max-w-[68ch]" />
         <div className="mt-6 max-w-[820px]">
-          {FAQ.map(({ question, answer }, i) => (
+          {faq(isEtalage()).map(({ question, answer }, i) => (
             <details key={question} open={i === 0} className="border-b border-rule">
               <summary className="cursor-pointer py-[18px] text-lg font-semibold">{question}</summary>
               <p className="muted max-w-[68ch]">

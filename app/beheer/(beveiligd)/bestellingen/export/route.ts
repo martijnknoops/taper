@@ -15,7 +15,7 @@ export async function GET(req: Request) {
   const p = new URL(req.url).searchParams;
   const rows = await listOrders({ q: p.get('q') ?? undefined, status: p.get('status') ?? undefined, from: p.get('from') ?? undefined, to: p.get('to') ?? undefined }, 100_000);
   const csv = toCsv(
-    ['bestelnummer', 'datum', 'status', 'naam', 'e-mail', 'land', 'cadeau', 'subtotaal', 'verzending', 'totaal', 'kortingscode', 'korting'],
+    ['bestelnummer', 'datum', 'status', 'naam', 'e-mail', 'land', 'cadeau', 'subtotaal', 'verzending', 'totaal', 'kortingscode', 'korting', 'cadeaubon', 'betaald met cadeaubon'],
     rows.map((o) => [
       o.number,
       o.createdAt.toISOString(),
@@ -29,6 +29,8 @@ export async function GET(req: Request) {
       (o.totalCents / 100).toFixed(2).replace('.', ','),
       o.discountCode,
       (o.discountCents / 100).toFixed(2).replace('.', ','),
+      o.giftCardCode,
+      (o.giftCardCents / 100).toFixed(2).replace('.', ','),
     ]),
   );
   return csvResponse(`taper-bestellingen-${new Date().toISOString().slice(0, 10)}.csv`, csv);

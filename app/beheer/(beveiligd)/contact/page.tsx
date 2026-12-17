@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import { requireAdmin } from '@/lib/admin/auth';
 import { listContacts } from '@/lib/admin/queries';
+import Link from 'next/link';
+import { CONTACT_SUBJECTS } from '@/lib/contact/subjects';
 import { markContactHandledAction } from '@/app/beheer/actions';
 
 export const metadata: Metadata = { title: 'Beheer: contactaanvragen', robots: { index: false } };
@@ -17,18 +19,27 @@ export default async function ContactPage() {
           Exporteer naar CSV
         </a>
       </div>
-      <p className="muted mt-2">Wedstrijden en clubs. Deze aanvragen worden nooit automatisch beantwoord.</p>
+      <p className="muted mt-2">Alle berichten van het contactformulier. De afzender krijgt vanzelf een kopie; antwoorden doe je zelf.</p>
       <div className="mt-4 grid gap-3" data-testid="contact">
         {rows.map((r) => (
           <article key={r.id} className="blk">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h2 className="text-lg">
-                {r.organisation} <span className="muted text-sm font-normal">· {r.name}</span>
+                {CONTACT_SUBJECTS[r.subject]}{' '}
+                <span className="muted text-sm font-normal">
+                  · {r.name}
+                  {r.organisation && `, ${r.organisation}`}
+                </span>
               </h2>
               <span className="muted text-sm">{fmt.format(r.createdAt)}</span>
             </div>
             <p className="mb-2 mt-1">
               <a href={`mailto:${r.email}`}>{r.email}</a>
+              {r.orderNumber && (
+                <>
+                  {' · '}Bestelnummer: <Link href={`/beheer/bestellingen?q=${encodeURIComponent(r.orderNumber)}`}>{r.orderNumber}</Link>
+                </>
+              )}
             </p>
             <p className="whitespace-pre-wrap">{r.message || '(geen bericht)'}</p>
             {r.handledAt ? (

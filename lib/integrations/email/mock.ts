@@ -28,9 +28,11 @@ export const mockEmailProvider: EmailProvider = {
     const dir = outboxDir();
     await fs.mkdir(dir, { recursive: true });
     const base = `${new Date().toISOString().replace(/[:.]/g, '-')}_${mail.type}_${id}`;
+    const attachments = mail.attachments ?? [];
+    for (const [i, a] of attachments.entries()) await fs.writeFile(path.join(dir, `${base}_bijlage${i + 1}_${path.basename(a.filename)}`), a.content);
     await fs.writeFile(
       path.join(dir, `${base}.json`),
-      JSON.stringify({ id, from: env().EMAIL_FROM, replyTo: mail.replyTo ?? env().EMAIL_REPLY_TO, ...mail }, null, 2),
+      JSON.stringify({ id, from: env().EMAIL_FROM, replyTo: mail.replyTo ?? env().EMAIL_REPLY_TO, ...mail, attachments: attachments.map((a) => a.filename) }, null, 2),
     );
     await fs.writeFile(path.join(dir, `${base}.html`), mail.html);
     return { id };

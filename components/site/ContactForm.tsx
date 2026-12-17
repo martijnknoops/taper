@@ -1,18 +1,21 @@
 'use client';
 
-import { useActionState } from 'react';
+import { useActionState, useState } from 'react';
 import { contactAction, type FormState } from '@/app/actions/public';
 import { PushEvent } from '@/components/tracking/PushEvent';
+import { CONTACT_SUBJECTS, type ContactSubject } from '@/lib/contact/subjects';
 import { generateLeadEvent } from '@/lib/tracking/datalayer';
 
-export function ContactForm() {
+/** One form for everybody (phase 18), on /contact and, with the subject already chosen, on /wedstrijden. */
+export function ContactForm({ subject: initial }: { subject?: ContactSubject }) {
+  const [subject, setSubject] = useState<ContactSubject | ''>(initial ?? '');
   const [state, action, pending] = useActionState<FormState, FormData>(contactAction, { status: 'idle' });
   if (state.status === 'ok')
     return (
       <div className="blk" role="status">
         <h3 className="mb-2">Bedankt</h3>
         <p className="m-0">{state.message}</p>
-        {state.message && <PushEvent event={generateLeadEvent()} />}
+        {state.lead && <PushEvent event={generateLeadEvent()} />}
       </div>
     );
   const err = (k: string) => state.errors?.[k];
@@ -35,11 +38,42 @@ export function ContactForm() {
         </label>
       </div>
       {field('name', 'Je naam', { required: true, autoComplete: 'name', maxLength: 100 })}
-      {field('organisation', 'Wedstrijd of club', { required: true, maxLength: 150 })}
       {field('email', 'E-mailadres', { required: true, type: 'email', autoComplete: 'email' })}
       <div className="fld">
+        <label htmlFor="c-subject">Onderwerp</label>
+        <select
+          id="c-subject"
+          name="subject"
+          value={subject}
+          onChange={(e) => setSubject(e.target.value as ContactSubject)}
+          aria-invalid={!!err('subject') || undefined}
+          aria-describedby={err('subject') ? 'c-subject-err' : undefined}
+        >
+          <option value="" disabled>
+            Kies een onderwerp
+          </option>
+          {Object.entries(CONTACT_SUBJECTS).map(([key, label]) => (
+            <option key={key} value={key}>
+              {label}
+            </option>
+          ))}
+        </select>
+        {err('subject') && (
+          <small id="c-subject-err" className="err">
+            {err('subject')}
+          </small>
+        )}
+      </div>
+      {field('orderNumber', 'Bestelnummer (optioneel)', { maxLength: 30, autoComplete: 'off', placeholder: 'TP-…' })}
+      {subject === 'samenwerking' && field('organisation', 'Wedstrijd of club (optioneel)', { maxLength: 150 })}
+      <div className="fld">
         <label htmlFor="c-message">Bericht</label>
-        <textarea id="c-message" name="message" maxLength={3000} />
+        <textarea id="c-message" name="message" required maxLength={3000} aria-invalid={!!err('message') || undefined} aria-describedby={err('message') ? 'c-message-err' : undefined} />
+        {err('message') && (
+          <small id="c-message-err" className="err">
+            {err('message')}
+          </small>
+        )}
       </div>
       {state.status === 'error' && (
         <p role="alert" className="err">
@@ -47,10 +81,10 @@ export function ContactForm() {
         </p>
       )}
       <button className="btn" type="submit" disabled={pending}>
-        {pending ? 'Even geduld…' : 'Neem contact op'}
+        {pending ? 'Even geduld…' : 'Versturen'}
       </button>
       <p className="muted mt-3 text-sm">
-        Je bericht komt bij Taper terecht en wordt persoonlijk beantwoord. We gebruiken je gegevens alleen om je te antwoorden.
+        Je bericht komt bij Taper terecht en wordt persoonlijk beantwoord. Je krijgt een kopie per mail. We gebruiken je gegevens alleen om je te antwoorden.
       </p>
     </form>
   );

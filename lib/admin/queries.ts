@@ -67,7 +67,7 @@ export async function orderDetail(id: string) {
 export async function listEmails(type?: string, limit = 300) {
   const db = await getDb();
   return db
-    .select({ id: emailLog.id, type: emailLog.type, recipient: emailLog.recipient, subject: emailLog.subject, status: emailLog.status, createdAt: emailLog.createdAt, orderId: emailLog.orderId, hasPreview: sql<boolean>`${emailLog.previewHtml} is not null` })
+    .select({ id: emailLog.id, type: emailLog.type, recipient: emailLog.recipient, subject: emailLog.subject, status: emailLog.status, createdAt: emailLog.createdAt, orderId: emailLog.orderId, giftCardId: emailLog.giftCardId, hasPreview: sql<boolean>`${emailLog.previewHtml} is not null` })
     .from(emailLog)
     .where(type ? eq(emailLog.type, type) : undefined)
     .orderBy(desc(emailLog.createdAt))

@@ -1,7 +1,8 @@
 import { GENERAL_DELIVERY, type GeneralDelivery } from '@/lib/delivery';
 import { FORMATS, PRICES, formatEuro, type Format } from '@/lib/pricing';
-import { FAQ, answerText } from '@/content/vragen';
+import { answerText, faq } from '@/content/vragen';
 import { PAGE_META } from '@/lib/page-meta';
+import { isEtalage } from '@/lib/site-mode';
 import { SITE_URL, SOCIAL_LINKS, absoluteUrl } from '@/lib/site';
 
 /**
@@ -106,7 +107,7 @@ export function faqPageJsonLd() {
     '@context': CONTEXT,
     '@type': 'FAQPage',
     url: absoluteUrl('/vragen'),
-    mainEntity: FAQ.map((f) => ({
+    mainEntity: faq(isEtalage()).map((f) => ({
       '@type': 'Question',
       name: f.question,
       acceptedAnswer: { '@type': 'Answer', text: answerText(f.answer) },

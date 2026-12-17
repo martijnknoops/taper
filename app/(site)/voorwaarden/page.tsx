@@ -1,13 +1,14 @@
 import type { Metadata } from 'next';
 import { pageMetadata } from '@/lib/page-meta';
 import Link from 'next/link';
+import { isEtalage } from '@/lib/site-mode';
 import { CompanyDetails, ContactEmail, H, LegalPage, Todo } from '@/components/legal/Legal';
 
 export const metadata: Metadata = pageMetadata('/voorwaarden');
 
 export default function VoorwaardenPage() {
   return (
-    <LegalPage title="Algemene voorwaarden" updated="10 december 2026">
+    <LegalPage title="Algemene voorwaarden" updated={isEtalage() ? '10 december 2026' : '17 december 2026'}>
       <H>1. Wie we zijn</H>
       <CompanyDetails />
 
@@ -75,6 +76,25 @@ export default function VoorwaardenPage() {
         Het Belgisch recht is van toepassing. Woon je in Nederland, dan behoud je de bescherming van het dwingende Nederlandse
         consumentenrecht. <Todo>bevoegde rechtbank laten nakijken</Todo>
       </p>
+
+      {/* Phase 18. The showcase sells nothing, so there this text stays away. Describes only what the shop does. */}
+      {!isEtalage() && (
+        <>
+          <H>13. Cadeaubonnen</H>
+          <p>
+            Een cadeaubon is digitaal: je krijgt hem als PDF per mail, of wij mailen hem op de dag die je kiest naar de ontvanger. De bon is geldig tot en
+            met de datum die erop staat. <Todo>minimale geldigheidsduur voor België en Nederland laten nakijken</Todo>
+          </p>
+          <p>
+            Je gebruikt de code bij het bestellen op taper.be, voor één of meer bestellingen. Kost je bestelling minder dan het saldo, dan blijft de rest op
+            de bon staan. Kost ze meer, dan betaal je het verschil. Per bestelling kan je één code gebruiken: een cadeaubon of een kortingscode. Wie de code
+            heeft, kan de bon gebruiken.
+          </p>
+          <p>
+            <Todo>bedenktijd van 14 dagen bij de aankoop van een cadeaubon, inwisselen voor geld, en verlies van de bon laten nakijken</Todo>
+          </p>
+        </>
+      )}
     </LegalPage>
   );
 }

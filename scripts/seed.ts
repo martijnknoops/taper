@@ -58,7 +58,7 @@ export async function seed() {
   if (env().modes.database !== 'pglite') throw new Error('De seed werkt alleen op de lokale PGlite-database.');
   const db = await getDb();
   await db.execute(
-    sql`TRUNCATE orders, order_items, payments, print_jobs, email_log, order_events, contact_requests, order_counters, rate_limits, page_views, mock_payments RESTART IDENTITY CASCADE`,
+    sql`TRUNCATE orders, order_items, payments, print_jobs, email_log, order_events, contact_requests, order_counters, rate_limits, page_views, mock_payments, gift_cards, gift_card_moves RESTART IDENTITY CASCADE`,
   );
 
   const base = new Date('2026-11-02T09:00:00Z').getTime();
