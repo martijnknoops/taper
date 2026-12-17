@@ -94,3 +94,11 @@ RUN chmod +x /usr/local/bin/init-firewall.sh && \
   echo "node ALL=(root) NOPASSWD: /usr/local/bin/init-firewall.sh" > /etc/sudoers.d/node-firewall && \
   chmod 0440 /etc/sudoers.d/node-firewall
 USER node
+
+# Taper: Playwright's Chromium inside the image, downloaded at build time (before the firewall starts).
+# Keep the version equal to @playwright/test in package.json; after an upgrade, change it here and rebuild.
+ENV PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright
+USER root
+RUN mkdir -p /opt/ms-playwright && chown node:node /opt/ms-playwright
+USER node
+RUN npx -y playwright@1.65.2 install chromium
