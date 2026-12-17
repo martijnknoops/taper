@@ -996,3 +996,8 @@ De nieuwe teksten (cadeaupagina, vragen, voorwaarden, privacy, cookies, contact)
 **2026-12-17: De cadeaubon is 2 jaar geldig vanaf de aankoop (beslist door Martijn).**
 Eerst 12 maanden. De termijn is een instelling in maanden in het beheer (standaard 24); `/cadeau` en de voorwaarden lezen ze daar, dus tekst en
 bon kunnen niet verschillen. Op de PDF en in de mails staat altijd de laatste dag. Na die dag is ook het restsaldo niet meer bruikbaar.
+
+**2026-12-17: De testbrowser zit in het image van de dev container (`/opt/ms-playwright`).**
+Waarom: de firewall zoekt IP-adressen alleen op bij de start van de container, waardoor de download achteraf kan mislukken. Tijdens het bouwen
+is er nog geen firewall. Vervangt de keuze van 12 december (headless shell 1243). Alternatief: een volume voor de browsermap; weggehaald omdat
+de download dan nog altijd langs de firewall moet. Bij een upgrade van Playwright moet de versie in de Dockerfile mee veranderen.

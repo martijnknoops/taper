@@ -75,11 +75,9 @@ Claude Code leest of wijzigt `.env.local` nooit; dat doe je zelf.
   tweede server op poort 3101 met Google Tag Manager aan (test-ID, `.data/e2e-tracking`) voor de tracking-tests.
   Aanvragen naar Google worden in die tests onderschept en geblokkeerd.
   Op je Mac installeer je de browser eenmalig met `npx playwright install chromium`.
-  In de dev container blokkeert de firewall die download; daar gebruikt de configuratie automatisch een
-  Chromium headless shell van Playwright's eigen CDN (`~/.cache/ms-playwright/chromium_headless_shell-*`), of
-  het pad in `PW_CHROMIUM_PATH`. Installeren (Linux arm64, build 1243):
-  `curl -o shell.zip https://cdn.playwright.dev/builds/chromium/1243/chromium-headless-shell-linux-arm64.zip` en
-  uitpakken in `~/.cache/ms-playwright/chromium_headless_shell-1243/`.
+  In de dev container zit de browser al in het image (`/opt/ms-playwright`, zie `.devcontainer/Dockerfile`), omdat de
+  firewall de download achteraf kan blokkeren. Na een upgrade van `@playwright/test` pas je de versie in de Dockerfile
+  mee aan en bouw je de container opnieuw. Een andere Chromium gebruiken kan met het pad in `PW_CHROMIUM_PATH`.
 
 ## Mappen
 

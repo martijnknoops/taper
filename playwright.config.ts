@@ -1,26 +1,12 @@
-import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
 
 /**
  * End-to-end tests against `next dev` on port 3100 with its own data dir (.data/e2e), all mocks.
  * Docs: https://playwright.dev/docs/test-configuration , https://playwright.dev/docs/test-webserver
  *
- * Browser: the default Playwright Chromium. In the dev container the firewall blocks that download, so we
- * fall back to a Chromium headless shell from Playwright's own CDN (see README, "Tests") or PW_CHROMIUM_PATH.
+ * Browser: the default Playwright Chromium. In the dev container it is part of the image (PLAYWRIGHT_BROWSERS_PATH,
+ * see .devcontainer/Dockerfile and README, "Tests"). PW_CHROMIUM_PATH optionally points to another Chromium.
  */
-function chromiumPath(): string | undefined {
-  if (process.env.PW_CHROMIUM_PATH) return process.env.PW_CHROMIUM_PATH;
-  const cache = path.join(os.homedir(), '.cache', 'ms-playwright');
-  if (!fs.existsSync(cache)) return undefined;
-  const defaults = fs.readdirSync(cache).filter((d) => /^chromium(_headless_shell)?-\d+$/.test(d));
-  for (const d of defaults.sort().reverse()) {
-    const p = path.join(cache, d, 'chrome-linux', 'headless_shell');
-    if (fs.existsSync(p)) return p;
-  }
-  return undefined;
-}
 
 const PORT = 3100;
 /** Second server for phase 9: Google Tag Manager on (test container id; requests to Google are blocked in the tests). */
@@ -28,7 +14,7 @@ const TRACKING_PORT = 3101;
 /** Third server for phase 10: production build in showcase mode (SITE_MODE=etalage) with a read-only data folder. */
 const ETALAGE_PORT = 3102;
 const ETALAGE_DATA = '.data/e2e-etalage';
-const executablePath = process.platform === 'linux' ? chromiumPath() : undefined;
+const executablePath = process.env.PW_CHROMIUM_PATH;
 const launchOptions = executablePath ? { executablePath } : {};
 
 export default defineConfig({

@@ -43,8 +43,8 @@ RUN SNIPPET="export PROMPT_COMMAND='history -a' && export HISTFILE=/commandhisto
 ENV DEVCONTAINER=true
 
 # Create workspace and config directories and set permissions
-RUN mkdir -p /workspace /home/node/.claude /home/node/.cache/ms-playwright && \
-  chown -R node:node /workspace /home/node/.claude /home/node/.cache
+RUN mkdir -p /workspace /home/node/.claude && \
+  chown -R node:node /workspace /home/node/.claude
 
 WORKDIR /workspace
 
@@ -82,7 +82,7 @@ RUN sh -c "$(wget -O- https://github.com/deluan/zsh-in-docker/releases/download/
 RUN npm install -g @anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}
 
 
-# Taper: system libraries for Playwright's Chromium (browser itself is downloaded per project)
+# Taper: system libraries for Playwright's Chromium (the browser itself is installed at the end of this file)
 USER root
 RUN npx -y playwright@latest install-deps chromium && apt-get clean && rm -rf /var/lib/apt/lists/*
 USER node
