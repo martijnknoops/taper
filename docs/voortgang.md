@@ -567,7 +567,9 @@ preview gebeurt zonder Mollie (nepbetalingen). Branch: `fase-12-paginas-ux-testk
 
 **Open (Martijn)**
 - Minimum en maximum van de cadeaubon kiezen.
-- Migratie `0007_fase18_cadeaubonnen` op Supabase: Martijn gaat eerst na of preview en productie dezelfde database gebruiken en of er een
-  recente back-up is; daarna beslist hij.
+- Migratie `0007_fase18_cadeaubonnen` is uitgevoerd op Supabase (17 december 2026, met akkoord van Martijn). Volgens Martijn heeft
+  alleen Preview in Vercel een `DATABASE_URL`, dus dit raakt alleen de preview-database. De database kent nu 8 van de 8 migraties.
+- Browsertests konden op 17 december 2026 niet draaien: de testbrowser van Playwright ontbreekt in de container en de downloadserver
+  (cdn.playwright.dev) is vanuit de container niet bereikbaar. Daarom nog niet gepusht. `npm test`: 444 groen.
 - Geldigheid (nu 2 jaar, beslist op 17 december 2026) en bedenktijd juridisch laten nakijken. "Eén code per bestelling" is bevestigd.
 - Op `/cadeau` staan van vroeger nog "Cadeauverpakking: prijs volgt" en "op een kaartje erbij"; die zijn niet gebouwd.
