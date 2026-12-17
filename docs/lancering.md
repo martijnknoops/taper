@@ -288,6 +288,9 @@ bestelling in het beheer; de code is dan meteen weer vrij.
 Op 17 december 2026 weggehaald omdat het nog niet gebouwd is:
 
 - [ ] "op een kaartje erbij" (op `/cadeau`, bij Persoonlijke boodschap) kan terug zodra het bedankkaartje van Gelato gebouwd is.
+- [ ] De boodschap voor de ontvanger ("Boodschap op het kaartje (optioneel)" in het bestelformulier en de regel "Boodschap op het
+  kaartje: …" in de bevestigingsmail) kan terug zodra het bedankkaartje van Gelato gebouwd is: zet `GIFT_NOTE_AVAILABLE` in
+  `lib/gift-note.ts` op `true` en pas de test in `tests/unit/gift-note.test.ts` en `tests/e2e/bestellen.spec.ts` aan.
 - [ ] Cadeauverpakking (op `/cadeau` en het vinkje in het bestelformulier) kan terug zodra Martijn een prijs kiest in `lib/pricing.ts`
   (`PRICES.giftWrap`) en de verpakking echt bestelbaar is.
 

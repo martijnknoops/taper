@@ -2,6 +2,7 @@ import { Button, Link, Section, Text } from '@react-email/components';
 import type { Address } from '@/db/schema';
 import { fullName, streetLine } from '@/lib/orders/address';
 import { formatDay } from '@/lib/gift-card';
+import { GIFT_NOTE_AVAILABLE } from '@/lib/gift-note';
 import { Layout, button, colors, h1, p, small } from './Layout';
 
 export interface OrderMailData {
@@ -84,7 +85,7 @@ export function OrderConfirmation({ d }: { d: OrderMailData }) {
       <Summary d={d} />
       <Text style={{ ...p, fontWeight: 600, margin: '0 0 4px' }}>{d.isGift ? 'We versturen het cadeau naar:' : 'We versturen naar:'}</Text>
       <AddressBlock a={d.shippingAddress} />
-      {d.isGift && d.giftMessage && <Text style={p}>Boodschap op het kaartje: &ldquo;{d.giftMessage}&rdquo;</Text>}
+      {GIFT_NOTE_AVAILABLE && d.isGift && d.giftMessage && <Text style={p}>Boodschap op het kaartje: &ldquo;{d.giftMessage}&rdquo;</Text>}
       {d.delivery && <Text style={{ ...p, fontWeight: 600 }}>{d.delivery}</Text>}
       <Text style={p}>
         We maken je printbestand klaar en kijken het na voor het naar de drukker gaat. Zodra je poster onderweg is, krijg je een mail met

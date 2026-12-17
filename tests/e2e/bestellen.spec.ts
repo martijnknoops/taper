@@ -28,7 +28,8 @@ async function orderUntilPayment(page: Page, opts: { gift?: boolean } = {}) {
     await page.locator('#shipping\\.postalCode').fill('1234 AB');
     await page.locator('#shipping\\.city').fill('Utrecht');
     await page.locator('#shipping\\.country').selectOption('NL');
-    await page.getByLabel('Boodschap op het kaartje (optioneel)').fill('Proficiat!');
+    // The gift message field is hidden until the thank-you card exists (lib/gift-note.ts).
+    await expect(page.getByLabel(/Boodschap op het kaartje/)).toHaveCount(0);
   }
   await page.getByLabel(/algemene voorwaarden/).check();
   await page.getByRole('button', { name: /Betalen/ }).click();

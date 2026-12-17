@@ -8,6 +8,7 @@ import { checkCodeAction, createOrderAction, type AppliedCode } from '@/app/acti
 import { applyDiscount, productProblem } from '@/lib/discount';
 import { applyGiftCard, formatDay, looksLikeGiftCode } from '@/lib/gift-card';
 import { STYLE_INFO } from '@/lib/poster/render';
+import { GIFT_NOTE_AVAILABLE } from '@/lib/gift-note';
 import { FORMATS, PAPERS, formatEuro, priceBreakdown, unitPriceOrNull, type Country } from '@/lib/pricing';
 import { FRAME_LABELS } from '@/lib/frame-labels';
 import { deliveryText, type DeliveryEstimate } from '@/lib/delivery';
@@ -130,7 +131,7 @@ export function CheckoutForm() {
         setMessage(ok ? 'Je code is toegepast. Kijk het totaal na en klik nog eens op de knop.' : 'Je code werkt niet. Pas ze aan of maak het vak leeg om verder te gaan.');
         return;
       }
-      const res = await createOrderAction({ design, email, phone, billing, isGift, shipping: isGift ? shipping : undefined, giftMessage, giftWrap: false, discountCode: appliedCode ?? '', expectedTotalCents: price.totalCents, acceptTerms });
+      const res = await createOrderAction({ design, email, phone, billing, isGift, shipping: isGift ? shipping : undefined, giftMessage: GIFT_NOTE_AVAILABLE ? giftMessage : '', giftWrap: false, discountCode: appliedCode ?? '', expectedTotalCents: price.totalCents, acceptTerms });
       if (res.ok) {
         const url = res.checkoutUrl;
         saveDiscountCode(null);
@@ -260,18 +261,20 @@ export function CheckoutForm() {
               <h2 className="mb-2 text-lg">Cadeau</h2>
               <label className="tog">
                 <input type="checkbox" checked={isGift} onChange={(e) => setIsGift(e.target.checked)} />
-                Dit is een cadeau (ander leveradres, boodschap)
+                Dit is een cadeau ({GIFT_NOTE_AVAILABLE ? 'ander leveradres, boodschap' : 'ander leveradres'})
               </label>
               {isGift && (
                 <div className="mt-3 grid gap-1">
                   <p className="muted text-sm">We versturen naar de ontvanger, zonder prijs in het pakket.</p>
                   <h3 className="mb-2 text-base">Naam en adres van de ontvanger</h3>
                   {addrFields('shipping', shipping, setShipping)}
-                  <div className="fld">
-                    <label htmlFor="giftMessage">Boodschap op het kaartje (optioneel)</label>
-                    <textarea id="giftMessage" maxLength={200} value={giftMessage} onChange={(e) => setGiftMessage(e.target.value)} className="min-h-20" />
-                    <small>{giftMessage.length}/200</small>
-                  </div>
+                  {GIFT_NOTE_AVAILABLE && (
+                    <div className="fld">
+                      <label htmlFor="giftMessage">Boodschap op het kaartje (optioneel)</label>
+                      <textarea id="giftMessage" maxLength={200} value={giftMessage} onChange={(e) => setGiftMessage(e.target.value)} className="min-h-20" />
+                      <small>{giftMessage.length}/200</small>
+                    </div>
+                  )}
                   {/* Gift wrap stays hidden until it has a price in lib/pricing.ts and can be ordered (docs/lancering.md). */}
                 </div>
               )}
