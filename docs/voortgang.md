@@ -572,4 +572,4 @@ preview gebeurt zonder Mollie (nepbetalingen). Branch: `fase-12-paginas-ux-testk
 - Browsertests konden op 17 december 2026 niet draaien: de testbrowser van Playwright ontbreekt in de container en de downloadserver
   (cdn.playwright.dev) is vanuit de container niet bereikbaar. Daarom nog niet gepusht. `npm test`: 444 groen.
 - Geldigheid (nu 2 jaar, beslist op 17 december 2026) en bedenktijd juridisch laten nakijken. "Eén code per bestelling" is bevestigd.
-- Op `/cadeau` staan van vroeger nog "Cadeauverpakking: prijs volgt" en "op een kaartje erbij"; die zijn niet gebouwd.
+- "Cadeauverpakking: prijs volgt" en "op een kaartje erbij" zijn weggehaald van `/cadeau`, en de uitgeschakelde cadeauverpakking uit het bestelformulier (17 december 2026). Zie `docs/lancering.md`.

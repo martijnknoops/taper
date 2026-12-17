@@ -49,14 +49,11 @@ export default async function CadeauPage() {
             )}
           </div>
         </div>
-        <div className="mt-6 grid gap-6 md:grid-cols-3">
-          <div className="border-t border-rule pt-4">
-            <h3>Cadeauverpakking</h3>
-            <p className="muted mt-1.5">Stevig ingepakt en klaar om te geven. Prijs volgt.</p>
-          </div>
+        {/* Gift wrap and a separate gift card are not built yet; see docs/lancering.md ("Cadeau: later terug"). */}
+        <div className="mt-6 grid gap-6 md:grid-cols-2">
           <div className="border-t border-rule pt-4">
             <h3>Persoonlijke boodschap</h3>
-            <p className="muted mt-1.5">Op de poster zelf, of op een kaartje erbij.</p>
+            <p className="muted mt-1.5">Op de poster zelf.</p>
           </div>
           <div className="border-t border-rule pt-4">
             <h3>Rechtstreeks verstuurd</h3>

@@ -283,6 +283,14 @@ bestelling in het beheer; de code is dan meteen weer vrij.
 - [ ] TODO privacybeleid: contactaanvragen worden in de database bewaard. Kies een bewaartermijn. Hetzelfde voor cadeaubonnen (naam en
   e-mailadres van koper en ontvanger). Er wordt nu niets automatisch gewist.
 
+## Cadeau: later terug
+
+Op 17 december 2026 weggehaald omdat het nog niet gebouwd is:
+
+- [ ] "op een kaartje erbij" (op `/cadeau`, bij Persoonlijke boodschap) kan terug zodra het bedankkaartje van Gelato gebouwd is.
+- [ ] Cadeauverpakking (op `/cadeau` en het vinkje in het bestelformulier) kan terug zodra Martijn een prijs kiest in `lib/pricing.ts`
+  (`PRICES.giftWrap`) en de verpakking echt bestelbaar is.
+
 ## In te vullen door Martijn (fase 12)
 
 Op de site staan deze als gele "[in te vullen: …]"; in de code als `<Todo>` of `null`.

@@ -8,7 +8,7 @@ import { checkCodeAction, createOrderAction, type AppliedCode } from '@/app/acti
 import { applyDiscount, productProblem } from '@/lib/discount';
 import { applyGiftCard, formatDay, looksLikeGiftCode } from '@/lib/gift-card';
 import { STYLE_INFO } from '@/lib/poster/render';
-import { FORMATS, PAPERS, PRICES, formatEuro, priceBreakdown, unitPriceOrNull, type Country } from '@/lib/pricing';
+import { FORMATS, PAPERS, formatEuro, priceBreakdown, unitPriceOrNull, type Country } from '@/lib/pricing';
 import { FRAME_LABELS } from '@/lib/frame-labels';
 import { deliveryText, type DeliveryEstimate } from '@/lib/delivery';
 import { isPostalCode } from '@/lib/postal-code';
@@ -272,10 +272,7 @@ export function CheckoutForm() {
                     <textarea id="giftMessage" maxLength={200} value={giftMessage} onChange={(e) => setGiftMessage(e.target.value)} className="min-h-20" />
                     <small>{giftMessage.length}/200</small>
                   </div>
-                  <label className="tog opacity-60">
-                    <input type="checkbox" disabled checked={false} readOnly />
-                    Cadeauverpakking ({PRICES.giftWrap === null ? 'prijs volgt, nog niet beschikbaar' : formatEuro(PRICES.giftWrap)})
-                  </label>
+                  {/* Gift wrap stays hidden until it has a price in lib/pricing.ts and can be ordered (docs/lancering.md). */}
                 </div>
               )}
             </div>
