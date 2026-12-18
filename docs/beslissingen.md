@@ -521,8 +521,12 @@ vanaf 1280 px, omdat het daaronder niet op één rij past. Escape sluit het menu
 Alternatief: een horizontaal scrollende menubalk (minder duidelijk dat er meer links zijn).
 
 **2026-12-14: Kleine aanpassingen in de bestaande stijl:** `.btn-sm` en schakelaars 44 px hoog (was 40), knoppen per
-onderdeel minstens 44 px, een vaste spatie tussen € en het bedrag (`formatEuro`), `hyphens: auto` en
-`overflow-wrap: break-word` voor tekst (de site heeft `lang="nl"`), `viewport-fit=cover` met `safe-area`-marges.
+onderdeel minstens 44 px, een vaste spatie tussen € en het bedrag (`formatEuro`), `hyphens: manual` en
+`overflow-wrap: break-word` voor tekst, `viewport-fit=cover` met `safe-area`-marges.
+*Aangepast op 2026-12-18 (beslist door Martijn):* eerst stond hier `hyphens: auto` (automatisch afbreken van woorden,
+op basis van `lang="nl"`). Nu `hyphens: manual`: woorden worden niet meer automatisch afgebroken; een woord dat niet
+past, gaat in zijn geheel naar de volgende regel. `overflow-wrap: break-word` breekt alleen nog een woord dat langer is
+dan de hele regel (bv. een lang webadres), zodat de pagina nooit breder wordt.
 Zoom tot 200 % is gedekt doordat 1280 px op 200 % overeenkomt met 640 CSS-pixels, wat tussen de geteste breedtes valt.
 
 **2026-12-14: "Bekijk poster" in de bestelbalk onder 1024 px.** Op een gsm staat de poster boven de instellingen; één tik

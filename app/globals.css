@@ -61,8 +61,9 @@
     font: 16px/1.6 var(--font-sans);
     overflow-x: clip;
   }
-  /* Long Dutch compounds (and long web addresses) break instead of pushing the page wider (phase 12). html has lang="nl". */
-  p, li, dd, td, th, h1, h2, h3, h4, label, summary, figcaption { overflow-wrap: break-word; hyphens: auto; }
+  /* No automatic hyphenation (Martijn, 18 December 2026): a word that does not fit moves to the next line as a whole.
+     overflow-wrap only breaks a word that is longer than the whole line (e.g. a long web address), so the page never gets wider. */
+  p, li, dd, td, th, h1, h2, h3, h4, label, summary, figcaption { overflow-wrap: break-word; hyphens: manual; }
   h1, h2, h3 {
     font-family: var(--font-titel);
     font-weight: 700;
