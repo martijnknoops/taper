@@ -25,8 +25,8 @@ export default function LeveringPage() {
 
       <H>Wat kost verzending?</H>
       <p>
-        België: inbegrepen in de prijs. Nederland:{' '}
-        {PRICES.shipping.NL === 0 ? <Todo>verzendprijs Nederland (nu voorlopig inbegrepen)</Todo> : formatEuro(PRICES.shipping.NL)}.
+        België: {PRICES.shipping.BE === 0 ? 'inbegrepen in de prijs' : formatEuro(PRICES.shipping.BE)}. Nederland:{' '}
+        {PRICES.shipping.NL === 0 ? 'inbegrepen in de prijs' : formatEuro(PRICES.shipping.NL)}.
       </p>
 
       <H>Hoe snel?</H>

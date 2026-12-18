@@ -1,17 +1,25 @@
 import { expect, test, type Page } from '@playwright/test';
 import { linkFrom, outbox, uniqueEmail, waitForMail } from './helpers';
 
-/** Editor → own GPX → checkout form → fake Mollie page. Returns the customer's e-mail address. */
-async function orderUntilPayment(page: Page, opts: { gift?: boolean } = {}) {
-  const email = uniqueEmail('klant');
-  await page.goto('/maak');
+/** Default design: own 10 km GPX, 30 × 40 in a black frame (€ 89). */
+async function blackFrame30x40(page: Page) {
   await page.getByTestId('bestand').setInputFiles('tests/fixtures/loop-10k.gpx');
   await expect(page.getByTestId('poster-preview')).toContainText('50:00');
   await page.getByRole('group', { name: 'Lijst' }).getByRole('button', { name: 'Zwart hout' }).click();
-  await page.getByRole('button', { name: 'Bestellen' }).click();
+}
+
+/** Editor → own GPX → checkout form → fake Mollie page. Returns the customer's e-mail address. */
+async function orderUntilPayment(page: Page, opts: { gift?: boolean; design?: (page: Page) => Promise<void>; total?: string; overview?: (page: Page) => Promise<void> } = {}) {
+  const { design = blackFrame30x40, total = '€ 89' } = opts;
+  const email = uniqueEmail('klant');
+  await page.goto('/maak');
+  await design(page);
+  await expect(page.getByTestId('prijs')).toHaveText(total);
+  await page.getByRole('button', { name: 'Bestellen', exact: true }).click();
 
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Bestellen');
-  await expect(page.getByTestId('totaal')).toHaveText('€ 89');
+  await expect(page.getByTestId('totaal')).toHaveText(total);
+  await opts.overview?.(page);
   await page.getByLabel('E-mailadres').fill(email);
   await page.locator('#billing\\.firstName').fill('Test');
   await page.locator('#billing\\.lastName').fill('Klant');
@@ -34,7 +42,7 @@ async function orderUntilPayment(page: Page, opts: { gift?: boolean } = {}) {
   await page.getByLabel(/algemene voorwaarden/).check();
   await page.getByRole('button', { name: /Betalen/ }).click();
   await expect(page.getByRole('heading', { name: 'Nep-betaalpagina' })).toBeVisible();
-  await expect(page.getByText('€ 89,00')).toBeVisible();
+  await expect(page.getByText(`${total},00`)).toBeVisible();
   return email;
 }
 
@@ -201,4 +209,60 @@ test('formulier toont fouten bij ontbrekende gegevens', async ({ page }) => {
   await page.getByRole('button', { name: /Betalen/ }).click();
   await expect(page.locator('p[role=alert]')).toContainText('gemarkeerde velden');
   await expect(page.locator('#email-err')).toBeVisible();
+});
+
+/** Price brief 14 December 2026: three orders up to the fake payment, with the new prices. */
+test.describe('prijsopdracht 14 december: bestellen tot de nepbetaling', () => {
+  // Own test address: the shop allows 20 orders per hour per visitor (app/actions/checkout.ts), and the other tests in this
+  // file already use most of that on desktop and mobile together.
+  test.use({ extraHTTPHeaders: { 'x-forwarded-for': `198.18.0.${1 + Math.floor(Math.random() * 250)}` } });
+  test('poster 30 × 40 mat zonder lijst: € 45', async ({ page }) => {
+    await orderUntilPayment(page, {
+      total: '€ 45',
+      design: async (p) => {
+        await p.getByTestId('bestand').setInputFiles('tests/fixtures/loop-10k.gpx');
+        await expect(p.getByTestId('poster-preview')).toContainText('50:00');
+        await expect(p.getByRole('group', { name: 'Papier' }).getByRole('button', { name: 'Mat' })).toHaveAttribute('aria-pressed', 'true');
+      },
+    });
+    await page.getByRole('button', { name: 'Betaald', exact: true }).click();
+    await expectPaid(page);
+  });
+
+  test('ingelijst 50 × 70 (naturel hout, zijdeglans): € 149, zonder meerprijs voor zijdeglans', async ({ page }) => {
+    await orderUntilPayment(page, {
+      total: '€ 149',
+      design: async (p) => {
+        await p.getByTestId('bestand').setInputFiles('tests/fixtures/loop-10k.gpx');
+        await expect(p.getByTestId('poster-preview')).toContainText('50:00');
+        await p.getByRole('group', { name: 'Formaat' }).getByRole('button', { name: '50 × 70 cm' }).click();
+        await p.getByRole('group', { name: 'Lijst' }).getByRole('button', { name: 'Naturel hout' }).click();
+        await expect(p.getByTestId('lijst-meerprijs')).toContainText('+ € 94');
+        await expect(p.getByTestId('lijst-meerprijs')).toContainText('Groot formaat, klaar om op te hangen.');
+        await p.getByRole('group', { name: 'Papier' }).getByRole('button', { name: 'Zijdeglans', exact: true }).click();
+      },
+      overview: async (p) => {
+        await expect(p.getByTestId('overzicht')).toContainText('Zijdeglans');
+        await expect(p.getByTestId('overzicht')).not.toContainText('Zijdeglanspapier');
+      },
+    });
+  });
+
+  test('meerdere routes: zelfde prijs als één route, geen meerprijs zichtbaar', async ({ page }) => {
+    const TRIATHLON = ['triatlon-1-zwemmen.gpx', 'triatlon-2-fietsen.gpx', 'triatlon-3-lopen.gpx'].map((f) => `tests/fixtures/${f}`);
+    await orderUntilPayment(page, {
+      total: '€ 45',
+      design: async (p) => {
+        await p.getByTestId('routekeuze').getByRole('button', { name: 'Meerdere routes' }).click();
+        await p.getByRole('group', { name: 'Soort' }).getByRole('button', { name: 'Onderdelen van één wedstrijd' }).click();
+        await p.getByTestId('bestand').setInputFiles(TRIATHLON);
+        await expect(p.getByTestId('onderdeel')).toHaveCount(3);
+        await expect(p.getByTestId('prijs-volgt-uitleg')).toHaveCount(0);
+      },
+      overview: async (p) => {
+        await expect(p.getByTestId('overzicht')).toContainText('Poster 30 × 40 cm');
+        await expect(p.getByTestId('overzicht')).not.toContainText('Meerdere routes');
+      },
+    });
+  });
 });

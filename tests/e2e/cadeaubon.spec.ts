@@ -49,7 +49,7 @@ async function toCheckout(page: Page) {
   await page.getByTestId('bestand').setInputFiles('tests/fixtures/loop-10k.gpx');
   await expect(page.getByTestId('poster-preview')).toContainText('50:00');
   await page.getByRole('button', { name: 'Bestellen' }).click();
-  await expect(total(page)).toHaveText('€ 39');
+  await expect(total(page)).toHaveText('€ 45');
   const email = uniqueEmail('sporter');
   await page.getByLabel('E-mailadres').fill(email);
   for (const [id, v] of Object.entries({
@@ -147,29 +147,29 @@ test('gebruiken: eerst een poster volledig met de bon, daarna het restsaldo met 
   const first = await toCheckout(page);
   await apply(page, 'TAPER-BON-2222-2222');
   await expect(page.locator('#discountCode-err')).toBeVisible();
-  await expect(total(page)).toHaveText('€ 39');
+  await expect(total(page)).toHaveText('€ 45');
   await apply(page, code.toLowerCase());
-  await expect(page.getByTestId('korting')).toHaveText(new RegExp(`Cadeaubon ${code}\\s*-€\\s39`));
+  await expect(page.getByTestId('korting')).toHaveText(new RegExp(`Cadeaubon ${code}\\s*-€\\s45`));
   await expect(total(page)).toHaveText('€ 0');
-  await expect(page.getByTestId('restsaldo')).toContainText('€ 11');
+  await expect(page.getByTestId('restsaldo')).toContainText('€ 5');
   await page.screenshot({ path: `test-results/cadeaubon-afrekenen-${info.project.name}.png`, fullPage: true });
   await page.getByRole('button', { name: 'Bestellen met je cadeaubon' }).click();
   // No payment page: straight to the order.
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Bedankt voor je bestelling');
-  await expect(page.getByTestId('restsaldo')).toContainText('€ 11');
+  await expect(page.getByTestId('restsaldo')).toContainText('€ 5');
   await page.screenshot({ path: `test-results/cadeaubon-bestelling-${info.project.name}.png`, fullPage: true });
   const mail = await waitForMail((m) => m.to === first && m.type === 'bestelbevestiging');
-  expect(plain(mail.text)).toContain(`Cadeaubon ${code}: -€ 39`);
-  expect(plain(mail.text)).toContain('Resterend saldo op je cadeaubon: € 11');
+  expect(plain(mail.text)).toContain(`Cadeaubon ${code}: -€ 45`);
+  expect(plain(mail.text)).toContain('Resterend saldo op je cadeaubon: € 5');
 
   await toCheckout(page);
   await apply(page, code);
-  await expect(total(page)).toHaveText('€ 28');
-  await page.getByRole('button', { name: 'Betalen (€ 28)' }).click();
-  await expect(page.getByText(/39,00 euro - 11,00 euro cadeaubon/)).toBeVisible();
+  await expect(total(page)).toHaveText('€ 40');
+  await page.getByRole('button', { name: 'Betalen (€ 40)' }).click();
+  await expect(page.getByText(/45,00 euro - 5,00 euro cadeaubon/)).toBeVisible();
   await pay(page, 'Mislukt');
   await expect(page.getByTestId('bestelstatus')).toHaveAttribute('data-status', 'betaling_mislukt');
-  await expect(page.getByTestId('restsaldo')).toContainText('€ 11'); // back on the card
+  await expect(page.getByTestId('restsaldo')).toContainText('€ 5'); // back on the card
   await page.getByRole('button', { name: /Opnieuw betalen/ }).click();
   await pay(page);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Bedankt voor je bestelling');
@@ -178,7 +178,7 @@ test('gebruiken: eerst een poster volledig met de bon, daarna het restsaldo met 
   await toCheckout(page);
   await apply(page, code);
   await expect(page.locator('#discountCode-err')).toBeVisible();
-  await expect(total(page)).toHaveText('€ 39');
+  await expect(total(page)).toHaveText('€ 45');
 
   await login(page);
   await page.goto('/beheer/cadeaubonnen');
@@ -203,7 +203,7 @@ test('de bon blijft van toepassing bij een poster met lijst', async ({ page }) =
   const { code } = await buy(page, '20');
   await toCheckout(page);
   await apply(page, code);
-  await expect(total(page)).toHaveText('€ 19');
+  await expect(total(page)).toHaveText('€ 25');
   await page.getByRole('link', { name: /Terug naar je ontwerp/ }).click();
   await page.getByTestId('bestand').setInputFiles('tests/fixtures/loop-10k.gpx');
   await page.getByRole('group', { name: 'Lijst' }).getByRole('button', { name: 'Zwart hout' }).click();

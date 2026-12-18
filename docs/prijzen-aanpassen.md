@@ -26,8 +26,10 @@ Nederland op € 6,95."_ De agent doet de rest en toont je een tabel met oud en 
    - Zone 3 (los en ingelijst, `PRICES.zone3`): zelfde grenzen als de posterprijzen (€ 10 tot € 500), of `null`;
    - meerprijs meerdere routes (`PRICES.multiRouteSurcharge`): tussen € 0 en € 50, of `null`.
 
-   `null` betekent: nog niet te koop. De editor toont dan "Prijs volgt" zonder bestelknop, en de server weigert de
-   bestelling (`NotForSaleError`).
+   `null` betekent: nog niet te koop. Voor een poster (Zone 3) toont de editor dan "Prijs volgt" zonder bestelknop, en de
+   server weigert de bestelling (`NotForSaleError`). Cadeauverpakking en digitale versie met `null` worden **nergens**
+   getoond (prijsopdracht 14 december 2026). Een meerprijs van `0` (zijdeglans, meerdere routes) geeft geen extra regel en
+   geen "+ € 0"; de teksten zeggen dan "zelfde prijs".
 
    Ligt een gevraagde prijs buiten die grenzen, stop dan en vraag Martijn eerst. De grenzen pas je alleen aan op
    uitdrukkelijke vraag van Martijn.
@@ -47,22 +49,23 @@ Nederland op € 6,95."_ De agent doet de rest en toont je een tabel met oud en 
 
 Deze blijven `TODO` tot Martijn ze kiest:
 
-- verzending naar Nederland (`PRICES.shipping.NL`, nu voorlopig `0` = inbegrepen);
-- cadeauverpakking (`PRICES.giftWrap`, nu `null`);
-- digitale versie (`PRICES.digital`, nu `null`);
+- cadeauverpakking (`PRICES.giftWrap`, nu `null`, verborgen);
+- digitale versie (`PRICES.digital`, nu `null`, verborgen);
 - Zone 3, los en ingelijst, per formaat (`PRICES.zone3.poster` en `PRICES.zone3.framed`, nu `null`). **Zone 3 is
   geparkeerd** (fase 11b, `ZONE3_ENABLED = false` in `lib/features.ts`): deze prijzen zijn pas relevant als Zone 3
-  terugkomt. Tot dan blijven ze `null`, en ook met een prijs zou een Zone 3-bestelling geweigerd worden;
-- meerprijs voor meerdere routes op één poster (`PRICES.multiRouteSurcharge`, nu `null`).
+  terugkomt. Tot dan blijven ze `null`, en ook met een prijs zou een Zone 3-bestelling geweigerd worden.
 
-**Zodra Martijn een Zone 3-prijs of de meerprijs kiest**, moeten ook deze testregels mee, want die controleren nu dat
-de prijs nog open is:
+Besloten in de prijsopdracht van 14 december 2026 (`docs/opdrachten/prijzen-2026-12-14.md`): verzending naar Nederland
+`0` (inbegrepen), meerprijs zijdeglans `0`, meerprijs meerdere routes `0` (17 december).
+
+**Zodra Martijn een Zone 3-prijs kiest**, moeten ook deze testregels mee, want die controleren nu dat de prijs nog open
+is:
 
 - `tests/unit/zone3.test.ts`: `expect(PRICES.zone3.poster['30x40']).toBeNull()` en de verwachting "Prijs volgt"
   (de test wordt dan: de juiste prijs en een geslaagde bestelling);
 - `tests/unit/zone3-geparkeerd.test.ts`: "de Zone 3-prijzen blijven null" (alleen zolang Zone 3 geparkeerd is);
-- `tests/unit/meerdere-routes.test.ts`: `expect(PRICES.multiRouteSurcharge).toBeNull()`;
-- `tests/e2e/zone3-routes.spec.ts`: `expectPriceToFollow(...)` op de plaatsen met Zone 3 of meerdere routes.
+- `tests/unit/meerdere-routes.test.ts`: `expect(PRICES.multiRouteSurcharge).toBe(0)` (als de meerprijs ooit verandert);
+- `tests/e2e/zone3-routes.spec.ts`: `expectPriceToFollow(...)` op de plaatsen met Zone 3, en de verwachte `€ 45` bij meerdere routes.
 
 Een poster met Zone 3 én meerdere routes kost dan de Zone 3-prijs plus de meerprijs (`priceBreakdown` toont beide regels).
 
@@ -74,13 +77,15 @@ of een prijsafspraak **letterlijk** en moeten bij een wijziging meegenomen worde
 | Plaats | Wat | Wanneer aanpassen |
 | --- | --- | --- |
 | `lib/pricing.ts` | alle bedragen | altijd |
-| `components/editor/Editor.tsx` | "incl. btw, levering in België inbegrepen"; "Prijs volgt" bij `null` | als verzending naar België niet meer gratis is |
-| `components/site/PriceTable.tsx`, `app/(site)/zone-3/page.tsx` | meerdere routes (en Zone 3, alleen als die aan staat): "prijs volgt" of het bedrag | volgt automatisch |
+| `components/editor/Editor.tsx` | "incl. btw, verzending inbegrepen naar België en Nederland"; "Prijs volgt" bij `null`; meerprijs van een lijst ("Een lijst kost + € 44 …", berekend) | als verzending niet meer inbegrepen is |
+| `components/site/PriceTable.tsx`, `app/(site)/zone-2/page.tsx`, `app/(site)/zone-3/page.tsx` | prijzen en meerprijs lijst (berekend), "Verzending inbegrepen naar België en Nederland", "Mat of zijdeglans: zelfde prijs", meerdere routes "zelfde prijs als één route" | tekst over verzending als die niet meer inbegrepen is; de rest volgt automatisch |
+| `lib/structured-data.ts` | korte feiten: "incl. btw en verzending naar België en Nederland" | als verzending niet meer inbegrepen is |
 | `components/checkout/CheckoutForm.tsx`, `emails/OrderMails.tsx` | "inbegrepen" bij verzending als het bedrag 0 is | volgt automatisch |
-| `app/(site)/verzending-en-retour/page.tsx` | "België: inbegrepen in de prijs" + TODO Nederland | bij een verzendprijs (juridische tekst: Martijn beslist) |
-| `app/(site)/voorwaarden/page.tsx` | "België is inbegrepen" + TODO Nederland | idem |
+| `app/(site)/verzending-en-retour/page.tsx` | "België/Nederland: inbegrepen in de prijs" (of het bedrag) | volgt automatisch (juridische tekst: Martijn beslist) |
+| `app/(site)/voorwaarden/page.tsx` | "Verzending naar België en Nederland is inbegrepen in de prijs" | bij een verzendprijs |
 | `tests/unit/pricing.test.ts` | verwachte bedragen per combinatie | altijd mee bijwerken |
-| `tests/e2e/editor.spec.ts`, `tests/e2e/bestellen.spec.ts` | verwachte prijzen (€ 39, € 89, € 119, € 124, € 89,00) | altijd mee bijwerken |
+| `tests/e2e/editor.spec.ts`, `tests/e2e/bestellen.spec.ts`, `kortingscodes.spec.ts`, `cadeaubon.spec.ts`, `etalage.spec.ts`, `paginas.spec.ts`, `zone3-routes.spec.ts` | verwachte prijzen (€ 45, € 89, € 149, + € 44, + € 94, € 45,00) | altijd mee bijwerken |
+| `tests/unit/payments.test.ts`, `kortingscodes.test.ts`, `tracking.test.ts`, `print.test.ts` | verwachte bedragen van testbestellingen | altijd mee bijwerken |
 | `docs/briefing-taper-zone2.md`, `STAPPENPLAN.md` | prijzen in de briefing | niet aanpassen (document van Martijn) |
 
 Zoeken naar andere vermeldingen: `grep -rnE "€ ?[0-9]" app components emails lib tests`.

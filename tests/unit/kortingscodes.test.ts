@@ -155,13 +155,13 @@ describe('bestellen en betalen met een code', () => {
   it('€ 1 bij Mollie, volle prijs en korting bewaard; betaald = gebruikt, en niet nog eens', async () => {
     const code = await newCode();
     const order = await createOrder(checkout(code.toLowerCase(), { format: '50x70', paper: 'zijdeglans' }));
-    expect(order).toMatchObject({ discountCode: code, subtotalCents: 5400, discountCents: 5300, totalCents: 100 });
+    expect(order).toMatchObject({ discountCode: code, subtotalCents: 5500, discountCents: 5400, totalCents: 100 });
     expect(await statusOfCode(code)).toBe('in_gebruik');
     await startPayment(order.id);
     const p = await latestPayment(order.id);
     expect(p.amountCents).toBe(100);
     const [mollie] = await (await getDb()).select().from(mockPayments).where(eq(mockPayments.id, p.molliePaymentId));
-    expect(mollie).toMatchObject({ amountValue: '1.00', amountCurrency: 'EUR', description: `Taper bestelling ${order.number} (54,00 euro - 53,00 euro korting)` });
+    expect(mollie).toMatchObject({ amountValue: '1.00', amountCurrency: 'EUR', description: `Taper bestelling ${order.number} (55,00 euro - 54,00 euro korting)` });
 
     await expect(createOrder(checkout(code))).rejects.toEqual(reason('in_gebruik'));
     expect((await finish(order.id, 'paid')).outcome).toBe('verwerkt');
@@ -182,8 +182,8 @@ describe('bestellen en betalen met een code', () => {
     const db = await getDb();
     const mails = await db.select().from(emailLog).where(eq(emailLog.orderId, order.id));
     const text = mails.find((m) => m.type === 'bestelbevestiging')!.previewText!.replace(/\s+/g, ' ');
-    expect(text).toContain('Poster 30 × 40 cm: € 39');
-    expect(text).toContain(`Kortingscode ${code}: -€ 38`);
+    expect(text).toContain('Poster 30 × 40 cm: € 45');
+    expect(text).toContain(`Kortingscode ${code}: -€ 44`);
     expect(text).toContain('Totaal (incl. btw): € 1');
     expect(JSON.stringify(mails)).not.toContain(LABEL);
     expect(JSON.stringify(await db.select().from(orderEvents).where(eq(orderEvents.orderId, order.id)))).not.toContain(LABEL);
@@ -276,7 +276,7 @@ describe('bestellen en betalen met een code', () => {
 
   it('zonder code verandert er niets', async () => {
     const order = await createOrder(checkout(''));
-    expect(order).toMatchObject({ discountCode: null, discountCents: 0, totalCents: 3900 });
+    expect(order).toMatchObject({ discountCode: null, discountCents: 0, totalCents: 4500 });
   });
 
   it('meting: het echt betaalde bedrag, zonder de code', async () => {

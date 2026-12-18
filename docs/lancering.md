@@ -35,7 +35,7 @@ Wat de etalage doet:
   "Bestellen kan binnenkort".
 - Het contactformulier is vervangen door "Contact opnemen kan binnenkort." (geen e-mailadres, tot je er een bevestigt).
   De wachtlijst bestaat sinds fase 11 niet meer: `/wachtlijst` stuurt door naar de startpagina.
-- Meerdere routes werken in de editor; zolang de meerprijs `TODO` is, staat er "Prijs volgt" zonder bestelknop. Zone 3
+- Meerdere routes werken in de editor, aan dezelfde prijs als één route (besloten 17 december 2026). Zone 3
   is geparkeerd (fase 11b) en nergens zichtbaar.
 - `/bestellen`, `/bestelling/...`, `/beheer`, `/dev` en alle `/api`-routes (ook de webhooks) geven 404,
   en elke server-actie wordt geweigerd, ook bij een rechtstreeks verzoek.
@@ -294,6 +294,33 @@ Op 17 december 2026 weggehaald omdat het nog niet gebouwd is:
 - [ ] Cadeauverpakking (op `/cadeau` en het vinkje in het bestelformulier) kan terug zodra Martijn een prijs kiest in `lib/pricing.ts`
   (`PRICES.giftWrap`) en de verpakking echt bestelbaar is.
 
+## Prijsopdracht 14 december 2026: later terug of nog te doen
+
+- [ ] **Cadeauverpakking en digitale versie** zijn nergens meer zichtbaar (niet in de editor, de prijstabel, `/formaten` of
+  `/zone-2`), zolang hun prijs `null` is. Ze kunnen terug zodra Martijn een prijs kiest in `lib/pricing.ts` (`PRICES.giftWrap`,
+  `PRICES.digital`, via `docs/prijzen-aanpassen.md`). De digitale versie verschijnt dan vanzelf weer in de prijstabel, op
+  `/formaten` en als keuze in de editor; de levering ervan (bestand mailen) moet nog gebouwd worden. De cadeaubon is iets anders en
+  blijft gewoon te koop.
+- [ ] **TODO: Navragen bij Gelato hoe grote lijsten verpakt worden.** Tot dan staat bij de ingelijste 50 × 70 alleen "Groot formaat,
+  klaar om op te hangen.", zonder bewering over de verpakking.
+- [ ] **Bedankkaartje (Gelato "Packaging Insert", € 0,83 per bestelling).** Nog niets gebouwd. Wat nodig is:
+  1. **Product-UID.** De beschikbare UID's voor inserts staan in het Gelato-dashboard bij de branding-instellingen, onderdeel
+     "Label and Insert". Het formaat zit in de UID (het voorbeeld in de documentatie is liggend 101 × 152 mm, 4 × 6 inch).
+     Kies het formaat en geef de UID door; die komt dan in `lib/integrations/print/products.ts` (een aparte sleutel, niet bij de
+     32 postersleutels).
+  2. **Ontwerp van het kaartje.** Een bestand op het formaat van de gekozen UID (PDF bij voorkeur PDF/X-1a of PDF/X-4; ook PNG,
+     JPEG, TIFF of SVG kunnen). Een insert heeft een ingebouwde witte rand van 0,15 cm rondom en heeft **geen afloop (bleed)**
+     nodig; houd tekst dus niet tegen de rand. Vast ontwerp (logo, korte bedanking) of per bestelling met de boodschap van de
+     gever (dan `GIFT_NOTE_AVAILABLE` in `lib/gift-note.ts` aanzetten, zie "Cadeau: later terug").
+  3. **In de order-aanroep.** De insert gaat mee als een **extra item** in dezelfde order (zelfde aanroep als de poster), met
+     eigen `productUid`, een `files`-lijst met de URL van het kaartje en `quantity: 1`. Maximaal één insert per order, anders
+     weigert Gelato de order. Aanpassen in `lib/print/service.ts` (items) en `lib/integrations/print/gelato-body.ts`; de
+     inkoopprijs van het kaartje telt mee in de marge, niet in de verkoopprijs (die blijft in `lib/pricing.ts`).
+  Bronnen: [Using Branded Inserts & Labels](https://dashboard.gelato.com/docs/guides/branded-packaging-guide/),
+  [Are Packaging Inserts printed edge-to-edge?](https://support.gelato.com/en/articles/8996253-are-packaging-inserts-or-branded-labels-printed-in-full-color-and-edge-to-edge),
+  [Create order](https://dashboard.gelato.com/docs/orders/v4/create/) (gelezen op 18 december 2026; de API-referentie zelf was
+  vanuit de container niet volledig leesbaar, dus de veldnamen nog eens nakijken bij het bouwen).
+
 ## In te vullen door Martijn (fase 12)
 
 Op de site staan deze als gele "[in te vullen: …]"; in de code als `<Todo>` of `null`.
@@ -306,14 +333,12 @@ Op de site staan deze als gele "[in te vullen: …]"; in de code als `<Todo>` of
 | Wie je bent, waarom je loopt of fietst, hoe het idee ontstond | `app/(site)/over/page.tsx` (drie plaatsen met een voorbeeldzin) |
 | Algemene levertermijn België/Nederland: beheer → Drukker → "Levertijden opvragen", daarna de tekst kiezen (fase 15) | `GENERAL_DELIVERY` in `lib/delivery.ts` (verschijnt dan vanzelf op `/verzending-en-retour`, bij de korte feiten, in de FAQ, als terugval bij het bestellen en in de gestructureerde gegevens); daarnaast `app/(site)/voorwaarden/page.tsx` |
 | Minimum en maximum van de cadeaubon (fase 18) | Beheer → Instellingen → Cadeaubon; zolang ze leeg zijn, is de bon niet te koop |
-| Verzendprijs Nederland | `lib/pricing.ts` (via `docs/prijzen-aanpassen.md`) |
 | Aantal dagen om een drukfout of beschadiging te melden | `app/(site)/verzending-en-retour/page.tsx`, `app/(site)/voorwaarden/page.tsx` |
 | Wettelijke verwijzingen (herroepingsrecht, garantie) laten nakijken | `app/(site)/verzending-en-retour/page.tsx`, `app/(site)/voorwaarden/page.tsx` |
 | Bewaartermijnen (route, bestellingen, contact, printbestanden, cookiekeuze, Google/Meta) | `app/(site)/privacy/page.tsx` |
 | Regio van het Supabase-project | `app/(site)/privacy/page.tsx` |
 | Verwerkersovereenkomsten en doorgiftemechanisme per dienst | `app/(site)/privacy/page.tsx` |
 | Gekozen cookiebanner | `app/(site)/privacy/page.tsx`, `app/(site)/cookies/page.tsx` |
-| Papiergewicht, afwerking van de lijsten, glas of plexi, ophanging | `app/(site)/formaten/page.tsx` (na de keuze van de Gelato-producten) |
 | Product-UID's van Gelato (32 sleutels) | via beheer → Drukker: productcodes, daarna `lib/integrations/print/products.ts` |
 | Garmin: exacte naam van de knop voor het originele bestand | `app/(site)/je-route-exporteren/page.tsx` (zelf even nakijken in Garmin Connect) |
 | Sfeerfoto's (poster aan de muur), minstens 2000 px breed, naam `home-…`, `zone2-…` of `formaten-…` (fase 13) | `public/sfeer/origineel/`, daarna `npm run sfeer` (uitleg in `public/sfeer/README.md`) |
@@ -331,7 +356,7 @@ Op de site staan deze als gele "[in te vullen: …]"; in de code als `<Todo>` of
 | Merkcheck BOIP/TMview op "Taper" | ⛔ | Briefing punt 2: vóór je geld uitgeeft aan drukwerk. |
 | Juridische teksten laten nakijken | 🟡 | `/voorwaarden`, `/privacy`, `/cookies`, `/verzending-en-retour` ("Levering, retour en garantie") zijn concepten met `[in te vullen]`. Claude is geen jurist. |
 | Bedrijfsgegevens invullen | 🟡 | Naam, adres, ondernemingsnummer, btw-status en e-mailadres in `lib/company.ts` (fase 12). Btw-status bepaalt ook of "incl. btw" klopt. |
-| Open prijsvragen | 🟡 | Verzending Nederland (nu € 0, TODO), cadeauverpakking, digitale versie (`lib/pricing.ts`). |
+| Open prijsvragen | 🟡 | Cadeauverpakking en digitale versie (`lib/pricing.ts`, nu `null` en verborgen). Verzending Nederland is besloten: inbegrepen (prijsopdracht 14 december 2026). |
 | Tekst en foto "Over mij" | 🟡 | Opbouw klaar (fase 12), persoonlijke feiten en foto `[in te vullen]`. |
 | Algemene levertermijn | ⛔ | Beheer → Drukker → "Levertijden opvragen", daarna de tekst doorgeven (`lib/delivery.ts`). Tel je eigen tijd om een bestelling na te kijken en te bevestigen erbij. Tot dan toont de site geen algemene termijn. |
 | TODO (juridische controle): Een consument moet vóór de aankoop weten wanneer geleverd wordt; nagaan of de getoonde verwachte periode volstaat. | ⛔ | Zonder algemene termijn ziet een klant niets over de levering als de offerte van Gelato mislukt. Vul de algemene termijn dus in vóór de lancering. |
@@ -398,6 +423,7 @@ Stappen, zelf te doen (sleutels nooit in de code of in een bericht aan Claude):
 | `GELATO_API_KEY`, `PRINT_MODE=draft` | ⛔ | Met `draft` kunnen alleen conceptorders gemaakt worden. |
 | Product-UID's invullen in `lib/integrations/print/products.ts` | 🟡 | Alle 32 ingevuld. Bevestigd: de 8 zonder lijst en 30x40 mat zwart/naturel hout staand. De andere 22 lijstcodes zijn samengesteld: bevestigen met "Ingevulde codes controleren" (geen rode regels). |
 | TODO: Houtsoort van Gelato 'Natural wood' nagaan. | ⛔ | Tot dan heet de lijst voor klanten "naturel hout", nergens "eik". Intern blijven de sleutels `eiken`/`-eik`. Het label staat in `lib/frame-labels.ts`; `FRAMES.eiken.label` in `lib/pricing.ts` zegt nog "Eiken" maar wordt niet meer getoond. |
+| TODO: Navragen bij Gelato hoe grote lijsten verpakt worden. | ⛔ | Tot dan geen bewering over stevige verpakking bij de ingelijste 50 × 70 (prijsopdracht 14 december 2026). |
 | Veldnamen van de API controleren | ⛔ | De API-referentie was vanuit de container niet leesbaar; zie `TODO(fase 8)` in `gelato-body.ts`. |
 | Eén conceptorder maken en bekijken in het Gelato-dashboard | ⛔ | Controleer ook of het PDF zonder waarschuwing aanvaard wordt (PDF/X-4, zie beslissingen). |
 | Webhook instellen met header `X-Taper-Token` = `GELATO_WEBHOOK_SECRET` | ⛔ | URL `https://<domein>/api/webhooks/gelato`. |

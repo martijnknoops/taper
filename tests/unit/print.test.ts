@@ -17,10 +17,10 @@ import { createTestOrder } from './helpers';
 
 const MM = 72 / 25.4;
 
-async function paidOrder(frame: 'geen' | 'zwart' = 'zwart') {
+async function paidOrder(frame: 'geen' | 'zwart' | 'eiken' = 'zwart', paper: 'mat' | 'zijdeglans' = 'mat', format: '30x40' | '50x70' = '30x40') {
   const config = demoPosterConfig('half');
   const data = checkoutSchema.parse({
-    design: { config: { ...config, route: { ...config.route, demo: false } }, product: { format: '30x40', paper: 'mat', frame } },
+    design: { config: { ...config, route: { ...config.route, demo: false } }, product: { format, paper, frame } },
     email: 'print@voorbeeld.test',
     billing: { firstName: 'Print', lastName: 'Klant', street: 'Drukstraat', houseNumber: '3', addition: '', postalCode: '2000', city: 'Antwerpen', country: 'BE' },
     isGift: false,
@@ -121,6 +121,18 @@ describe('Gelato dry-run', () => {
     expect(req.body.items[0]!.files[0]!.url).toMatch(/\/api\/bestanden\/bestellingen\/.+\.pdf\?exp=\d+&sig=/);
     expect(JSON.stringify(jobs)).not.toMatch(/X-API-KEY/i);
     expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('prijsopdracht 14 december: lijst + zijdeglans wordt aanvaard, kost evenveel als mat en gaat naar het juiste Gelato-product', async () => {
+    const order = await paidOrder('eiken', 'zijdeglans', '50x70');
+    expect(order.totalCents).toBe(14900); // same as 50 × 70 mat framed
+    await runAfterPaid(order.id);
+    expect(await statusOf(order.id)).toBe('bij_drukker_concept');
+    const draft = (await jobsOf(order.id)).find((j) => j.action === 'draft')!;
+    const uid = (draft.request as { body: ReturnType<typeof buildDraftOrderBody> }).body.items[0]!.productUid;
+    // "Premium Semi-Glossy Paper Wooden Framed Poster", Ready-to-hang, eik = Wood (natural-wood).
+    expect(uid).toBe(GELATO_PRODUCT_UIDS['50x70-zijdeglans-eik']);
+    expect(uid).toMatch(/^frame_and_poster_mounted_product_frs_500x700-mm_frc_natural-wood_.*_pt_200-gsm-coated-silk_/);
   });
 
   it('bevestigen kan niet in nepmodus', async () => {

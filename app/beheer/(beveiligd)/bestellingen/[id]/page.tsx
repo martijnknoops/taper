@@ -96,8 +96,13 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
               {o.isGift ? (
                 <p className="m-0">
                   Ja{o.giftMessage ? `: "${o.giftMessage}"` : ', zonder boodschap'}
-                  <br />
-                  Cadeauverpakking: {o.giftWrap ? 'ja' : 'nee'}
+                  {/* Gift wrap is not for sale (PRICES.giftWrap = null): only shown if an order ever has it. */}
+                  {o.giftWrap && (
+                    <>
+                      <br />
+                      Cadeauverpakking: ja
+                    </>
+                  )}
                 </p>
               ) : (
                 <p className="m-0">Nee</p>

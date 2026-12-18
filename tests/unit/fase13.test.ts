@@ -125,8 +125,8 @@ describe('fase 13 B: gestructureerde gegevens (JSON-LD)', () => {
       expect(prices).toEqual([...formats.map((f) => schemaPrice(PRICES.poster[f])), ...formats.map((f) => schemaPrice(PRICES.framed[f]))]);
       for (const o of prod.offers) {
         expect(o.eligibleRegion.map((r) => r.name)).toEqual(['BE', 'NL']);
-        expect(o.shippingDetails.shippingDestination.addressCountry).toBe('BE');
-        expect(o.shippingDetails.shippingRate.value).toBe(schemaPrice(PRICES.shipping.BE));
+        expect(o.shippingDetails.map((s) => s.shippingDestination.addressCountry)).toEqual(['BE', 'NL']);
+        for (const s of o.shippingDetails) expect(s.shippingRate.value).toBe(schemaPrice(PRICES.shipping[s.shippingDestination.addressCountry]));
       }
     }
   });
@@ -153,7 +153,10 @@ describe('fase 13 B: gestructureerde gegevens (JSON-LD)', () => {
 describe('fase 13 B: korte feitelijke alinea en llms.txt', () => {
   it('prijzen komen uit lib/pricing.ts; geen levertijd (nog onbekend)', () => {
     const t = shortFactsText();
-    for (const c of [PRICES.poster['30x40'], PRICES.poster['50x70'], PRICES.framed['30x40'], PRICES.framed['50x70'], PRICES.zijdeglansSurcharge]) expect(t).toContain(formatEuro(c));
+    for (const c of [PRICES.poster['30x40'], PRICES.poster['50x70'], PRICES.framed['30x40'], PRICES.framed['50x70']]) expect(t).toContain(formatEuro(c));
+    // Price brief 14 December 2026: no surcharge for zijdeglans, so none is mentioned.
+    expect(t).toContain('mat of zijdeglans kost hetzelfde');
+    expect(t).not.toContain('extra');
     expect(t).toContain('België en Nederland');
     expect(t).not.toMatch(/werkdag|dagen|levertijd|review|klanten/i);
   });

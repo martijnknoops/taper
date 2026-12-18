@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { checkoutSchema, posterConfigSchema } from '@/lib/orders/validation';
 import { createOrder } from '@/lib/orders/checkout';
-import { NotForSaleError, PRICES } from '@/lib/pricing';
+import { PRICES } from '@/lib/pricing';
 import {
   MAX_LEGS,
   MAX_TOTAL_POINTS,
@@ -196,9 +196,9 @@ describe('maximum 8 en puntengrens', () => {
   });
 });
 
-describe('prijs null blokkeert bestellen van meerdere routes', () => {
-  it('ook via de server', async () => {
-    expect(PRICES.multiRouteSurcharge).toBeNull(); // TODO(Martijn): remove this line once the surcharge is set
+describe('meerdere routes kosten hetzelfde als één route (besloten 17 december 2026)', () => {
+  it('de server aanvaardt de bestelling, aan de prijs van één route', async () => {
+    expect(PRICES.multiRouteSurcharge).toBe(0);
     const config = await multiConfig(TRIATHLON, 'onderdelen');
     const data = checkoutSchema.parse({
       design: { config, product: { format: '30x40', paper: 'mat', frame: 'geen' } },
@@ -207,7 +207,8 @@ describe('prijs null blokkeert bestellen van meerdere routes', () => {
       isGift: false,
       acceptTerms: true,
     });
-    await expect(createOrder(data)).rejects.toBeInstanceOf(NotForSaleError);
+    const order = await createOrder(data);
+    expect(order.totalCents).toBe(PRICES.poster['30x40']);
   });
 });
 

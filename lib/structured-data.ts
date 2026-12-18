@@ -1,5 +1,5 @@
 import { GENERAL_DELIVERY, type GeneralDelivery } from '@/lib/delivery';
-import { FORMATS, PRICES, formatEuro, type Format } from '@/lib/pricing';
+import { FORMATS, PRICES, formatEuro, type Country, type Format } from '@/lib/pricing';
 import { answerText, faq } from '@/content/vragen';
 import { PAGE_META } from '@/lib/page-meta';
 import { isEtalage } from '@/lib/site-mode';
@@ -53,17 +53,16 @@ export function organizationJsonLd() {
 }
 
 /**
- * The Zone 2 poster with one offer per size, with and without frame, on matte paper (the base price; silk costs
- * PRICES.zijdeglansSurcharge more). Shipping rate only for Belgium: that one is in the briefing (included). For the
- * Netherlands the rate is still a TODO in lib/pricing.ts, so only "delivers to NL" is stated, without a rate.
- * Availability MadeToOrder: every poster is printed on order.
+ * The Zone 2 poster with one offer per size, with and without frame (matte and silk cost the same since the price brief
+ * of 14 December 2026; any PRICES.zijdeglansSurcharge would come on top). One shipping rate per delivery country, from
+ * PRICES.shipping (Belgium and the Netherlands: included). Availability MadeToOrder: every poster is printed on order.
  */
 export function zone2ProductJsonLd(path: '/zone-2' | '/formaten', general: GeneralDelivery | null = GENERAL_DELIVERY) {
   const url = absoluteUrl(path);
-  const shippingBE = {
+  const shipping = (country: Country) => ({
     '@type': 'OfferShippingDetails',
-    shippingRate: { '@type': 'MonetaryAmount', value: schemaPrice(PRICES.shipping.BE), currency: 'EUR' },
-    shippingDestination: { '@type': 'DefinedRegion', addressCountry: 'BE' },
+    shippingRate: { '@type': 'MonetaryAmount', value: schemaPrice(PRICES.shipping[country]), currency: 'EUR' },
+    shippingDestination: { '@type': 'DefinedRegion', addressCountry: country },
     // Only once Martijn chose the general delivery time. Gelato's days include production, so handling is 0.
     ...(general
       ? {
@@ -74,7 +73,7 @@ export function zone2ProductJsonLd(path: '/zone-2' | '/formaten', general: Gener
           },
         }
       : {}),
-  };
+  });
   const offer = (format: Format, framed: boolean) => ({
     '@type': 'Offer',
     name: `Poster ${FORMATS[format].label}${framed ? ', ingelijst' : ''}`,
@@ -84,7 +83,7 @@ export function zone2ProductJsonLd(path: '/zone-2' | '/formaten', general: Gener
     itemCondition: 'https://schema.org/NewCondition',
     url: absoluteUrl('/maak'),
     eligibleRegion: DELIVERY_COUNTRIES.map((c) => ({ '@type': 'Country', name: c })),
-    shippingDetails: shippingBE,
+    shippingDetails: (['BE', 'NL'] as const).map(shipping),
     seller: { '@id': ORG_ID },
   });
   const formats = Object.keys(FORMATS) as Format[];
@@ -127,7 +126,7 @@ export function shortFactsText(general: GeneralDelivery | null = GENERAL_DELIVER
     'Taper maakt een poster van je eigen route: je uploadt het GPX- of FIT-bestand van je wandeltocht, loop, rit of zwemtocht en krijgt een poster met je route, je cijfers en een kort verhaal. ' +
     'Voor wandelaars, lopers, fietsers en zwemmers, en als cadeau. ' +
     `Je kiest 30 × 40 of 50 × 70 cm, staand of liggend, op mat of zijdeglanspapier, zonder lijst of in een houten lijst (zwart, wit of naturel hout). ` +
-    `Een poster kost ${p('30x40')} (30 × 40) of ${p('50x70')} (50 × 70), ingelijst ${fr('30x40')} of ${fr('50x70')}, incl. btw en levering in België; zijdeglans kost ${formatEuro(PRICES.zijdeglansSurcharge)} extra. ` +
+    `Een poster kost ${p('30x40')} (30 × 40) of ${p('50x70')} (50 × 70), ingelijst ${fr('30x40')} of ${fr('50x70')}, incl. btw en verzending naar België en Nederland; ${PRICES.zijdeglansSurcharge > 0 ? `zijdeglans kost ${formatEuro(PRICES.zijdeglansSurcharge)} extra` : 'mat of zijdeglans kost hetzelfde'}. ` +
     'Taper levert in België en Nederland.' +
     (general ? ` ${general.text}` : '')
   );

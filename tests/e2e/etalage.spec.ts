@@ -74,7 +74,7 @@ test('editor: GPX in de browser, sjabloonverhaal zonder server, "Bestellen kan b
   await page.goto('/maak');
   await page.getByTestId('bestand').setInputFiles('tests/fixtures/loop-10k.gpx');
   await expect(page.getByTestId('poster-preview')).toContainText('50:00');
-  await expect(page.getByTestId('prijs')).toHaveText('€ 39');
+  await expect(page.getByTestId('prijs')).toHaveText('€ 45');
   await expect(page.getByText('voorlopige prijs')).toBeVisible();
   await page.getByRole('group', { name: 'Lijst' }).getByRole('button', { name: 'Zwart hout' }).click();
   await expect(page.getByTestId('prijs')).toHaveText('€ 89');

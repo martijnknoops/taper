@@ -34,8 +34,8 @@ export default async function VoorwaardenPage() {
 
       <H>5. Prijzen en betaling</H>
       <p>
-        Prijzen staan in euro. Ze zijn <Todo>&ldquo;inclusief btw&rdquo; bevestigen of aanpassen volgens de btw-status</Todo>. Levering in
-        België is inbegrepen; levering in Nederland: <Todo>verzendprijs Nederland</Todo>. Je betaalt online via Mollie met de betaalmethoden
+        Prijzen staan in euro. Ze zijn <Todo>&ldquo;inclusief btw&rdquo; bevestigen of aanpassen volgens de btw-status</Todo>. Verzending
+        naar België en Nederland is inbegrepen in de prijs. Je betaalt online via Mollie met de betaalmethoden
         die daar getoond worden.
       </p>
 

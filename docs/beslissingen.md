@@ -1001,3 +1001,24 @@ bon kunnen niet verschillen. Op de PDF en in de mails staat altijd de laatste da
 Waarom: de firewall zoekt IP-adressen alleen op bij de start van de container, waardoor de download achteraf kan mislukken. Tijdens het bouwen
 is er nog geen firewall. Vervangt de keuze van 12 december (headless shell 1243). Alternatief: een volume voor de browsermap; weggehaald omdat
 de download dan nog altijd langs de firewall moet. Bij een upgrade van Playwright moet de versie in de Dockerfile mee veranderen.
+
+**2026-12-18: Prijsopdracht van 14 december uitgevoerd op de branch `fase-12-paginas-ux-testkoppeling`, niet op `prijzen/2026-12-14`.**
+Gevraagd door Martijn (afwijking van `docs/prijzen-aanpassen.md` stap 1 en van de opdracht zelf). Alternatief: aparte branch vanaf `main`
+na het samenvoegen van fase 12.
+
+**2026-12-18: Een meerprijs van € 0 krijgt geen eigen regel.**
+Zijdeglans en meerdere routes kosten nu niets extra. `priceBreakdown` laat een regel van € 0 weg, en de teksten zeggen "zelfde prijs" in plaats
+van "+ € 0". De bedragen blijven als `0` in `lib/pricing.ts`, zodat een latere meerprijs zonder codewijziging terug zichtbaar wordt.
+Alternatief: de toeslagen helemaal schrappen; dat vraagt meer codewijzigingen en maakt een terugkeer moeilijker.
+
+**2026-12-18: De meerprijs van een lijst wordt berekend (`frameSurchargeCents` in `lib/pricing.ts`), niet getypt.**
+In de editor als zin onder de lijstkeuze ("Een lijst kost + € 44 bij 30 × 40 cm."), in de prijstabel onder de ingelijste prijs en op de
+kaarten van `/zone-2`. Niet in de knoppen per kleur, omdat elke kleur dezelfde prijs heeft.
+
+**2026-12-18: Digitale versie en cadeauverpakking zijn verborgen zolang hun prijs `null` is.**
+Komt een prijs, dan verschijnt de digitale versie vanzelf weer in de prijstabel, op `/formaten` en in de editor. In het beheer staat
+"Cadeauverpakking" alleen nog bij een bestelling die ze echt heeft.
+
+**2026-12-18: `/formaten` noemt nu het papier (Premium, 200 g/m²) en de lijst (hout met plexiglas, klaar om op te hangen).**
+Komt uit de productkeuze van 15 december en de gekozen Gelato-codes (`gt_plexiglass`, Ready-to-hang). Daarmee zijn twee gele
+"[in te vullen]" weg. De gestructureerde gegevens vermelden nu ook de verzending naar Nederland (inbegrepen).

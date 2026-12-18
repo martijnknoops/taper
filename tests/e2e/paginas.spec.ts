@@ -84,8 +84,25 @@ test('levering, retour en garantie: geen herroepingsrecht, wel garantie en een n
 
 test('formaten tonen de echte prijzen en lijsten uit lib/pricing.ts', async ({ page }) => {
   await page.goto('/formaten');
-  await expect(page.getByTestId('prijstabel')).toContainText('€ 39');
+  await expect(page.getByTestId('prijstabel')).toContainText('€ 45');
   for (const s of ['Zwart hout', 'Naturel hout', 'Wit hout', 'staand of liggend']) await expect(page.locator('main')).toContainText(s);
+});
+
+test('prijsopdracht 14 december: meerprijs van een lijst, geen meerprijs voor zijdeglans, geen digitale versie', async ({ page }) => {
+  for (const path of ['/formaten', '/zone-2']) {
+    await page.goto(path);
+    const main = page.locator('main');
+    for (const s of ['€ 45', '€ 55', '€ 89', '€ 149', '+ € 44', '+ € 94', 'Groot formaat, klaar om op te hangen.']) await expect(main, path).toContainText(s);
+    const text = (await main.innerText()).replace(/\s+/g, ' ');
+    expect(text, path).not.toMatch(/\+ ?€ ?5\b|digita(al|le versie|le print)|prijs volgt|cadeauverpakking/i);
+  }
+  await page.goto('/formaten');
+  await expect(page.locator('main')).toContainText('Verzending inbegrepen naar België en Nederland.');
+  await expect(page.locator('main')).toContainText('Mat of zijdeglans: zelfde prijs.');
+  await expect(page.getByTestId('prijzen-nieuw')).toContainText('Meerdere routes op één poster: zelfde prijs als één route.');
+  await page.goto('/verzending-en-retour');
+  await expect(page.locator('main')).toContainText('Nederland: inbegrepen in de prijs.');
+  await expect(page.locator('main [data-todo]').filter({ hasText: 'verzendprijs' })).toHaveCount(0);
 });
 
 test('geen verwijzing naar het gesloten ODR-platform', async ({ page }) => {

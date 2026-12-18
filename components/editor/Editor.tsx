@@ -29,7 +29,7 @@ import {
 import { hasElevation, isFlatRoute } from '@/lib/poster/zone3';
 import { productFor } from '@/lib/poster/product';
 import { allowedCollection, availableCollections } from '@/lib/poster/collection';
-import { FORMATS, FRAMES, PRICES, formatEuro, unitPriceOrNull, type Format, type Frame, type Paper } from '@/lib/pricing';
+import { FORMATS, FRAMES, PRICES, formatEuro, frameSurchargeText, unitPriceOrNull, type Format, type Frame, type Paper } from '@/lib/pricing';
 import { FRAME_LABELS } from '@/lib/frame-labels';
 import { parseGpx } from '@/lib/route/gpx';
 import { DEFAULT_TRIM_M, TRIM_OPTIONS, ZONE3_ELEVATION_WEIGHT, formatDutchDate, processRaw, routeForPoster } from '@/lib/route/process';
@@ -739,7 +739,8 @@ export function Editor({ orderStop = null, etalage = false }: { orderStop?: stri
                 onChange={(v) => setProduct((p) => ({ ...p, format: v }))}
                 items={[
                   ...(Object.keys(FORMATS) as Format[]).map((f) => ({ v: f, label: FORMATS[f].label })),
-                  { v: 'digitaal' as const, label: 'Digitaal (volgt)', disabled: PRICES.digital === null },
+                  // Hidden while the digital version has no price (price brief 14 December 2026: no "prijs volgt").
+                  ...(PRICES.digital === null ? [] : [{ v: 'digitaal' as const, label: 'Digitaal' }]),
                 ]}
               />
               <div className="lab mb-2 mt-4">Richting</div>
@@ -762,6 +763,12 @@ export function Editor({ orderStop = null, etalage = false }: { orderStop?: stri
                     onChange={(v) => setProduct((p) => ({ ...p, frame: v }))}
                     items={(Object.keys(FRAMES) as Frame[]).map((f) => ({ v: f, label: FRAME_LABELS[f], swatch: FRAMES[f].colour ?? undefined }))}
                   />
+                  {!zone3On && (
+                    <p className="muted mb-0 mt-2 text-[13px]" data-testid="lijst-meerprijs">
+                      Een lijst kost {frameSurchargeText(product.format as Format)} bij {FORMATS[product.format as Format].label}.
+                      {product.format === '50x70' && product.frame !== 'geen' && <> Groot formaat, klaar om op te hangen.</>}
+                    </p>
+                  )}
                   <div className="lab mb-2 mt-4">Papier</div>
                   <Chips
                     label="Papier"
@@ -769,7 +776,7 @@ export function Editor({ orderStop = null, etalage = false }: { orderStop?: stri
                     onChange={(v) => setProduct((p) => ({ ...p, paper: v }))}
                     items={[
                       { v: 'mat', label: 'Mat' },
-                      { v: 'zijdeglans', label: `Zijdeglans (+${formatEuro(PRICES.zijdeglansSurcharge)})` },
+                      { v: 'zijdeglans', label: PRICES.zijdeglansSurcharge > 0 ? `Zijdeglans (+${formatEuro(PRICES.zijdeglansSurcharge)})` : 'Zijdeglans' },
                     ]}
                   />
                 </>
@@ -785,7 +792,7 @@ export function Editor({ orderStop = null, etalage = false }: { orderStop?: stri
                 <small className="muted block text-[13px]">
                   {priceCents === null && physical
                     ? `${zone3On ? 'Zone 3' : 'Een poster'}${routeMode === 'meer' ? ' met meerdere routes' : ''}: ontwerpen kan al`
-                    : (etalage ? 'voorlopige prijs, ' : '') + (physical ? 'incl. btw, levering in België inbegrepen' : 'digitale versie om zelf te printen')}
+                    : (etalage ? 'voorlopige prijs, ' : '') + (physical ? 'incl. btw, verzending inbegrepen naar België en Nederland' : 'om zelf te printen')}
                 </small>
                 {/* Small screens: the poster scrolls out of view while you adjust it; one tap brings it back (phase 12). */}
                 <button

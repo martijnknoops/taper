@@ -3,7 +3,7 @@ import { pageMetadata } from '@/lib/page-meta';
 import Link from 'next/link';
 import { Poster } from '@/components/poster/Poster';
 import { demoPosterConfig } from '@/lib/poster/demo-config';
-import { PRICES, formatEuro } from '@/lib/pricing';
+import { PRICES, formatEuro, frameSurchargeText } from '@/lib/pricing';
 import { JsonLd } from '@/components/site/JsonLd';
 import { ShortFacts } from '@/components/site/ShortFacts';
 import { SfeerGalerij } from '@/components/site/Sfeer';
@@ -61,22 +61,19 @@ export default function Zone2Page() {
       <section className="band pt-0">
         <div className="wrap">
           <h2>De collectie</h2>
-          <div className="mt-7 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            <Product title="Poster 30 × 40" text={`${formatEuro(PRICES.poster['30x40'])}, ingelijst ${formatEuro(PRICES.framed['30x40'])}`}>
+          <div className="mt-7 grid gap-5 sm:grid-cols-2">
+            <Product title="Poster 30 × 40" text={`${formatEuro(PRICES.poster['30x40'])}, ingelijst ${formatEuro(PRICES.framed['30x40'])} (lijst ${frameSurchargeText('30x40')})`}>
               <div className="w-[120px]">
                 <Poster config={mini1} />
               </div>
             </Product>
-            <Product title="Poster 50 × 70" text={`${formatEuro(PRICES.poster['50x70'])}, ingelijst ${formatEuro(PRICES.framed['50x70'])}`}>
+            <Product
+              title="Poster 50 × 70"
+              text={`${formatEuro(PRICES.poster['50x70'])}, ingelijst ${formatEuro(PRICES.framed['50x70'])} (lijst ${frameSurchargeText('50x70')}). Groot formaat, klaar om op te hangen.`}
+            >
               <div className="w-[140px]">
                 <Poster config={mini2} format="50x70" frame="zwart" />
               </div>
-            </Product>
-            <Product title="Digitale versie" text="Om zelf te printen of te delen. Prijs volgt.">
-              <svg width="80" height="80" viewBox="0 0 80 80" aria-hidden="true">
-                <rect x="16" y="6" width="48" height="64" rx="4" fill="none" stroke="currentColor" strokeWidth="3" />
-                <path d="M40 28v24M30 44l10 10 10-10" fill="none" stroke="#e6b800" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
             </Product>
           </div>
         </div>

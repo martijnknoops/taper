@@ -2,7 +2,6 @@ import type { Metadata } from 'next';
 import { pageMetadata } from '@/lib/page-meta';
 import Link from 'next/link';
 import { PriceTable } from '@/components/site/PriceTable';
-import { Todo } from '@/components/site/Todo';
 import { FORMATS, FRAMES, PAPERS, PRICES, formatEuro, type Frame } from '@/lib/pricing';
 import { FRAME_LABELS } from '@/lib/frame-labels';
 import { env } from '@/lib/env';
@@ -60,11 +59,12 @@ export default function FormatenPage() {
             <ul className="mt-3 grid list-disc gap-1 pl-5">
               <li>{PAPERS.mat.label}: zonder glans, rustig onder elk licht.</li>
               <li>
-                {PAPERS.zijdeglans.label}: met een lichte glans, {formatEuro(PRICES.zijdeglansSurcharge)} extra.
+                {PAPERS.zijdeglans.label}: met een lichte glans
+                {PRICES.zijdeglansSurcharge > 0 ? `, ${formatEuro(PRICES.zijdeglansSurcharge)} extra` : ''}.
               </li>
             </ul>
             <p className="muted mb-0 mt-3 text-[15px]">
-              Papiergewicht en papiersoort: <Todo>gegevens van de gekozen Gelato-producten</Todo>
+              Overal hetzelfde Premium-papier van 200 g/m², ook in een lijst. Mat of zijdeglans kost hetzelfde.
             </p>
           </div>
           <div className="blk">
@@ -78,15 +78,16 @@ export default function FormatenPage() {
               ))}
             </ul>
             <p className="muted mb-0 mt-3 text-[15px]">
-              Voor beide formaten. Afwerking, glas of plexi en ophanging: <Todo>gegevens van de gekozen Gelato-lijsten</Todo>
+              Voor beide formaten: een houten lijst met plexiglas, klaar om op te hangen. Eén prijs per formaat, welke kleur je ook kiest.
             </p>
           </div>
-          <div className="blk">
-            <h2 className="text-[22px]">Digitale versie</h2>
-            <p className="mt-3">
-              {PRICES.digital === null ? 'Komt later, de prijs volgt.' : `Een bestand om zelf te printen, ${formatEuro(PRICES.digital)}.`}
-            </p>
-          </div>
+          {/* The digital version stays hidden while it has no price (price brief 14 December 2026). */}
+          {PRICES.digital !== null && (
+            <div className="blk">
+              <h2 className="text-[22px]">Digitale versie</h2>
+              <p className="mt-3">Een bestand om zelf te printen, {formatEuro(PRICES.digital)}.</p>
+            </div>
+          )}
         </div>
 
         <h2 className="mt-10 text-[28px]">Wat je mag verwachten van de print</h2>

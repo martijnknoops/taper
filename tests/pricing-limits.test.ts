@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FORMATS, FRAMES, NotForSaleError, PAPERS, PRICES, priceBreakdown, unitPriceOrNull, type Country, type Format, type Frame, type Paper } from '@/lib/pricing';
+import { productKey, productUid } from '@/lib/integrations/print/products';
 
 /**
  * Guard rails for price changes by an agent (docs/prijzen-aanpassen.md). Catches typos such as
@@ -123,5 +124,28 @@ describe('prijsgrenzen (bewaakt een tikfout bij een prijswijziging)', () => {
             expect(b.totalCents).toBeGreaterThanOrEqual(LIMITS.poster.min);
             expect(b.totalCents).toBeLessThanOrEqual(LIMITS.poster.max + LIMITS.surcharge.max + LIMITS.shippingAndGiftWrap.max);
           }
+  });
+
+  it('prijsopdracht 14 december: zijdeglans kost evenveel als mat, met en zonder lijst', () => {
+    for (const format of formats)
+      for (const frame of Object.keys(FRAMES) as Frame[])
+        for (const multiRoute of [false, true]) {
+          const mat = unitPriceOrNull({ format, frame, paper: 'mat', multiRoute });
+          expect(mat).not.toBeNull();
+          expect(unitPriceOrNull({ format, frame, paper: 'zijdeglans', multiRoute })).toBe(mat);
+        }
+  });
+
+  it('prijsopdracht 14 december: lijst + zijdeglans wordt aanvaard en koppelt aan "Premium Semi-Glossy Paper Wooden Framed Poster"', () => {
+    for (const format of formats)
+      for (const frame of ['zwart', 'wit', 'eiken'] as const)
+        for (const orientation of ['staand', 'liggend'] as const) {
+          expect(() => priceBreakdown({ format, frame, paper: 'zijdeglans' }, 'BE')).not.toThrow();
+          const uid = productUid(productKey(format, 'zijdeglans', frame, orientation));
+          expect(uid, `${format} ${frame} ${orientation}`).not.toBeNull();
+          const mm = format === '30x40' ? '300x400-mm' : '500x700-mm';
+          const colour = { zwart: 'black', wit: 'white', eiken: 'natural-wood' }[frame];
+          expect(uid).toMatch(new RegExp(`^frame_and_poster_mounted_product_frs_${mm}_frc_${colour}_frm_wood_.*_pf_${mm}_pt_200-gsm-coated-silk_.*_${orientation === 'staand' ? 'ver' : 'hor'}$`));
+        }
   });
 });

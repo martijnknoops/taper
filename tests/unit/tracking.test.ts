@@ -215,7 +215,7 @@ describe('purchase: maximaal één keer, alleen als betaald', () => {
     const results = await Promise.all([claimPurchaseEvent(o.id, true), claimPurchaseEvent(o.id, true), claimPurchaseEvent(o.id, true)]);
     const won = results.filter(Boolean);
     expect(won).toHaveLength(1);
-    expect(won[0]).toEqual({ number: o.number, subtotalCents: 3900, shippingCents: 0, items: [{ format: '30x40', paper: 'mat', frame: 'geen', unitPriceCents: 3900, quantity: 1 }] });
+    expect(won[0]).toEqual({ number: o.number, subtotalCents: 4500, shippingCents: 0, items: [{ format: '30x40', paper: 'mat', frame: 'geen', unitPriceCents: 4500, quantity: 1 }] });
     expect(await claimPurchaseEvent(o.id, true)).toBeNull();
   });
 

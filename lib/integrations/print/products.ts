@@ -3,11 +3,19 @@ import type { Format, Frame, Paper } from '@/lib/pricing';
 /**
  * Gelato product UIDs per combination. Principle (Martijn, 15 December 2026): everywhere the same Premium paper of
  * 200 gsm, matte or semi-glossy.
- * - mat, no frame:        "Premium Matte Paper Poster"        (200-gsm-80lb-uncoated)
- * - zijdeglans, no frame: "Premium Semi-Glossy Paper Poster"  (200-gsm-80lb-coated-silk)
- * - framed: Ready-to-hang = Gelato catalogue `mounted-framed-posters`, family `frame_and_poster_mounted_product_…`,
- *   wooden frame 12 × 22 mm, plexiglass; paper 200-gsm-uncoated (mat) or 200-gsm-coated-silk (zijdeglans)
- * - frame colours: zwart = black, wit = white, eik = natural-wood (shown to customers as "naturel hout")
+ * Which Gelato product each key means (price brief 14 December 2026, docs/opdrachten/prijzen-2026-12-14.md), so the
+ * UIDs can be picked correctly on /beheer/drukker ("Drukker: productcodes"):
+ * - `…-mat-geen-lijst`:        "Premium Matte Paper Poster"                      (200 gsm, 200-gsm-80lb-uncoated)
+ * - `…-zijdeglans-geen-lijst`: "Premium Semi-Glossy Paper Poster"                (200 gsm, 200-gsm-80lb-coated-silk)
+ * - `…-mat-<kleur>`:           "Premium Matte Paper Wooden Framed Poster"        (paper 200-gsm-uncoated)
+ * - `…-zijdeglans-<kleur>`:    "Premium Semi-Glossy Paper Wooden Framed Poster"  (paper 200-gsm-coated-silk)
+ * - framed always assembly Ready-to-hang = Gelato catalogue `mounted-framed-posters`, family
+ *   `frame_and_poster_mounted_product_…`, wooden frame 12 × 22 mm, plexiglass
+ * - frame colours: zwart = Black (`black`), wit = White (`white`), eik = Wood (`natural-wood`, NOT "Dark wood"; shown
+ *   to customers as "naturel hout")
+ * - portrait and landscape: the existing keys (landscape ends in `-liggend`, see below)
+ * Zijdeglans with a frame is sold, at the same price as mat with a frame (lib/pricing.ts). Do not change UIDs that are
+ * already filled in.
  *
  * The 8 unframed UIDs were supplied by Martijn on 15 December 2026. Of the 24 framed UIDs, only 30x40-mat-zwart and
  * 30x40-mat-eik (portrait) were confirmed on the preview (16 December 2026, "Code handmatig controleren", prices equal
