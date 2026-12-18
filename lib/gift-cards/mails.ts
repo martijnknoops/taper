@@ -18,7 +18,9 @@ const mailData = (c: PaidGiftCard): GiftCardMailData => ({
   siteUrl: siteUrl(),
   amountCents: c.amountCents,
   buyerName: c.buyerName,
+  buyerFirstName: c.buyerFirstName,
   recipientName: c.recipientName,
+  recipientFirstName: c.recipientFirstName,
   message: c.message,
   code: c.code,
   expiresOn: c.expiresOn,
@@ -35,7 +37,7 @@ export async function sendGiftCard(c: PaidGiftCard, resendKey?: string): Promise
     to: recipientOf(c),
     subject:
       c.sendTo === 'koper'
-        ? `Je cadeaubon van Taper voor ${c.recipientName}`
+        ? `Je cadeaubon van Taper voor ${c.recipientFirstName}`
         : `${c.buyerName} geeft je een cadeaubon van Taper`,
     idempotencyKey: resendKey ?? `cadeaubon:${c.id}:cadeaubon`,
     giftCardId: c.id,
@@ -58,7 +60,7 @@ export async function sendPlannedNotice(c: PaidGiftCard, resendKey?: string): Pr
   return sendEmail({
     type: 'cadeaubon_gepland',
     to: c.buyerEmail,
-    subject: `Je cadeaubon van Taper voor ${c.recipientName}`,
+    subject: `Je cadeaubon van Taper voor ${c.recipientFirstName}`,
     idempotencyKey: resendKey ?? `cadeaubon:${c.id}:cadeaubon_gepland`,
     giftCardId: c.id,
     element: createElement(GiftCardPlanned, {

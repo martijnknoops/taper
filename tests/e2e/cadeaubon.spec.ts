@@ -21,9 +21,11 @@ async function fillCard(page: Page, email: string, amount: string) {
   await page.goto('/cadeau');
   const form = page.getByTestId('cadeaubon-formulier');
   await form.getByLabel('Bedrag in euro').fill(amount);
-  await form.getByLabel('Naam van de ontvanger').fill('Test Ontvanger');
+  await form.getByLabel('Voornaam van de ontvanger').fill('Lotte');
+  await form.getByLabel('Familienaam van de ontvanger').fill('Ontvanger');
   await form.getByLabel(/Persoonlijke boodschap/).fill('Voor je volgende kilometers');
-  await form.getByLabel('Je naam').fill('Test Koper');
+  await form.getByLabel('Je voornaam').fill('Test');
+  await form.getByLabel('Je familienaam').fill('Koper');
   await form.getByLabel('Je e-mailadres').fill(email);
   await form.getByLabel(/algemene voorwaarden/).check();
   return form;
@@ -106,6 +108,20 @@ test('kopen: fouten, mislukte betaling, opnieuw betalen, mail met PDF in Uitgaan
   expect((await pdf.body()).subarray(0, 5).toString()).toBe('%PDF-');
 });
 
+test('voornaam en familienaam apart (fase 19): elk veld verplicht, met de juiste autocomplete', async ({ page }) => {
+  const form = await fillCard(page, uniqueEmail('koper'), '50');
+  await expect(form.getByLabel('Je voornaam')).toHaveAttribute('autocomplete', 'given-name');
+  await expect(form.getByLabel('Je familienaam')).toHaveAttribute('autocomplete', 'family-name');
+  for (const label of ['Voornaam van de ontvanger', 'Familienaam van de ontvanger', 'Je voornaam', 'Je familienaam'])
+    await form.getByLabel(label).fill('');
+  await form.getByRole('button', { name: /Cadeaubon betalen/ }).click();
+  await expect(form.locator('#bon-recipientFirstName-uitleg')).toHaveText('Vul de voornaam van de ontvanger in.');
+  await expect(form.locator('#bon-recipientLastName-uitleg')).toHaveText('Vul de familienaam van de ontvanger in.');
+  await expect(form.locator('#bon-buyerFirstName-uitleg')).toHaveText('Vul je voornaam in.');
+  await expect(form.locator('#bon-buyerLastName-uitleg')).toHaveText('Vul je familienaam in.');
+  await expect(page).toHaveURL(/\/cadeau$/);
+});
+
 test('rechtstreeks naar de ontvanger op een latere dag: bevestiging voor de koper, adres aanpassen en nu versturen in het beheer', async ({
   page,
 }, info) => {
@@ -126,6 +142,8 @@ test('rechtstreeks naar de ontvanger op een latere dag: bevestiging voor de kope
   await page.goto('/beheer/cadeaubonnen');
   const row = page.getByTestId('cadeaubonnen').locator('tr', { hasText: buyer });
   await expect(row).toContainText('gepland op');
+  await expect(row).toContainText('Test Koper');
+  await expect(row).toContainText('Lotte Ontvanger');
   await page.getByRole('button', { name: 'Geplande mails nu versturen' }).click();
   await expect(page.getByRole('status').or(page.getByRole('alert')).first()).toBeVisible();
   await expect(row).toContainText('gepland op'); // not its day yet

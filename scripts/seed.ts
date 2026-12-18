@@ -137,7 +137,9 @@ export async function seed() {
   }
 
   await db.insert(contactRequests).values({
-    name: 'Testorganisator',
+    name: 'Test Organisator',
+    firstName: 'Test',
+    lastName: 'Organisator',
     organisation: 'Voorbeeldloop vzw',
     email: 'organisatie@voorbeeld.test',
     message: 'Testbericht: wij organiseren een loop en willen graag een finisherposter.',

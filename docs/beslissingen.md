@@ -1026,3 +1026,60 @@ Komt een prijs, dan verschijnt de digitale versie vanzelf weer in de prijstabel,
 **2026-12-18: `/formaten` noemt nu het papier (Premium, 200 g/m²) en de lijst (hout met plexiglas, klaar om op te hangen).**
 Komt uit de productkeuze van 15 december en de gekozen Gelato-codes (`gt_plexiglass`, Ready-to-hang). Daarmee zijn twee gele
 "[in te vullen]" weg. De gestructureerde gegevens vermelden nu ook de verzending naar Nederland (inbegrepen).
+
+## Fase 19: naam gesplitst, logo in de mails en op de cadeaubon
+
+**2026-12-18: "Familienaam" overal, ook in het bestelformulier (was "Achternaam").**
+De opdracht vraagt "Voornaam" en "Familienaam" "zoals bij het leveradres", maar daar stond sinds fase 14 "Achternaam". Overal hetzelfde woord
+is duidelijker, en "familienaam" is het gewone Vlaamse woord. Ook de foutmelding is mee aangepast. Alternatief: "Achternaam" overal; één woord
+terugzetten is eenvoudig.
+
+**2026-12-18: Bestaande namen gaan in hun geheel naar de voornaam, de familienaam blijft leeg (migratie 0008).**
+Splitsen op een spatie loopt fout bij "Anne Marie" (eerste spatie) en bij "Van den Berg" (laatste spatie); er is geen regel die altijd klopt.
+Zo blijft de volledige naam precies wat er stond, en een oude bon zegt hooguit "Voor Lotte Peeters" in plaats van "Voor Lotte". Het gaat
+alleen om testgegevens op de preview. Alternatief: de regel van fase 14 (laatste woord = achternaam).
+
+**2026-12-18: Naast voornaam en familienaam blijft de kolom met de volledige naam bestaan (`name`, `buyer_name`, `recipient_name`).**
+Zoals bij bestellingen in fase 14: zoeken, beheer en CSV blijven werken zonder elke query aan te passen. De volledige naam komt altijd uit
+`fullName()`. De CSV van het contactformulier heeft nu aparte kolommen "voornaam" en "familienaam".
+
+**2026-12-18: Waar de voornaam en waar de volledige naam.**
+Voornaam: "Voor …" en "Van …" op de bon, "Dag …" en "Bedankt, …" in de mails, het onderwerp van de mail aan de koper ("… voor Lotte").
+Volledige naam: in de mail aan de ontvanger "Jan Peeters geeft je een cadeaubon", want de ontvanger moet de gever herkennen en een mail
+van een onbekende "Jan" lijkt op spam. Ook in het beheer, in de mail naar info@taper.be en op de statuspagina na het betalen.
+
+**2026-12-18: Alle vier de naamvelden van de cadeaubon zijn verplicht, net als in het bestelformulier.**
+Alternatief: de familienaam van de ontvanger optioneel. Niet gedaan, omdat de opdracht "zoals bij het leveradres" zegt.
+
+**2026-12-18: Oorzaak van het ontbrekende logo in de mails: het adres van de preview.**
+`emails/Layout.tsx` laadde het beeld van `siteUrl()`. Op een preview is dat het branch-adres van Vercel (`VERCEL_BRANCH_URL`, zie
+`lib/env.ts`), dat achter Deployment Protection zit: een mailprogramma (of de beeldproxy van Gmail) krijgt een inlogpagina in plaats van
+een beeld. Lokaal is het `localhost`, ook onbereikbaar. Vastgesteld in de code; de preview zelf is vanuit de container niet bereikbaar.
+
+**2026-12-18: Beelden in mails komen van `EMAIL_ASSET_URL` (standaard `https://www.taper.be`).**
+De knoppen en links blijven `siteUrl()` gebruiken: op de preview naar de preview, in productie naar `NEXT_PUBLIC_SITE_URL`. Het beheer
+waarschuwt als `EMAIL_ASSET_URL` geen publiek https-adres is, en op productie als `NEXT_PUBLIC_SITE_URL` op localhost of vercel.app staat.
+Gevolg: het nieuwe logo is pas zichtbaar in mails als `public/logo/taper-logo-mail.png` op www.taper.be staat, dus na het samenvoegen met
+`main`. Alternatief: het logo als bijlage in de mail (CID); werkt zonder publiek adres, maar sommige mailprogramma's tonen het dan ook als
+bijlage, en de opdracht vraagt een publiek adres.
+
+**2026-12-18: Het mail-logo is een PNG op gele achtergrond, 384 × 80 px, getoond op 192 × 40.**
+Gemaakt met `npx tsx scripts/mail-logo.ts` uit `taper-logo-op-geel.svg`, door de testbrowser getekend, dus precies zoals op de site.
+Niet transparant: dezelfde geel als de band, zodat mailprogramma's met donkere modus er geen rand rond tekenen. `alt="Taper"`.
+
+**2026-12-18: Oorzaak van het verkeerde logo op de cadeaubon-PDF: `paint-order` wordt niet ondersteund.**
+Het woordmerk heeft een gele rand van 9 eenheden met `paint-order="stroke"`: de browser tekent die rand *onder* de letters, om ze los te
+houden van de chevrons. `svg-to-pdfkit` kent `paint-order` niet en tekende de rand *erboven*, waardoor de randen van de binnenste stukken
+door de A, P, E en R sneden. Oplossing: `withoutPaintOrder()` in `lib/gift-cards/pdf.ts` maakt er twee paden van (eerst alleen de rand,
+dan alleen de letters). Dat geeft hetzelfde beeld, het blijft een vectorlogo en het SVG-bestand van de site verandert niet. Vergeleken op
+300 dpi met het logo zoals de browser het toont: gemiddeld 0,3 % verschil, alleen randpixels (`docs/review/fase-19/logo-vergelijking.png`).
+Alternatief: een PNG van 300 dpi; niet nodig.
+
+**2026-12-18: Het logo zit in geen enkele andere PDF.**
+De poster tekent zijn eigen chevrons en de tekst "TAPER · ZONE 2" (geen `paint-order`), en een bedankkaartje bestaat nog niet
+(`lib/gift-note.ts`). Gecontroleerd met een zoekopdracht naar `svg-to-pdfkit`, `/logo/` en `paint-order`.
+
+**2026-12-18: `pdfjs-dist` als ontwikkelpakket, voor de reviewbeelden van PDF's.**
+In de container is geen Ghostscript of Poppler. `npx tsx scripts/cadeaubon-review.ts` laat pdf.js de PDF in de testbrowser tekenen op
+300 dpi. Wordt niet meegeleverd met de site. Alternatief: Ghostscript in het image van de dev container (groter image, aanpassing aan de
+container).

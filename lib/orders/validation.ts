@@ -127,7 +127,7 @@ export const posterConfigSchema = posterConfigBase.superRefine((c, ctx) => {
 export const addressSchema = z
   .object({
     firstName: z.string().trim().min(1, 'Vul een voornaam in.').max(50, 'Maximaal 50 tekens.'),
-    lastName: z.string().trim().min(1, 'Vul een achternaam in.').max(50, 'Maximaal 50 tekens.'),
+    lastName: z.string().trim().min(1, 'Vul een familienaam in.').max(50, 'Maximaal 50 tekens.'),
     street: z.string().trim().min(2, 'Vul een straat in.').max(100, 'Maximaal 100 tekens.'),
     houseNumber: z.string().trim().min(1, 'Vul een huisnummer in.').max(10, 'Maximaal 10 tekens.').regex(/\d/, 'Een huisnummer bevat minstens één cijfer.'),
     addition: z.string().trim().max(10, 'Maximaal 10 tekens.').optional().default(''),

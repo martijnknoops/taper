@@ -159,7 +159,7 @@ test('naam, huisnummer en bus: eigen velden, autocomplete, fouten bij het veld e
   await expect(page.getByTestId('poster-preview')).toContainText('50:00');
   await page.getByRole('button', { name: 'Bestellen' }).click();
   await expect(page.getByLabel('Voornaam')).toHaveAttribute('autocomplete', 'given-name');
-  await expect(page.getByLabel('Achternaam')).toHaveAttribute('autocomplete', 'family-name');
+  await expect(page.getByLabel('Familienaam')).toHaveAttribute('autocomplete', 'family-name');
   await expect(page.getByLabel('Straat')).toHaveAttribute('autocomplete', 'address-line1');
   const bus = page.getByLabel('Bus of toevoeging');
   await expect(bus).toHaveAttribute('maxlength', '10');
@@ -176,12 +176,12 @@ test('naam, huisnummer en bus: eigen velden, autocomplete, fouten bij het veld e
   await page.getByLabel(/algemene voorwaarden/).check();
   await page.getByRole('button', { name: /Betalen/ }).click();
   await expect(page.locator('#billing\\.firstName-err')).toHaveText('Vul een voornaam in.');
-  await expect(page.locator('#billing\\.lastName-err')).toHaveText('Vul een achternaam in.');
+  await expect(page.locator('#billing\\.lastName-err')).toHaveText('Vul een familienaam in.');
   await expect(page.locator('#billing\\.houseNumber-err')).toContainText('cijfer');
   await expect(page.locator('#billing\\.addition-err')).toHaveCount(0);
 
   await page.getByLabel('Voornaam').fill('Test');
-  await page.getByLabel('Achternaam').fill('Van den Voorbeeld');
+  await page.getByLabel('Familienaam').fill('Van den Voorbeeld');
   await page.getByLabel('Huisnummer').fill('12');
   await bus.fill('3');
   await page.getByRole('button', { name: /Betalen/ }).click();

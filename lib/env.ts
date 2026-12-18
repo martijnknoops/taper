@@ -30,6 +30,11 @@ const schema = z.object({
   /** winkel = full shop (default); etalage = public showcase without keys: nothing sold, stored or sent (phase 10). */
   SITE_MODE: z.preprocess((v) => (typeof v === 'string' ? emptyToUndefined(v.trim().toLowerCase()) : v), z.enum(['winkel', 'etalage']).default('winkel')),
   NEXT_PUBLIC_SITE_URL: z.preprocess(emptyToUndefined, z.url().default('http://localhost:3000')),
+  /**
+   * Public address the images in mails are loaded from (phase 19). Not NEXT_PUBLIC_SITE_URL: on a preview that is behind
+   * Vercel's Deployment Protection, and locally it is localhost, so a mail app gets a login page or nothing.
+   */
+  EMAIL_ASSET_URL: z.preprocess(emptyToUndefined, z.url().default('https://www.taper.be')),
   ADMIN_EMAILS: emailList,
   ADMIN_NOTIFY_EMAIL: z.preprocess(emptyToUndefined, z.email().optional()),
   TAPER_DATA_DIR: z.preprocess(emptyToUndefined, z.string().default('.data')),
@@ -190,6 +195,18 @@ export function parseEnv(input: Record<string, string | undefined>): Env {
     // Vercel only runs scheduled tasks on production.
     if (vercelEnv === 'production' && !raw.CRON_SECRET) warnings.push('Productie zonder CRON_SECRET: geplande cadeaubonmails vertrekken niet vanzelf.');
   }
+  const assetHost = (() => {
+    try {
+      return new URL(raw.EMAIL_ASSET_URL).hostname;
+    } catch {
+      return '';
+    }
+  })();
+  if (assetHost === 'localhost' || assetHost.endsWith('.vercel.app') || !raw.EMAIL_ASSET_URL.startsWith('https://'))
+    warnings.push('EMAIL_ASSET_URL is geen publiek https-adres: het logo in de mails is dan niet zichtbaar.');
+  // Buttons in mails use NEXT_PUBLIC_SITE_URL: on production that has to be the real address.
+  if (vercelEnv === 'production' && site === 'winkel' && /^https?:\/\/(localhost|[^/]*\.vercel\.app)(:|\/|$)/.test(raw.NEXT_PUBLIC_SITE_URL))
+    warnings.push('Productie met NEXT_PUBLIC_SITE_URL op localhost of vercel.app: de knoppen in de mails wijzen dan niet naar www.taper.be.');
   const mockCheckoutAllowed = payments === 'mock' && site === 'winkel' && vercelEnv !== 'production';
   if (payments === 'mock' && site === 'winkel' && vercelEnv === 'production')
     warnings.push('Productie op Vercel met nepbetalingen: bestellen is uitgeschakeld en /dev/betaling bestaat niet.');

@@ -10,7 +10,8 @@ import { mockEmailProvider } from '@/lib/integrations/email/mock';
 /** Phase 18: the contact form is for everybody. */
 const input = (over: Record<string, unknown> = {}) =>
   ({
-    name: 'Test Afzender',
+    firstName: 'Test',
+    lastName: 'Afzender',
     email: 'afzender@voorbeeld.test',
     subject: 'anders',
     orderNumber: '',
@@ -69,15 +70,15 @@ describe('contactformulier', () => {
   );
 
   it('weigert zonder naam, adres, onderwerp of bericht', async () => {
-    const r = await submitContact({ name: ' ', email: 'x', subject: 'iets', message: ' ' });
-    expect(r.ok ? [] : Object.keys(r.errors).sort()).toEqual(['email', 'message', 'name', 'subject']);
+    const r = await submitContact({ firstName: ' ', lastName: '', email: 'x', subject: 'iets', message: ' ' });
+    expect(r.ok ? [] : Object.keys(r.errors).sort()).toEqual(['email', 'firstName', 'lastName', 'message', 'subject']);
   });
 
   it('een regeleinde in de naam komt nooit in het onderwerp van de mail', async () => {
     process.env.ADMIN_NOTIFY_EMAIL = 'intern@taper.test';
     resetEnvCache();
     const send = vi.spyOn(mockEmailProvider, 'send');
-    await submitContact(input({ name: 'Test\r\nBcc: iemand@voorbeeld.test' }));
+    await submitContact(input({ lastName: 'Test\r\nBcc: iemand@voorbeeld.test' }));
     expect(send.mock.calls[0]![0].subject).not.toMatch(/[\r\n]/);
   });
 
@@ -88,5 +89,21 @@ describe('contactformulier', () => {
     const [row] = await db.select().from(contactRequests).where(eq(contactRequests.email, 'bewaard@voorbeeld.test'));
     const mails = await db.select().from(emailLog).where(eq(emailLog.contactRequestId, row!.id));
     expect(mails.map((m) => m.type)).toEqual(['contact_bevestiging']);
+  });
+
+  it('voornaam en familienaam apart (fase 19): bewaard, in de mail naar Taper en in de groet', async () => {
+    process.env.ADMIN_NOTIFY_EMAIL = 'intern@taper.test';
+    resetEnvCache();
+    const send = vi.spyOn(mockEmailProvider, 'send');
+    await submitContact(input({ firstName: ' Jan ', lastName: 'Van den Voorbeeld', email: 'namen@voorbeeld.test' }));
+    const db = await getDb();
+    const [row] = await db.select().from(contactRequests).where(eq(contactRequests.email, 'namen@voorbeeld.test'));
+    expect(row).toMatchObject({ firstName: 'Jan', lastName: 'Van den Voorbeeld', name: 'Jan Van den Voorbeeld' });
+    const [internal, copy] = send.mock.calls.map((c) => c[0]);
+    expect(internal!.subject).toBe(`${CONTACT_SUBJECTS.anders}: Jan Van den Voorbeeld`);
+    expect(internal!.text).toContain('Voornaam: Jan');
+    expect(internal!.text).toContain('Familienaam: Van den Voorbeeld');
+    expect(copy!.text).toContain('Bedankt voor je bericht, Jan');
+    expect(copy!.text).not.toContain('Familienaam');
   });
 });

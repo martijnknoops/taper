@@ -187,7 +187,10 @@ export const orderEvents = pgTable(
 
 export const contactRequests = pgTable('contact_requests', {
   id: uuid('id').primaryKey().defaultRandom(),
+  /** Full name "Voornaam Familienaam", for searching and showing. The separate fields below are the source (phase 19). */
   name: text('name').notNull(),
+  firstName: text('first_name').notNull(),
+  lastName: text('last_name').notNull(),
   /** Race or club, only with the subject "samenwerking" ('' = none). */
   organisation: text('organisation').notNull(),
   email: text('email').notNull(),
@@ -235,9 +238,14 @@ export const giftCards = pgTable(
     /** Random secret so the buyer can see the status page and pay again without login. */
     accessToken: text('access_token').notNull(),
     amountCents: integer('amount_cents').notNull(),
+    /** Full names "Voornaam Familienaam", for searching and showing. The separate fields are the source (phase 19). */
     buyerName: text('buyer_name').notNull(),
+    buyerFirstName: text('buyer_first_name').notNull(),
+    buyerLastName: text('buyer_last_name').notNull(),
     buyerEmail: text('buyer_email').notNull(),
     recipientName: text('recipient_name').notNull(),
+    recipientFirstName: text('recipient_first_name').notNull(),
+    recipientLastName: text('recipient_last_name').notNull(),
     message: text('message'),
     /** Who gets the mail with the card: koper | ontvanger. Only with ontvanger: recipient_email and send_on (Belgian date). */
     sendTo: text('send_to').$type<'koper' | 'ontvanger'>().notNull(),

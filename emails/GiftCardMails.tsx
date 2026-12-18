@@ -6,8 +6,12 @@ import { Layout, button, colors, h1, p, small } from './Layout';
 export interface GiftCardMailData {
   siteUrl: string;
   amountCents: number;
+  /** Full names (fullName() in lib/orders/address.ts) and first names. Cards from before phase 19 have the whole name
+   *  in the first name. */
   buyerName: string;
+  buyerFirstName: string;
   recipientName: string;
+  recipientFirstName: string;
   message: string | null;
   code: string;
   expiresOn: string;
@@ -23,10 +27,10 @@ export function GiftCardMail({ d, to }: { d: GiftCardMailData; to: 'koper' | 'on
       }
       siteUrl={d.siteUrl}
     >
-      <Text style={h1}>{forBuyer ? 'Je cadeaubon is klaar' : `Dag ${d.recipientName}, een cadeau voor jou`}</Text>
+      <Text style={h1}>{forBuyer ? 'Je cadeaubon is klaar' : `Dag ${d.recipientFirstName}, een cadeau voor jou`}</Text>
       <Text style={p}>
         {forBuyer
-          ? `We hebben je betaling goed ontvangen. De cadeaubon voor ${d.recipientName} zit als PDF bij deze mail: om af te drukken of door te sturen.`
+          ? `We hebben je betaling goed ontvangen. De cadeaubon voor ${d.recipientFirstName} zit als PDF bij deze mail: om af te drukken of door te sturen.`
           : `${d.buyerName} geeft je een cadeaubon van Taper. Daarmee maak je een poster van je eigen route, met je cijfers en je verhaal. De bon zit ook als PDF bij deze mail.`}
       </Text>
       {d.message && <Text style={{ ...p, fontStyle: 'italic' }}>&ldquo;{d.message}&rdquo;</Text>}
@@ -67,8 +71,8 @@ export function GiftCardPlanned({
   today: boolean;
 }) {
   return (
-    <Layout preview={`Je cadeaubon voor ${d.recipientName}`} siteUrl={d.siteUrl}>
-      <Text style={h1}>Bedankt, {d.buyerName}</Text>
+    <Layout preview={`Je cadeaubon voor ${d.recipientFirstName}`} siteUrl={d.siteUrl}>
+      <Text style={h1}>Bedankt, {d.buyerFirstName}</Text>
       <Text style={p}>
         We hebben je betaling goed ontvangen.{' '}
         {today ? 'We mailen de cadeaubon vandaag' : `We mailen de cadeaubon op ${formatDay(sendOn)}`} naar{' '}

@@ -172,7 +172,8 @@ test('contactformulier geeft generate_lead, zonder gegevens van de bezoeker', as
   await recordDataLayer(page);
   const email = uniqueEmail('club');
   await page.goto('/wedstrijden');
-  await page.getByLabel('Je naam').fill('Geheime Organisator');
+  await page.getByLabel('Voornaam').fill('Geheime');
+  await page.getByLabel('Familienaam').fill('Organisator');
   await page.getByLabel(/Wedstrijd of club/).last().fill('Testclub');
   await page.getByLabel('E-mailadres').fill(email);
   await page.getByLabel('Bericht').fill('Graag meer info.');

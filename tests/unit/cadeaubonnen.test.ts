@@ -53,9 +53,11 @@ const dayFromNow = (n: number) => brusselsDate(new Date(Date.now() + n * 86_400_
 
 const purchase = (over: Record<string, unknown> = {}) => ({
   amountCents: 5000,
-  buyerName: 'Test Koper',
+  buyerFirstName: 'Test',
+  buyerLastName: 'Koper',
   buyerEmail: 'koper@voorbeeld.test',
-  recipientName: 'Test Ontvanger',
+  recipientFirstName: 'Lotte',
+  recipientLastName: 'Ontvanger',
   message: 'Geniet ervan',
   sendTo: 'koper',
   acceptTerms: true,
@@ -213,8 +215,8 @@ describe('kopen', () => {
     };
     expect(await errors({ amountCents: MIN - 100 })).toEqual(['amountCents']);
     expect(await errors({ amountCents: MAX + 100 })).toEqual(['amountCents']);
-    expect(await errors({ buyerEmail: 'geen adres', recipientName: '  ' })).toEqual(
-      expect.arrayContaining(['buyerEmail', 'recipientName']),
+    expect(await errors({ buyerEmail: 'geen adres', recipientFirstName: '  ' })).toEqual(
+      expect.arrayContaining(['buyerEmail', 'recipientFirstName']),
     );
     expect(await errors({ message: 'x'.repeat(91) })).toEqual(['message']);
     expect(await errors({ acceptTerms: false })).toEqual(['acceptTerms']);
@@ -288,8 +290,8 @@ describe('kopen', () => {
     const pdf = await renderGiftCardPdf(
       {
         amountCents: 1_000_000,
-        buyerName: 'W'.repeat(60),
-        recipientName: 'M'.repeat(60),
+        buyerFirstName: 'W'.repeat(50),
+        recipientFirstName: 'M'.repeat(50),
         message: `${'W'.repeat(80)} 🎉🏃`,
         code: 'TAPER-BON-WWWW-MMMM',
         expiresOn: '2027-12-17',
@@ -630,3 +632,48 @@ describe('beheer', () => {
     expect((await paidCard()).expiresOn).toBe(addMonths(today, 36));
   });
 });
+
+describe('voornaam en familienaam apart (fase 19)', () => {
+  it('elk van de vier naamvelden is verplicht', async () => {
+    const r = await createGiftCard(
+      purchase({ buyerFirstName: '', buyerLastName: ' ', recipientFirstName: '', recipientLastName: '' }),
+    );
+    expect(r.ok ? [] : Object.keys(r.errors).sort()).toEqual([
+      'buyerFirstName',
+      'buyerLastName',
+      'recipientFirstName',
+      'recipientLastName',
+    ]);
+  });
+
+  it('bewaart beide namen en de volledige naam', async () => {
+    const c = await started({ buyerFirstName: ' Jan ', buyerLastName: 'Van den  Voorbeeld' });
+    expect(c).toMatchObject({
+      buyerFirstName: 'Jan',
+      buyerLastName: 'Van den Voorbeeld',
+      buyerName: 'Jan Van den Voorbeeld',
+      recipientFirstName: 'Lotte',
+      recipientLastName: 'Ontvanger',
+      recipientName: 'Lotte Ontvanger',
+    });
+  });
+
+  it('mails: de voornaam waar het natuurlijk klinkt, de volledige naam van de gever voor de ontvanger', async () => {
+    const forBuyer = await paidCard();
+    const [buyerMail] = await mailsOf(forBuyer.id);
+    expect(buyerMail!.subject).toBe('Je cadeaubon van Taper voor Lotte');
+    expect(buyerMail!.previewText).toContain('De cadeaubon voor Lotte zit als PDF');
+
+    const forRecipient = await paidCard(toRecipient(dayFromNow(3)));
+    const [planned] = await mailsOf(forRecipient.id);
+    expect(planned!.subject).toBe('Je cadeaubon van Taper voor Lotte');
+    expect(planned!.previewText).toContain('Bedankt, Test');
+    expect(planned!.previewText).toContain('naar Lotte Ontvanger (ontvanger@voorbeeld.test)');
+
+    const today = await paidCard(toRecipient(brusselsDate()));
+    const card = (await mailsOf(today.id)).find((m) => m.type === 'cadeaubon')!;
+    expect(card.subject).toBe('Test Koper geeft je een cadeaubon van Taper');
+    expect(card.previewText).toContain('Dag Lotte, een cadeau voor jou');
+  });
+});
+

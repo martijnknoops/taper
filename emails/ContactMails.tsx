@@ -3,7 +3,10 @@ import { Layout, h1, p, small } from './Layout';
 
 export interface ContactMailData {
   siteUrl: string;
+  /** Full name, see fullName() in lib/orders/address.ts. */
   name: string;
+  firstName: string;
+  lastName: string;
   email: string;
   /** In words, as chosen in the form. */
   subject: string;
@@ -17,7 +20,8 @@ function Request({ d, withSender }: { d: ContactMailData; withSender: boolean })
   const rows = [
     ...(withSender
       ? [
-          ['Naam', d.name],
+          ['Voornaam', d.firstName],
+          ['Familienaam', d.lastName],
           ['E-mail', d.email],
         ]
       : []),
@@ -57,7 +61,7 @@ export function ContactInternal({ adminUrl, ...d }: ContactMailData & { adminUrl
 export function ContactConfirmation(d: ContactMailData) {
   return (
     <Layout preview="We hebben je bericht ontvangen" siteUrl={d.siteUrl}>
-      <Text style={h1}>Bedankt voor je bericht, {d.name}</Text>
+      <Text style={h1}>Bedankt voor je bericht, {d.firstName}</Text>
       <Text style={p}>Je bericht is goed aangekomen. Taper antwoordt zo snel mogelijk. Dit stuurde je ons:</Text>
       <Request d={d} withSender={false} />
       <Text style={small}>

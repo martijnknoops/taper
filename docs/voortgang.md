@@ -573,3 +573,30 @@ preview gebeurt zonder Mollie (nepbetalingen). Branch: `fase-12-paginas-ux-testk
   (cdn.playwright.dev) is vanuit de container niet bereikbaar. Daarom nog niet gepusht. `npm test`: 444 groen.
 - Geldigheid (nu 2 jaar, beslist op 17 december 2026) en bedenktijd juridisch laten nakijken. "Eén code per bestelling" is bevestigd.
 - "Cadeauverpakking: prijs volgt" en "op een kaartje erbij" zijn weggehaald van `/cadeau`, en de uitgeschakelde cadeauverpakking uit het bestelformulier (17 december 2026). Zie `docs/lancering.md`.
+
+## Fase 19: naam gesplitst, logo in de mails en op de cadeaubon – klaar (18 december 2026)
+
+**Klaar**
+- A: voornaam en familienaam apart in de cadeaubon (koper en ontvanger) en in het contactformulier. Op de bon en in de groet staat de
+  voornaam ("Voor Lotte"), elders de volledige naam. Het beheer en de mail naar info@taper.be tonen beide; de CSV van het contactformulier
+  heeft twee kolommen. Het bestelformulier zegt nu ook "Familienaam" in plaats van "Achternaam". Niet gesplitst (zoals gevraagd): de naam van
+  de sporter op de poster en de naam van de tester bij de kortingscodes. Andere plaatsen waar iemand een naam invult: geen gevonden.
+- Migratie `0008_fase19_naam_gesplitst`: nieuwe kolommen, bestaande namen in hun geheel in de voornaam. Geen nieuwe tabellen.
+- B: het logo in de mails was onzichtbaar omdat het van het preview-adres kwam (achter Deployment Protection). Nu het volledige logo als
+  PNG (`public/logo/taper-logo-mail.png`, 2x) van `EMAIL_ASSET_URL`, standaard https://www.taper.be, met `alt="Taper"`. Knoppen
+  gecontroleerd: op de preview naar de preview, in productie naar `NEXT_PUBLIC_SITE_URL`.
+- C: het logo op de cadeaubon-PDF was verkeerd getekend (de gele rand lag boven de letters in plaats van eronder). Opgelost in de
+  vectorversie, het is nu gelijk aan het logo op de site. Geen andere PDF gebruikt het logo.
+- Reviewbeelden in `docs/review/fase-19/` (niet in Git; maken met `npx tsx scripts/cadeaubon-review.ts`): de bon met gewone en met lange
+  namen, en het logo van de site naast dat van de bon (`logo-kaart-voor-fase-19.png` is de oude, foute versie).
+
+**Getest**
+- `npm test`: 463 groen (nieuw: `tests/unit/fase19.test.ts` en uitbreidingen in `cadeaubonnen` en `contact`). Typecheck en lint schoon.
+- `npm run test:e2e`: 347 groen, 35 overgeslagen (zoals voordien), geen fouten. Nieuw: verplichte naamvelden en autocomplete op `/cadeau`,
+  namen in de contactmails en in het beheer.
+- Niet getest: een echte mail in een mailprogramma (kan pas als het logo op www.taper.be staat), de migratie op Supabase.
+
+**Open (Martijn)**
+- Migratie `0008_fase19_naam_gesplitst` op Supabase uitvoeren (alleen met akkoord). Zonder die migratie werken cadeaubon en
+  contactformulier op de preview niet meer.
+- Het logo in de mails verschijnt pas als `public/logo/taper-logo-mail.png` op www.taper.be staat, dus na het samenvoegen met `main`.

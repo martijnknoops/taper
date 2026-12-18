@@ -65,7 +65,8 @@ test('de wachtlijst bestaat niet meer: /wachtlijst en oude links sturen met 308 
 test('contactformulier voor wedstrijden: interne mail en een kopie naar de afzender', async ({ page }) => {
   const email = uniqueEmail('organisator');
   await page.goto('/wedstrijden');
-  await page.getByLabel('Je naam').fill('Test Organisator');
+  await page.getByLabel('Voornaam').fill('Test');
+  await page.getByLabel('Familienaam').fill('Organisator');
   await page.getByLabel(/Wedstrijd of club/).last().fill('Voorbeeldloop');
   await page.getByLabel('E-mailadres').fill(email);
   await page.getByLabel('Bericht').fill('Graag meer info.');

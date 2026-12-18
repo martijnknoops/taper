@@ -15,7 +15,7 @@ export async function contactAction(_prev: FormState, form: FormData): Promise<F
   if (!rl.ok) return { status: 'error', message: 'Even geduld: probeer het over een uur opnieuw.' };
   const text = (key: string) => String(form.get(key) ?? '');
   const subject = text('subject');
-  const res = await submitContact({ name: text('name'), email: text('email'), subject, orderNumber: text('orderNumber'), organisation: text('organisation'), message: text('message') });
+  const res = await submitContact({ firstName: text('firstName'), lastName: text('lastName'), email: text('email'), subject, orderNumber: text('orderNumber'), organisation: text('organisation'), message: text('message') });
   if (!res.ok) return { status: 'error', message: 'Kijk de gemarkeerde velden even na.', errors: res.errors };
   return { status: 'ok', lead: subject === 'samenwerking', message: 'Je bericht is goed aangekomen. Je krijgt een kopie per mail, en Taper antwoordt zo snel mogelijk.' };
 }

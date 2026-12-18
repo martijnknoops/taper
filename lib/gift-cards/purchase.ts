@@ -5,6 +5,7 @@ import { giftCardMoves, giftCards, type GiftCard } from '@/db/schema';
 import { siteUrl } from '@/lib/email/send';
 import { GIFT_MESSAGE_MAX, addMonths, amountProblem, formatDay, lastSendDate } from '@/lib/gift-card';
 import { payments as paymentProvider } from '@/lib/integrations/payments';
+import { fullName } from '@/lib/orders/address';
 import { PaymentStartError, assertPaymentsAvailable } from '@/lib/orders/checkout';
 import { brusselsDate, randomCode } from '@/lib/orders/discount';
 import type { WebhookOutcome } from '@/lib/orders/payments';
@@ -30,9 +31,11 @@ const email = z.string().trim().toLowerCase().pipe(z.email('Vul een geldig e-mai
 const purchaseSchema = z
   .object({
     amountCents: z.number({ message: 'Vul een bedrag in.' }),
-    buyerName: oneLine(60).refine(Boolean, 'Vul je naam in.'),
+    buyerFirstName: oneLine(50).refine(Boolean, 'Vul je voornaam in.'),
+    buyerLastName: oneLine(50).refine(Boolean, 'Vul je familienaam in.'),
     buyerEmail: email,
-    recipientName: oneLine(60).refine(Boolean, 'Vul de naam van de ontvanger in.'),
+    recipientFirstName: oneLine(50).refine(Boolean, 'Vul de voornaam van de ontvanger in.'),
+    recipientLastName: oneLine(50).refine(Boolean, 'Vul de familienaam van de ontvanger in.'),
     message: oneLine(GIFT_MESSAGE_MAX).optional().default(''),
     sendTo: z.enum(['koper', 'ontvanger'], { message: 'Kies naar wie we de bon mailen.' }),
     recipientEmail: z.string().optional().default(''),
@@ -86,9 +89,13 @@ export async function createGiftCard(input: unknown): Promise<CreateGiftCardResu
     .values({
       accessToken: randomToken(),
       amountCents: v.amountCents,
-      buyerName: v.buyerName,
+      buyerName: fullName({ firstName: v.buyerFirstName, lastName: v.buyerLastName }),
+      buyerFirstName: v.buyerFirstName,
+      buyerLastName: v.buyerLastName,
       buyerEmail: v.buyerEmail,
-      recipientName: v.recipientName,
+      recipientName: fullName({ firstName: v.recipientFirstName, lastName: v.recipientLastName }),
+      recipientFirstName: v.recipientFirstName,
+      recipientLastName: v.recipientLastName,
       message: v.message || null,
       sendTo: v.sendTo,
       recipientEmail: v.sendTo === 'ontvanger' ? email.parse(v.recipientEmail) : null,

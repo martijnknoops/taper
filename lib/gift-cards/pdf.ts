@@ -35,7 +35,23 @@ function printable(text: string, file: Buffer): string {
     .trim();
 }
 
-export type GiftCardPdfData = Pick<GiftCard, 'amountCents' | 'buyerName' | 'recipientName' | 'message'> & {
+/**
+ * svg-to-pdfkit does not know `paint-order`. The wordmark of the logo uses `paint-order="stroke"`: a yellow outline that
+ * the browser paints *under* the letters, to keep them apart from the chevrons. Without support it lands *on top*, and
+ * the outlines of the inner parts cut through the A, P, E and R (phase 19). This draws the same thing in two steps the
+ * library does know: first the outline alone, then the letters without an outline. Same picture as in the browser.
+ * Spec: https://www.w3.org/TR/SVG2/painting.html#PaintOrder
+ */
+export function withoutPaintOrder(svg: string): string {
+  return svg.replace(/<path\b([^>]*?)\s*paint-order="stroke"([^>]*?)\s*\/>/g, (_, before: string, after: string) => {
+    const attrs = `${before}${after}`;
+    const outline = attrs.replace(/\bfill="[^"]*"/, 'fill="none"');
+    const letters = attrs.replace(/\s*\bstroke(-[a-z]+)?="[^"]*"/g, '');
+    return `<path${outline}/><path${letters}/>`;
+  });
+}
+
+export type GiftCardPdfData = Pick<GiftCard, 'amountCents' | 'buyerFirstName' | 'recipientFirstName' | 'message'> & {
   code: string;
   expiresOn: string;
 };
@@ -44,7 +60,7 @@ export async function renderGiftCardPdf(card: GiftCardPdfData, siteUrl: string):
   const files = Object.fromEntries(
     Object.entries(FONTS).map(([k, f]) => [k, fs.readFileSync(path.join(PUBLIC, 'fonts', f))]),
   ) as Record<keyof typeof FONTS, Buffer>;
-  const logo = fs.readFileSync(path.join(PUBLIC, 'logo', 'taper-logo-op-geel-transparant.svg'), 'utf8');
+  const logo = withoutPaintOrder(fs.readFileSync(path.join(PUBLIC, 'logo', 'taper-logo-op-geel-transparant.svg'), 'utf8'));
   const clean = (s: string) => printable(s, files.regular);
 
   const doc = new PDFDocument({
@@ -88,8 +104,9 @@ export async function renderGiftCardPdf(card: GiftCardPdfData, siteUrl: string):
     y = doc.y + gap;
   };
   line('title', 50, formatEuro(card.amountCents), INK, 8, 64);
-  line('bold', 15, `Voor ${clean(card.recipientName)}`, INK, 2, 38);
-  line('regular', 12, `Van ${clean(card.buyerName)}`, MUTED, 12, 30);
+  // First names only, as on a card you write yourself (phase 19). Cards from before have the whole name there.
+  line('bold', 15, `Voor ${clean(card.recipientFirstName)}`, INK, 2, 38);
+  line('regular', 12, `Van ${clean(card.buyerFirstName)}`, MUTED, 12, 30);
   const message = card.message ? clean(card.message) : '';
   if (message) line('regular', 13, `“${message}”`, INK, 12, by - 10 - y);
 

@@ -10,7 +10,8 @@ for (const [i, subject] of SUBJECTS.entries())
     test('mail naar Taper met Reply-To, kopie naar de afzender, en zichtbaar in het beheer', async ({ page }, info) => {
       const email = uniqueEmail('vraag');
       await page.goto('/contact');
-      await page.getByLabel('Je naam').fill('Test Afzender');
+      await page.getByLabel('Voornaam').fill('Test');
+      await page.getByLabel('Familienaam').fill('Afzender');
       await page.getByLabel('E-mailadres').fill(email);
       await page.getByLabel('Onderwerp').selectOption({ label: subject });
       await page.getByLabel(/Bestelnummer/).fill('TP-2026-00001');
@@ -24,7 +25,10 @@ for (const [i, subject] of SUBJECTS.entries())
 
       const intern = await waitForMail((m) => m.type === 'contact_intern' && m.text.includes(email));
       expect(intern).toMatchObject({ to: 'intern@taper.test', subject: `${subject}: Test Afzender`, replyTo: email });
+      expect(intern.text).toContain('Voornaam: Test');
+      expect(intern.text).toContain('Familienaam: Afzender');
       const copy = await waitForMail((m) => m.type === 'contact_bevestiging' && m.to === email);
+      expect(copy.text).toContain('Bedankt voor je bericht, Test');
       expect(copy.text).toContain('Dit is mijn vraag.');
       expect(copy.text).toContain('zo snel mogelijk');
 
@@ -34,6 +38,7 @@ for (const [i, subject] of SUBJECTS.entries())
       await page.goto('/beheer/contact');
       const request = page.getByTestId('contact').locator('article', { hasText: email });
       await expect(request).toContainText(subject);
+      await expect(request).toContainText('Test Afzender');
       await expect(request).toContainText('TP-2026-00001');
     });
   });
@@ -43,7 +48,8 @@ test.describe('contactformulier: spam', () => {
   test('de onzichtbare honeypot houdt spam tegen', async ({ page }) => {
     const email = uniqueEmail('robot');
     await page.goto('/contact');
-    await page.getByLabel('Je naam').fill('Robot');
+    await page.getByLabel('Voornaam').fill('Robot');
+    await page.getByLabel('Familienaam').fill('Spam');
     await page.getByLabel('E-mailadres').fill(email);
     await page.getByLabel('Onderwerp').selectOption({ label: 'Iets anders' });
     await page.getByLabel('Bericht').fill('Koop nu');

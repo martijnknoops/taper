@@ -161,7 +161,7 @@ export function CheckoutForm() {
       <>
         <div className="grid items-start gap-x-3 sm:grid-cols-2">
           {field('firstName', 'Voornaam', 'given-name', { maxLength: 50 })}
-          {field('lastName', 'Achternaam', 'family-name', { maxLength: 50 })}
+          {field('lastName', 'Familienaam', 'family-name', { maxLength: 50 })}
         </div>
         {field('street', 'Straat', 'address-line1', { maxLength: 100 })}
         <div className="grid grid-cols-[6rem_minmax(0,1fr)] items-start gap-x-3 sm:grid-cols-[10rem_minmax(0,1fr)]">

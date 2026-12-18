@@ -14,8 +14,8 @@ export async function GET() {
   }
   const rows = await listContacts();
   const csv = toCsv(
-    ['datum', 'onderwerp', 'naam', 'wedstrijd of club', 'bestelnummer', 'e-mail', 'bericht', 'behandeld'],
-    rows.map((r) => [r.createdAt.toISOString(), CONTACT_SUBJECTS[r.subject], r.name, r.organisation, r.orderNumber, r.email, r.message, r.handledAt?.toISOString() ?? '']),
+    ['datum', 'onderwerp', 'voornaam', 'familienaam', 'wedstrijd of club', 'bestelnummer', 'e-mail', 'bericht', 'behandeld'],
+    rows.map((r) => [r.createdAt.toISOString(), CONTACT_SUBJECTS[r.subject], r.firstName, r.lastName, r.organisation, r.orderNumber, r.email, r.message, r.handledAt?.toISOString() ?? '']),
   );
   return csvResponse(`taper-contact-${new Date().toISOString().slice(0, 10)}.csv`, csv);
 }

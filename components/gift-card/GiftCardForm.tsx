@@ -22,9 +22,11 @@ export function GiftCardForm({
 }) {
   const [v, setV] = useState({
     amount: '',
-    buyerName: '',
+    buyerFirstName: '',
+    buyerLastName: '',
     buyerEmail: '',
-    recipientName: '',
+    recipientFirstName: '',
+    recipientLastName: '',
     message: '',
     recipientEmail: '',
     sendOn: today,
@@ -88,16 +90,20 @@ export function GiftCardForm({
         maxLength: 8,
         hint: `Hele euro's, van ${formatEuro(minCents)} tot ${formatEuro(maxCents)}.`,
       })}
-      {field('recipientName', 'Naam van de ontvanger', { maxLength: 60, autoComplete: 'off' })}
+      <div className="grid items-start gap-x-3 sm:grid-cols-2">
+        {field('recipientFirstName', 'Voornaam van de ontvanger', { maxLength: 50, autoComplete: 'off' })}
+        {field('recipientLastName', 'Familienaam van de ontvanger', { maxLength: 50, autoComplete: 'off' })}
+      </div>
       {field('message', 'Persoonlijke boodschap (optioneel)', {
         maxLength: GIFT_MESSAGE_MAX,
         autoComplete: 'off',
         hint: `Komt op de bon. ${v.message.length}/${GIFT_MESSAGE_MAX}`,
       })}
       <div className="grid items-start gap-x-3 sm:grid-cols-2">
-        {field('buyerName', 'Je naam', { maxLength: 60, autoComplete: 'name' })}
-        {field('buyerEmail', 'Je e-mailadres', { type: 'email', autoComplete: 'email' })}
+        {field('buyerFirstName', 'Je voornaam', { maxLength: 50, autoComplete: 'given-name' })}
+        {field('buyerLastName', 'Je familienaam', { maxLength: 50, autoComplete: 'family-name' })}
       </div>
+      {field('buyerEmail', 'Je e-mailadres', { type: 'email', autoComplete: 'email' })}
 
       <fieldset className="m-0 mb-3 border-0 p-0">
         <legend className="lab">Naar wie mailen we de bon?</legend>

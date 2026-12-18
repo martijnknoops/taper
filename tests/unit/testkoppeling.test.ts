@@ -132,7 +132,7 @@ describe('niets naar het bestandssysteem op Vercel', () => {
       type: 'contact_intern',
       to: 'intern@taper.test',
       subject: 'Test op de preview',
-      element: ContactInternal({ siteUrl: 'https://x.example', adminUrl: 'https://x.example/beheer', name: 'Test', subject: 'Iets anders', orderNumber: '', organisation: 'Testclub', email: 'club@voorbeeld.test', message: 'Hallo' }),
+      element: ContactInternal({ siteUrl: 'https://x.example', adminUrl: 'https://x.example/beheer', name: 'Test Persoon', firstName: 'Test', lastName: 'Persoon', subject: 'Iets anders', orderNumber: '', organisation: 'Testclub', email: 'club@voorbeeld.test', message: 'Hallo' }),
       idempotencyKey: `preview-${Date.now()}`,
     });
     expect(r.status).toBe('mock');
@@ -150,7 +150,7 @@ describe('niets naar het bestandssysteem op Vercel', () => {
       type: 'contact_intern',
       to: 'intern@taper.test',
       subject: 'Lokaal',
-      element: ContactInternal({ siteUrl: 'https://x.example', adminUrl: 'https://x.example/beheer', name: 'Test', subject: 'Iets anders', orderNumber: '', organisation: 'Club', email: 'c@voorbeeld.test', message: 'x' }),
+      element: ContactInternal({ siteUrl: 'https://x.example', adminUrl: 'https://x.example/beheer', name: 'Test Persoon', firstName: 'Test', lastName: 'Persoon', subject: 'Iets anders', orderNumber: '', organisation: 'Club', email: 'c@voorbeeld.test', message: 'x' }),
       idempotencyKey: `lokaal-${Date.now()}`,
     });
     expect(fs.readdirSync(outboxDir()).length).toBeGreaterThan(before);

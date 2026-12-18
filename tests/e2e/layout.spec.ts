@@ -236,5 +236,6 @@ test('formuliervelden hebben het juiste type en autocomplete', async ({ page }) 
   await page.goto('/wedstrijden');
   await expect(page.getByLabel('E-mailadres')).toHaveAttribute('type', 'email');
   await expect(page.getByLabel('E-mailadres')).toHaveAttribute('autocomplete', 'email');
-  await expect(page.getByLabel('Je naam')).toHaveAttribute('autocomplete', 'name');
+  await expect(page.getByLabel('Voornaam')).toHaveAttribute('autocomplete', 'given-name');
+  await expect(page.getByLabel('Familienaam')).toHaveAttribute('autocomplete', 'family-name');
 });

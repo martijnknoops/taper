@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { getDb } from '@/db/client';
 import { contactRequests } from '@/db/schema';
 import { env } from '@/lib/env';
+import { fullName } from '@/lib/orders/address';
 import { sendEmail, siteUrl } from '@/lib/email/send';
 import { ContactConfirmation, ContactInternal } from '@/emails/ContactMails';
 import { CONTACT_SUBJECTS, CONTACT_SUBJECT_KEYS } from './subjects';
@@ -16,7 +17,8 @@ const oneLine = (max: number) =>
     .pipe(z.string().max(max, `Maximaal ${max} tekens.`));
 
 export const contactSchema = z.object({
-  name: oneLine(100).refine(Boolean, 'Vul je naam in.'),
+  firstName: oneLine(50).refine(Boolean, 'Vul je voornaam in.'),
+  lastName: oneLine(50).refine(Boolean, 'Vul je familienaam in.'),
   email: z.string().trim().toLowerCase().pipe(z.email('Vul een geldig e-mailadres in.').max(254)),
   subject: z.enum(CONTACT_SUBJECT_KEYS, { message: 'Kies een onderwerp.' }),
   orderNumber: oneLine(30).default(''),
@@ -41,7 +43,11 @@ export async function submitContact(
     return { ok: false, errors };
   }
   // The race or club only counts with "samenwerking": the field is hidden for the other subjects.
-  const data = { ...parsed.data, organisation: parsed.data.subject === 'samenwerking' ? parsed.data.organisation : '' };
+  const data = {
+    ...parsed.data,
+    name: fullName(parsed.data),
+    organisation: parsed.data.subject === 'samenwerking' ? parsed.data.organisation : '',
+  };
   const db = await getDb();
   const [row] = await db
     .insert(contactRequests)

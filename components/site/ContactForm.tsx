@@ -37,7 +37,10 @@ export function ContactForm({ subject: initial }: { subject?: ContactSubject }) 
           Website <input name="website" tabIndex={-1} autoComplete="off" />
         </label>
       </div>
-      {field('name', 'Je naam', { required: true, autoComplete: 'name', maxLength: 100 })}
+      <div className="grid items-start gap-x-3 sm:grid-cols-2">
+        {field('firstName', 'Voornaam', { required: true, autoComplete: 'given-name', maxLength: 50 })}
+        {field('lastName', 'Familienaam', { required: true, autoComplete: 'family-name', maxLength: 50 })}
+      </div>
       {field('email', 'E-mailadres', { required: true, type: 'email', autoComplete: 'email' })}
       <div className="fld">
         <label htmlFor="c-subject">Onderwerp</label>
