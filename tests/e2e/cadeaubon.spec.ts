@@ -154,7 +154,7 @@ test('rechtstreeks naar de ontvanger op een latere dag: bevestiging voor de kope
   await page.getByRole('button', { name: 'Nu versturen' }).click();
   await expect(page.getByTestId('bon-mails')).toContainText(`cadeaubon naar ${recipient}`);
   await page.screenshot({ path: `test-results/cadeaubon-beheer-${info.project.name}.png`, fullPage: true });
-  expect((await waitForMail((m) => m.to === recipient)).subject).toBe('Test Koper geeft je een cadeaubon van Taper');
+  expect((await waitForMail((m) => m.to === recipient)).subject).toBe('Test geeft je een cadeaubon van Taper');
 });
 
 test('gebruiken: eerst een poster volledig met de bon, daarna het restsaldo met bijbetaling', async ({

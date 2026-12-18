@@ -658,7 +658,7 @@ describe('voornaam en familienaam apart (fase 19)', () => {
     });
   });
 
-  it('mails: de voornaam waar het natuurlijk klinkt, de volledige naam van de gever voor de ontvanger', async () => {
+  it('mails: alleen de voornamen van koper en ontvanger', async () => {
     const forBuyer = await paidCard();
     const [buyerMail] = await mailsOf(forBuyer.id);
     expect(buyerMail!.subject).toBe('Je cadeaubon van Taper voor Lotte');
@@ -668,12 +668,16 @@ describe('voornaam en familienaam apart (fase 19)', () => {
     const [planned] = await mailsOf(forRecipient.id);
     expect(planned!.subject).toBe('Je cadeaubon van Taper voor Lotte');
     expect(planned!.previewText).toContain('Bedankt, Test');
-    expect(planned!.previewText).toContain('naar Lotte Ontvanger (ontvanger@voorbeeld.test)');
+    expect(planned!.previewText).toContain('naar Lotte (ontvanger@voorbeeld.test)');
+    expect(planned!.previewText).not.toContain('Ontvanger (');
 
     const today = await paidCard(toRecipient(brusselsDate()));
     const card = (await mailsOf(today.id)).find((m) => m.type === 'cadeaubon')!;
-    expect(card.subject).toBe('Test Koper geeft je een cadeaubon van Taper');
+    expect(card.subject).toBe('Test geeft je een cadeaubon van Taper');
     expect(card.previewText).toContain('Dag Lotte, een cadeau voor jou');
+    expect(card.previewText).toContain('Test geeft je een cadeaubon van Taper. Daarmee');
+    expect(card.previewText).toContain('Zo gebruik je de bon: ontwerp een poster');
+    for (const m of await mailsOf(today.id)) expect(`${m.subject} ${m.previewText}`).not.toMatch(/Koper|Lotte Ontvanger/);
   });
 });
 

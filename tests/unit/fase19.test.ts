@@ -57,9 +57,7 @@ describe('logo in de mails', () => {
         d: {
           siteUrl: siteUrl(),
           amountCents: 5000,
-          buyerName: 'Test Koper',
           buyerFirstName: 'Test',
-          recipientName: 'Lotte Ontvanger',
           recipientFirstName: 'Lotte',
           message: null,
           code: 'TAPER-BON-AB12-CD34',

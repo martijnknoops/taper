@@ -118,7 +118,7 @@ export async function renderGiftCardPdf(card: GiftCardPdfData, siteUrl: string):
   ry = doc.y + 8;
   const host = siteUrl.replace(/^https?:\/\//, '').replace(/\/$/, '');
   const steps = [
-    `Ga naar ${host}/maak en maak een poster van je eigen route.`,
+    `Ga naar ${host}/maak en ontwerp een poster van je eigen route.`,
     'Klik op “Bestellen” en vul de code in bij “Kortingscode of cadeaubon”.',
     'Kost je poster minder? Dan blijft de rest op de bon staan. Kost hij meer? Dan betaal je alleen het verschil.',
   ];

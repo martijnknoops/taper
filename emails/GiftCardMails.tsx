@@ -6,11 +6,9 @@ import { Layout, button, colors, h1, p, small } from './Layout';
 export interface GiftCardMailData {
   siteUrl: string;
   amountCents: number;
-  /** Full names (fullName() in lib/orders/address.ts) and first names. Cards from before phase 19 have the whole name
-   *  in the first name. */
-  buyerName: string;
+  /** Only first names in the gift card mails (Martijn, 18 December 2026). Cards from before phase 19 have the whole
+   *  name in the first name. */
   buyerFirstName: string;
-  recipientName: string;
   recipientFirstName: string;
   message: string | null;
   code: string;
@@ -23,7 +21,7 @@ export function GiftCardMail({ d, to }: { d: GiftCardMailData; to: 'koper' | 'on
   return (
     <Layout
       preview={
-        forBuyer ? `Je cadeaubon van ${formatEuro(d.amountCents)}` : `${d.buyerName} geeft je een cadeaubon van Taper`
+        forBuyer ? `Je cadeaubon van ${formatEuro(d.amountCents)}` : `${d.buyerFirstName} geeft je een cadeaubon van Taper`
       }
       siteUrl={d.siteUrl}
     >
@@ -31,7 +29,7 @@ export function GiftCardMail({ d, to }: { d: GiftCardMailData; to: 'koper' | 'on
       <Text style={p}>
         {forBuyer
           ? `We hebben je betaling goed ontvangen. De cadeaubon voor ${d.recipientFirstName} zit als PDF bij deze mail: om af te drukken of door te sturen.`
-          : `${d.buyerName} geeft je een cadeaubon van Taper. Daarmee maak je een poster van je eigen route, met je cijfers en je verhaal. De bon zit ook als PDF bij deze mail.`}
+          : `${d.buyerFirstName} geeft je een cadeaubon van Taper. Daarmee maak je een poster van je eigen route, met je cijfers en je verhaal. De bon zit ook als PDF bij deze mail.`}
       </Text>
       {d.message && <Text style={{ ...p, fontStyle: 'italic' }}>&ldquo;{d.message}&rdquo;</Text>}
       <Section
@@ -44,7 +42,7 @@ export function GiftCardMail({ d, to }: { d: GiftCardMailData; to: 'koper' | 'on
         <Text style={{ ...p, fontWeight: 700, margin: 0 }}>Geldig tot en met {formatDay(d.expiresOn)}</Text>
       </Section>
       <Text style={p}>
-        Zo gebruik je de bon: maak een poster, klik op &ldquo;Bestellen&rdquo; en vul de code in bij &ldquo;Kortingscode
+        Zo gebruik je de bon: ontwerp een poster, klik op &ldquo;Bestellen&rdquo; en vul de code in bij &ldquo;Kortingscode
         of cadeaubon&rdquo;. Kost de poster minder, dan blijft de rest op de bon staan. Kost hij meer, dan betaal je
         alleen het verschil.
       </Text>
@@ -76,7 +74,7 @@ export function GiftCardPlanned({
       <Text style={p}>
         We hebben je betaling goed ontvangen.{' '}
         {today ? 'We mailen de cadeaubon vandaag' : `We mailen de cadeaubon op ${formatDay(sendOn)}`} naar{' '}
-        {d.recipientName} ({recipientEmail}).
+        {d.recipientFirstName} ({recipientEmail}).
       </Text>
       <Section
         style={{ border: `1px solid ${colors.rule}`, borderRadius: 10, padding: '12px 16px', margin: '8px 0 18px' }}

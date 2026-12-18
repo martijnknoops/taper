@@ -1045,8 +1045,11 @@ Zoals bij bestellingen in fase 14: zoeken, beheer en CSV blijven werken zonder e
 
 **2026-12-18: Waar de voornaam en waar de volledige naam.**
 Voornaam: "Voor …" en "Van …" op de bon, "Dag …" en "Bedankt, …" in de mails, het onderwerp van de mail aan de koper ("… voor Lotte").
-Volledige naam: in de mail aan de ontvanger "Jan Peeters geeft je een cadeaubon", want de ontvanger moet de gever herkennen en een mail
-van een onbekende "Jan" lijkt op spam. Ook in het beheer, in de mail naar info@taper.be en op de statuspagina na het betalen.
+Volledige naam: in het beheer, in de mail naar info@taper.be en op de statuspagina na het betalen.
+*Aangepast op 2026-12-18 (beslist door Martijn):* op de PDF en in alle mails van de cadeaubon staat bij koper en ontvanger alleen nog de
+voornaam, ook in de mail aan de ontvanger ("Jan geeft je een cadeaubon", eerst "Jan Peeters geeft je …"). In het beheer blijven voornaam
+en familienaam allebei zichtbaar. Stap 1 op de bon is nu "… en ontwerp een poster van je eigen route", en in de mail "Zo gebruik je de bon:
+ontwerp een poster, …" (eerst telkens "maak een poster").
 
 **2026-12-18: Alle vier de naamvelden van de cadeaubon zijn verplicht, net als in het bestelformulier.**
 Alternatief: de familienaam van de ontvanger optioneel. Niet gedaan, omdat de opdracht "zoals bij het leveradres" zegt.

@@ -578,7 +578,8 @@ preview gebeurt zonder Mollie (nepbetalingen). Branch: `fase-12-paginas-ux-testk
 
 **Klaar**
 - A: voornaam en familienaam apart in de cadeaubon (koper en ontvanger) en in het contactformulier. Op de bon en in de groet staat de
-  voornaam ("Voor Lotte"), elders de volledige naam. Het beheer en de mail naar info@taper.be tonen beide; de CSV van het contactformulier
+  voornaam ("Voor Lotte"), elders de volledige naam. Na de testavond (18 december): in alle mails van de cadeaubon alleen nog de
+  voornamen, en "ontwerp een poster" in plaats van "maak een poster" op de bon en in de mail. Het beheer en de mail naar info@taper.be tonen beide; de CSV van het contactformulier
   heeft twee kolommen. Het bestelformulier zegt nu ook "Familienaam" in plaats van "Achternaam". Niet gesplitst (zoals gevraagd): de naam van
   de sporter op de poster en de naam van de tester bij de kortingscodes. Andere plaatsen waar iemand een naam invult: geen gevonden.
 - Migratie `0008_fase19_naam_gesplitst`: nieuwe kolommen, bestaande namen in hun geheel in de voornaam. Geen nieuwe tabellen.

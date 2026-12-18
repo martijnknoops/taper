@@ -17,9 +17,7 @@ export const isPaidCard = (c: GiftCard): c is PaidGiftCard => c.code !== null &&
 const mailData = (c: PaidGiftCard): GiftCardMailData => ({
   siteUrl: siteUrl(),
   amountCents: c.amountCents,
-  buyerName: c.buyerName,
   buyerFirstName: c.buyerFirstName,
-  recipientName: c.recipientName,
   recipientFirstName: c.recipientFirstName,
   message: c.message,
   code: c.code,
@@ -38,7 +36,7 @@ export async function sendGiftCard(c: PaidGiftCard, resendKey?: string): Promise
     subject:
       c.sendTo === 'koper'
         ? `Je cadeaubon van Taper voor ${c.recipientFirstName}`
-        : `${c.buyerName} geeft je een cadeaubon van Taper`,
+        : `${c.buyerFirstName} geeft je een cadeaubon van Taper`,
     idempotencyKey: resendKey ?? `cadeaubon:${c.id}:cadeaubon`,
     giftCardId: c.id,
     element: createElement(GiftCardMail, { d: mailData(c), to: c.sendTo }),
