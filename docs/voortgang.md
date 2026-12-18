@@ -594,9 +594,9 @@ preview gebeurt zonder Mollie (nepbetalingen). Branch: `fase-12-paginas-ux-testk
 - `npm test`: 463 groen (nieuw: `tests/unit/fase19.test.ts` en uitbreidingen in `cadeaubonnen` en `contact`). Typecheck en lint schoon.
 - `npm run test:e2e`: 347 groen, 35 overgeslagen (zoals voordien), geen fouten. Nieuw: verplichte naamvelden en autocomplete op `/cadeau`,
   namen in de contactmails en in het beheer.
-- Niet getest: een echte mail in een mailprogramma (kan pas als het logo op www.taper.be staat), de migratie op Supabase.
+- Niet getest: een echte mail in een mailprogramma (kan pas als het logo op www.taper.be staat).
 
 **Open (Martijn)**
-- Migratie `0008_fase19_naam_gesplitst` op Supabase uitvoeren (alleen met akkoord). Zonder die migratie werken cadeaubon en
-  contactformulier op de preview niet meer.
+- Migratie `0008_fase19_naam_gesplitst` is uitgevoerd op Supabase (18 december 2026, met akkoord van Martijn). De database kent nu
+  9 van de 9 migraties.
 - Het logo in de mails verschijnt pas als `public/logo/taper-logo-mail.png` op www.taper.be staat, dus na het samenvoegen met `main`.
