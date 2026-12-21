@@ -35,6 +35,7 @@ Vraag zo: één korte alinea met wat je wil doen, waarom, wat het effect is en o
 - Het AI-verhaal krijgt alleen berekende feiten; elk getal in de tekst wordt in code gecontroleerd; bij twijfel het sjabloonverhaal.
 - Bedragen altijd in eurocent (integer). Prijzen alleen in `lib/pricing.ts`.
 - Elke nieuwe tabel krijgt ENABLE ROW LEVEL SECURITY in dezelfde migratie.
+- Migraties mogen alleen toevoegen (tabel, kolom, index). Nooit kolommen of tabellen verwijderen of hernoemen zolang `main` de oude code draait: een migratie geldt meteen voor preview én productie.
 - Tests: Vitest voor logica (prijzen, statusovergangen, GPX/FIT, verhaalcontrole, webhooks), Playwright voor de stromen (wachtlijst, bestellen en betalen, beheer). Een fase is pas klaar als alles groen is.
 - Testdata zelf genereren. Geen echte routes, namen of adressen van personen in de repository.
 - Lokale data staat in `.data/` en die map zit in `.gitignore`, net als `.env*` behalve `.env.example`.
