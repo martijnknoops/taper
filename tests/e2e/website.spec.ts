@@ -7,7 +7,7 @@ const PAGES: [string, RegExp][] = [
   ['/zone-2', /Zone 2/],
   ['/cadeau', /Geef iemand zijn race cadeau/],
   ['/wedstrijden', /Je wedstrijd op een poster/],
-  ['/over', /Over mij/],
+  ['/over', /Over Taper/],
   ['/vragen', /Veelgestelde vragen/],
   ['/je-route-exporteren', /Zo haal je je route uit je app/],
   ['/contact', /Contact/],

@@ -22,10 +22,10 @@ export interface GeneralDelivery {
 }
 
 /**
- * TODO(Martijn): choose the general delivery time after "Levertijden opvragen" (/beheer/drukker). While this is null the
- * site shows nothing about it, and the structured data has no deliveryTime.
+ * General delivery time, confirmed by Martijn on 21 December 2026 (docs/opdrachten/paginas-invullen-2026-12-21.md).
+ * Set to null to hide it everywhere (the site then shows nothing about it, and the structured data has no deliveryTime).
  */
-export const GENERAL_DELIVERY = null as GeneralDelivery | null;
+export const GENERAL_DELIVERY = { text: 'Je poster wordt uiterlijk 14 dagen na je bestelling geleverd.', minDays: 7, maxDays: 14 } as GeneralDelivery | null;
 
 const MONTHS = ['januari', 'februari', 'maart', 'april', 'mei', 'juni', 'juli', 'augustus', 'september', 'oktober', 'november', 'december'];
 

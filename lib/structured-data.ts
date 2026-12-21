@@ -120,14 +120,18 @@ export function faqPageJsonLd() {
  * GENERAL_DELIVERY is filled in.
  */
 export function shortFactsText(general: GeneralDelivery | null = GENERAL_DELIVERY): string {
+  return shortFactsParagraphs(general).join(' ');
+}
+
+/** The same sentences as shortFactsText(), split into paragraphs for the page: what and for whom, choices, price, delivery. */
+export function shortFactsParagraphs(general: GeneralDelivery | null = GENERAL_DELIVERY): string[] {
   const p = (f: Format) => formatEuro(PRICES.poster[f]);
   const fr = (f: Format) => formatEuro(PRICES.framed[f]);
-  return (
+  return [
     'Taper maakt een poster van je eigen route: je uploadt het GPX- of FIT-bestand van je wandeltocht, loop, rit of zwemtocht en krijgt een poster met je route, je cijfers en een kort verhaal. ' +
-    'Voor wandelaars, lopers, fietsers en zwemmers, en als cadeau. ' +
-    `Je kiest 30 × 40 of 50 × 70 cm, staand of liggend, op mat of zijdeglanspapier, zonder lijst of in een houten lijst (zwart, wit of naturel hout). ` +
-    `Een poster kost ${p('30x40')} (30 × 40) of ${p('50x70')} (50 × 70), ingelijst ${fr('30x40')} of ${fr('50x70')}, incl. btw en verzending naar België en Nederland; ${PRICES.zijdeglansSurcharge > 0 ? `zijdeglans kost ${formatEuro(PRICES.zijdeglansSurcharge)} extra` : 'mat of zijdeglans kost hetzelfde'}. ` +
-    'Taper levert in België en Nederland.' +
-    (general ? ` ${general.text}` : '')
-  );
+      'Voor wandelaars, lopers, fietsers en zwemmers, en als cadeau.',
+    'Je kiest 30 × 40 of 50 × 70 cm, staand of liggend, op mat of zijdeglanspapier, zonder lijst of in een houten lijst (zwart, wit of naturel hout).',
+    `Een poster kost ${p('30x40')} (30 × 40) of ${p('50x70')} (50 × 70), ingelijst ${fr('30x40')} of ${fr('50x70')}, incl. btw en verzending naar België en Nederland; ${PRICES.zijdeglansSurcharge > 0 ? `zijdeglans kost ${formatEuro(PRICES.zijdeglansSurcharge)} extra` : 'mat of zijdeglans kost hetzelfde'}.`,
+    'Taper levert in België en Nederland.' + (general ? ` ${general.text}` : ''),
+  ];
 }

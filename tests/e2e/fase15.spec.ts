@@ -67,21 +67,22 @@ async function toCheckout(page: Page) {
 test('bestellen: de verwachte levering verschijnt zodra land en postcode bekend zijn', async ({ page }) => {
   await toCheckout(page);
   const line = page.getByTestId('levertijd');
-  await expect(line).toHaveCount(0);
+  // Without an address: the general delivery time (lib/delivery.ts, decided 21 December 2026).
+  await expect(line).toHaveText('Je poster wordt uiterlijk 14 dagen na je bestelling geleverd.');
   await page.locator('#billing\\.postalCode').fill('3500');
   await expect(line).toHaveText(/^Verwachte levering: tussen \d{1,2} [a-z]+ \d{4} en \d{1,2} [a-z]+ \d{4}$/);
-  // A Belgian postal code with the Netherlands is not complete: no date.
+  // A Belgian postal code with the Netherlands is not complete: no date, only the general wording again.
   await page.locator('#billing\\.country').selectOption('NL');
-  await expect(line).toHaveCount(0);
+  await expect(line).toHaveText('Je poster wordt uiterlijk 14 dagen na je bestelling geleverd.');
 });
 
-test('bestellen: faalt de offerte, dan geen verzonnen datum en je kan gewoon verder', async ({ page }) => {
+test('bestellen: faalt de offerte, dan geen verzonnen datum maar de algemene termijn, en je kan gewoon verder', async ({ page }) => {
   await toCheckout(page);
   const answered = page.waitForResponse('**/api/levertijd');
   // 9999: the mock printer answers with an error.
   await page.locator('#billing\\.postalCode').fill('9999');
   expect(await (await answered).json()).toEqual({ estimate: null });
-  await expect(page.getByTestId('levertijd')).toHaveCount(0);
+  await expect(page.getByTestId('levertijd')).toHaveText('Je poster wordt uiterlijk 14 dagen na je bestelling geleverd.');
   await expect(page.getByRole('button', { name: /Betalen/ })).toBeEnabled();
 });
 

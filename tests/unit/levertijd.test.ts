@@ -3,7 +3,7 @@ import { eq } from 'drizzle-orm';
 import { POST as deliveryRoute } from '@/app/api/levertijd/route';
 import { getDb } from '@/db/client';
 import { orders, payments, printJobs } from '@/db/schema';
-import { deliveryText } from '@/lib/delivery';
+import { GENERAL_DELIVERY, deliveryText } from '@/lib/delivery';
 import { setMockPaymentStatus } from '@/lib/integrations/payments/mock';
 import { buildDraftOrderBody, cheapestMethod, quoteMethods } from '@/lib/integrations/print/gelato-body';
 import { createGelatoPrint } from '@/lib/integrations/print/live';
@@ -132,13 +132,13 @@ describe('bij de bestelling', () => {
     expect(JSON.stringify(jobs.map((j) => j.request))).toContain('"shipmentMethodUid":"gewoon"');
   });
 
-  it('een mislukte offerte houdt het betalen niet tegen, en de mail belooft niets', async () => {
+  it('een mislukte offerte houdt het betalen niet tegen; de mail toont dan alleen de algemene termijn', async () => {
     vi.spyOn(mockPrintProvider, 'quote').mockRejectedValue(new Error('stuk'));
     const order = await newOrder();
     expect((await startPayment(order.id)).checkoutUrl).toBeTruthy();
     const saved = await reload(order.id);
     expect(saved.deliveryEstimate).toBeNull();
-    expect((await orderMailData(saved)).delivery).toBeNull();
+    expect((await orderMailData(saved)).delivery).toBe(GENERAL_DELIVERY?.text ?? null);
   });
 
   it('zonder gekozen methode staat het veld niet in de bestelling: Gelato neemt dan de goedkoopste', () => {

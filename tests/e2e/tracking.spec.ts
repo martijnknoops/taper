@@ -196,3 +196,13 @@ test('footerlink "Cookie-instellingen" opent de banner van de CMP opnieuw', asyn
   await link.click();
   await expect(page.locator('body')).toHaveAttribute('data-renewed', 'ja');
 });
+
+test('tracking aan: cookie- en privacypagina beschrijven Google, Meta en de cookiebanner', async ({ page }) => {
+  await blockTrackers(page);
+  await page.goto('/cookies');
+  const main = page.locator('main');
+  for (const s of ['Alleen met je toestemming', 'Google Analytics 4', 'Meta-pixel', 'Je keuze in de cookiebanner']) await expect(main).toContainText(s);
+  await expect(page.getByTestId('alleen-noodzakelijk')).toHaveCount(0);
+  await page.goto('/privacy');
+  for (const s of ['Meten en adverteren (alleen met je toestemming)', 'Je cookiekeuze', 'Google en Meta']) await expect(page.locator('main')).toContainText(s);
+});

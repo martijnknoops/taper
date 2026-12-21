@@ -9,7 +9,8 @@ import { SITE_URL, SOCIAL_LINKS } from '@/lib/site';
 import { PUBLIC_PAGES } from '@/components/site/nav';
 import { FORMATS, PRICES, formatEuro, type Format } from '@/lib/pricing';
 import { answerText, faq } from '@/content/vragen';
-import { faqPageJsonLd, jsonLdString, organizationJsonLd, schemaPrice, shortFactsText, zone2ProductJsonLd } from '@/lib/structured-data';
+import { faqPageJsonLd, jsonLdString, organizationJsonLd, schemaPrice, shortFactsParagraphs, shortFactsText, zone2ProductJsonLd } from '@/lib/structured-data';
+import { GENERAL_DELIVERY } from '@/lib/delivery';
 import { llmsText } from '@/lib/llms';
 import sitemap from '@/app/sitemap';
 import robots from '@/app/robots';
@@ -151,14 +152,23 @@ describe('fase 13 B: gestructureerde gegevens (JSON-LD)', () => {
 });
 
 describe('fase 13 B: korte feitelijke alinea en llms.txt', () => {
-  it('prijzen komen uit lib/pricing.ts; geen levertijd (nog onbekend)', () => {
-    const t = shortFactsText();
+  it('prijzen komen uit lib/pricing.ts; als levertijd alleen de algemene termijn uit lib/delivery.ts', () => {
+    const full = shortFactsText();
+    if (GENERAL_DELIVERY) expect(full.endsWith(GENERAL_DELIVERY.text)).toBe(true);
+    const t = shortFactsText(null);
     for (const c of [PRICES.poster['30x40'], PRICES.poster['50x70'], PRICES.framed['30x40'], PRICES.framed['50x70']]) expect(t).toContain(formatEuro(c));
     // Price brief 14 December 2026: no surcharge for zijdeglans, so none is mentioned.
     expect(t).toContain('mat of zijdeglans kost hetzelfde');
     expect(t).not.toContain('extra');
     expect(t).toContain('België en Nederland');
     expect(t).not.toMatch(/werkdag|dagen|levertijd|review|klanten/i);
+  });
+
+  it('de alinea\'s van de korte feiten vormen samen exact dezelfde tekst', () => {
+    const parts = shortFactsParagraphs();
+    expect(parts).toHaveLength(4);
+    expect(parts.join(' ')).toBe(shortFactsText());
+    expect(parts[3]).toMatch(/^Taper levert in België en Nederland\./);
   });
 
   it('llms.txt: alle publieke pagina\'s op www.taper.be, zonder TODO', () => {

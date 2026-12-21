@@ -6,7 +6,7 @@ const ALL_NAV = [
   { href: '/zone-3', label: 'Zone 3' },
   { href: '/cadeau', label: 'Cadeau' },
   { href: '/wedstrijden', label: 'Wedstrijden' },
-  { href: '/over', label: 'Over mij' },
+  { href: '/over', label: 'Over Taper' },
   { href: '/vragen', label: 'Vragen' },
 ] as const;
 
@@ -42,7 +42,7 @@ export const FOOTER_GROUPS: FooterGroup[] = [
   {
     title: 'Taper',
     links: [
-      { href: '/over', label: 'Over mij' },
+      { href: '/over', label: 'Over Taper' },
       { href: '/wedstrijden', label: 'Wedstrijden' },
       { href: '/voorwaarden', label: 'Voorwaarden' },
       { href: '/privacy', label: 'Privacy' },

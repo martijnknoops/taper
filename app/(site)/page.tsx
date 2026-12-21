@@ -51,8 +51,7 @@ export default function HomePage() {
           </div>
           <div>
             <p className="max-w-[46ch] text-lg">
-              Taper maakt van je eigen route een poster, met je cijfers en een kort verhaal over jouw race, rit of wandeltocht.
-              Cadeau-klaar en ingelijst als je wil.
+              Je route op de kaart, met je cijfers en een kort verhaal. Voor jezelf of als cadeau.
             </p>
             <ShortFacts className="max-w-[60ch] text-[15px]" />
             <div className="flex flex-wrap gap-3">

@@ -61,8 +61,8 @@ export const PAGE_META = {
     description: 'Een vraag over je poster of je bestelling? Zo bereik je Taper.',
   },
   '/over': {
-    title: 'Over mij',
-    description: 'Wie er achter Taper zit, en waarom er route-posters met een eigen verhaal kwamen.',
+    title: 'Over Taper',
+    description: 'Klein, Belgisch en met zorg gemaakt. Waarom er route-posters met een eigen verhaal kwamen, en waar de naam Taper vandaan komt.',
   },
   '/wedstrijden': {
     title: 'Wedstrijden en clubs',

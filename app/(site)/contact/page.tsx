@@ -28,7 +28,8 @@ export default function ContactPage() {
 
         <div className="blk mt-6">
           <h2 className="text-[22px]">{winkel ? 'Liever mailen?' : 'Mail'}</h2>
-          <p className="mb-0 mt-2 text-lg" data-testid="contact-mail">
+          {/* The address is the only thing on this line, so on a phone it gets a full-size touch target (44 px). */}
+          <p className="mb-0 mt-2 text-lg [&_a]:inline-flex [&_a]:min-h-11 [&_a]:items-center" data-testid="contact-mail">
             <ContactEmail />
           </p>
         </div>
