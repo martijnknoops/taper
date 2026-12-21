@@ -36,7 +36,7 @@ geen Supabase-sleutels zijn. Op Vercel bestaat hij nooit.
 | `npm run db:migrate:local` | Lokale database bijwerken |
 | `npm run db:seed` | Lokale database leegmaken en vullen met testdata |
 | `npm run db:generate` | Nieuwe migratie maken na een wijziging in `db/schema.ts` |
-| `npm run db:migrate:remote` | Migraties op de **echte** database (Supabase) via `DATABASE_MIGRATION_URL` (poort 5432, uit `.env.local`). Alleen met toestemming, vraagt bevestiging |
+| `npm run db:migrate:remote -- --doel=preview` (of `--doel=productie`) | Migraties op een **echte** database (Supabase) via `DATABASE_MIGRATION_URL_PREVIEW` of `DATABASE_MIGRATION_URL_PRODUCTIE` (poort 5432, uit `.env.local`). Toont doel, host en openstaande migraties; vraagt "ja" (preview) of "productie". Alleen met toestemming |
 | `npm run print:voorbeeld` | Voorbeeld-printbestand (PDF) in `.data/voorbeeld-printbestand.pdf` |
 | `npm run build` | Productiebuild (zoals op Vercel) |
 | `npm run lint` / `npm run typecheck` | Codecontrole |

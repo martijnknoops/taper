@@ -1,11 +1,14 @@
 /**
  * Read-only check of who can reach what in the REAL database (Supabase). Changes nothing: every query runs in a
  * READ ONLY transaction. Prints roles, flags and table names only, never a URL, password or customer data.
+ * Usage: npx tsx scripts/check-db-access.ts --doel=preview  or  --doel=productie (same targets as db:migrate:remote,
+ * see db/remote.ts). Production is only checked via DATABASE_MIGRATION_URL_PRODUCTIE, never via a fallback.
  * Docs: https://supabase.com/docs/guides/database/postgres/row-level-security ,
  * https://www.postgresql.org/docs/current/ddl-rowsecurity.html (owners and BYPASSRLS roles skip RLS, unless FORCE is set)
  */
 import nextEnv from '@next/env';
 import postgres from 'postgres';
+import { parseTarget, pickMigrationUrl } from '@/db/remote';
 
 async function check(name: string, url: string | undefined) {
   console.log(`\n=== ${name} ===`);
@@ -59,9 +62,25 @@ async function check(name: string, url: string | undefined) {
 }
 
 async function main() {
+  const parsed = parseTarget(process.argv.slice(2));
+  if (!parsed.ok) {
+    console.error(parsed.error.replace('npm run db:migrate:remote --', 'npx tsx scripts/check-db-access.ts'));
+    process.exit(1);
+  }
   nextEnv.loadEnvConfig(process.cwd(), false, { info: () => {}, error: console.error });
-  await check('DATABASE_URL (de winkel)', process.env.DATABASE_URL);
-  await check('DATABASE_MIGRATION_URL (migraties)', process.env.DATABASE_MIGRATION_URL);
+  const target = pickMigrationUrl(parsed.target, {
+    DATABASE_MIGRATION_URL_PREVIEW: process.env.DATABASE_MIGRATION_URL_PREVIEW,
+    DATABASE_MIGRATION_URL_PRODUCTIE: process.env.DATABASE_MIGRATION_URL_PRODUCTIE,
+    DATABASE_MIGRATION_URL: process.env.DATABASE_MIGRATION_URL,
+  });
+  if (!target.ok) {
+    console.error(target.error);
+    process.exit(1);
+  }
+  console.log(`Doel: ${target.target.toUpperCase()}, database ${target.host}${target.ref ? ` (project ${target.ref})` : ''}`);
+  // Locally, DATABASE_URL in .env.local is the preview database the app uses (transaction pooler); only checked for preview.
+  if (target.target === 'preview') await check('DATABASE_URL (de app)', process.env.DATABASE_URL);
+  await check(`${target.source} (migraties)`, target.url);
 }
 
 void main();

@@ -141,6 +141,9 @@ test.describe('met dev-login', () => {
     await login(page);
     await page.goto('/beheer/systeem');
     await expect(page.getByTestId('modi')).toContainText('mock');
+    // Locally (e2e) there is no DATABASE_URL: the page says which database is used, never a URL or password.
+    await expect(page.getByTestId('database-host')).toHaveText('Database: lokale PGlite in .data/ (geen DATABASE_URL)');
+    await expect(page.getByTestId('supabase-project')).toContainText('Supabase-project (login en bestanden): geen');
   });
 
   test('uitloggen', async ({ page }) => {

@@ -12,7 +12,8 @@ import { mockStorageProvider } from '@/lib/integrations/storage/mock';
 import { assertPaymentsAvailable, createOrder, PaymentStartError, startPayment } from '@/lib/orders/checkout';
 import { checkoutSchema } from '@/lib/orders/validation';
 import { demoPosterConfig } from '@/lib/poster/demo-config';
-import { migrationNames, pickMigrationUrl } from '@/db/remote';
+import { confirmationWord, migrationJournal, migrationNames, parseTarget, pendingMigrations, pickMigrationUrl } from '@/db/remote';
+import { databaseLabelText, describeDatabaseUrl, supabaseProjectRef } from '@/lib/db-label';
 import { MIGRATIONS_FOLDER } from '@/db/client';
 import { ContactInternal } from '@/emails/ContactMails';
 
@@ -191,17 +192,94 @@ describe('nep-betaalpagina op de preview (achter de login van Vercel)', () => {
   });
 });
 
-describe('migraties op Supabase (npm run db:migrate:remote, niet uitgevoerd)', () => {
-  it('kiest DATABASE_MIGRATION_URL en weigert de transaction pooler (6543)', () => {
-    expect(pickMigrationUrl({})).toMatchObject({ ok: false });
-    expect(pickMigrationUrl({ DATABASE_URL: 'postgresql://u:geheim@aws-0-eu.pooler.supabase.com:6543/postgres' })).toMatchObject({ ok: false });
-    const t = pickMigrationUrl({
-      DATABASE_URL: 'postgresql://u:geheim@aws-0-eu.pooler.supabase.com:6543/postgres',
-      DATABASE_MIGRATION_URL: 'postgresql://u:geheim@aws-0-eu.pooler.supabase.com:5432/postgres',
+describe('migraties op Supabase, preview en productie (npm run db:migrate:remote, niet uitgevoerd)', () => {
+  // Generated test values: fake project refs (20 characters) and passwords, no real projects.
+  const PREVIEW_REF = 'aaaaaaaaaaaaaaaaaaaa';
+  const PROD_REF = 'bbbbbbbbbbbbbbbbbbbb';
+  const session = (ref: string, port = 5432) => `postgresql://postgres.${ref}:geheim@aws-0-eu-west-1.pooler.supabase.com:${port}/postgres`;
+  const direct = (ref: string) => `postgresql://postgres:geheim@db.${ref}.supabase.co:5432/postgres`;
+
+  it('doel is verplicht: alleen preview of productie', () => {
+    expect(parseTarget([])).toMatchObject({ ok: false });
+    expect(parseTarget(['--doel=test'])).toMatchObject({ ok: false });
+    expect(parseTarget(['--doel=live'])).toMatchObject({ ok: false });
+    expect(parseTarget(['--doel=preview'])).toEqual({ ok: true, target: 'preview' });
+    expect(parseTarget(['--doel', 'productie'])).toEqual({ ok: true, target: 'productie' });
+    expect(parseTarget(['--doel=PRODUCTIE'])).toEqual({ ok: true, target: 'productie' });
+  });
+
+  it('preview: eigen variabele, anders terugval op DATABASE_MIGRATION_URL', () => {
+    expect(pickMigrationUrl('preview', { DATABASE_MIGRATION_URL_PREVIEW: session(PREVIEW_REF), DATABASE_MIGRATION_URL: direct(PROD_REF) })).toMatchObject({
+      ok: true,
+      target: 'preview',
+      host: 'aws-0-eu-west-1.pooler.supabase.com',
+      ref: PREVIEW_REF,
+      source: 'DATABASE_MIGRATION_URL_PREVIEW',
     });
-    expect(t).toMatchObject({ ok: true, host: 'aws-0-eu.pooler.supabase.com', source: 'DATABASE_MIGRATION_URL' });
-    // Errors never contain the password.
-    expect(JSON.stringify(pickMigrationUrl({ DATABASE_URL: 'postgresql://u:geheim@h:6543/p' }))).not.toContain('geheim');
+    expect(pickMigrationUrl('preview', { DATABASE_MIGRATION_URL: direct(PREVIEW_REF) })).toMatchObject({
+      ok: true,
+      host: `db.${PREVIEW_REF}.supabase.co`,
+      ref: PREVIEW_REF,
+      source: 'DATABASE_MIGRATION_URL',
+    });
+  });
+
+  it('productie: alleen DATABASE_MIGRATION_URL_PRODUCTIE, nooit een terugval', () => {
+    expect(pickMigrationUrl('productie', { DATABASE_MIGRATION_URL_PRODUCTIE: session(PROD_REF), DATABASE_MIGRATION_URL_PREVIEW: session(PREVIEW_REF) })).toMatchObject({
+      ok: true,
+      target: 'productie',
+      ref: PROD_REF,
+      source: 'DATABASE_MIGRATION_URL_PRODUCTIE',
+    });
+    // The old variable or the preview variable never count for production.
+    expect(pickMigrationUrl('productie', { DATABASE_MIGRATION_URL: session(PROD_REF) })).toMatchObject({ ok: false });
+    expect(pickMigrationUrl('productie', { DATABASE_MIGRATION_URL_PREVIEW: session(PROD_REF) })).toMatchObject({ ok: false });
+  });
+
+  it('ontbrekende of ongeldige variabele: stoppen met uitleg', () => {
+    const missingPreview = pickMigrationUrl('preview', {});
+    expect(missingPreview).toMatchObject({ ok: false });
+    expect(!missingPreview.ok && missingPreview.error).toContain('DATABASE_MIGRATION_URL_PREVIEW');
+    const missingProd = pickMigrationUrl('productie', {});
+    expect(!missingProd.ok && missingProd.error).toContain('DATABASE_MIGRATION_URL_PRODUCTIE');
+    expect(pickMigrationUrl('preview', { DATABASE_MIGRATION_URL_PREVIEW: 'geen url' })).toMatchObject({ ok: false });
+    expect(pickMigrationUrl('preview', { DATABASE_MIGRATION_URL_PREVIEW: '   ' })).toMatchObject({ ok: false });
+  });
+
+  it('weigert de transaction pooler (6543), voor beide doelen', () => {
+    expect(pickMigrationUrl('preview', { DATABASE_MIGRATION_URL_PREVIEW: session(PREVIEW_REF, 6543) })).toMatchObject({ ok: false });
+    expect(pickMigrationUrl('preview', { DATABASE_MIGRATION_URL: session(PREVIEW_REF, 6543) })).toMatchObject({ ok: false });
+    expect(pickMigrationUrl('productie', { DATABASE_MIGRATION_URL_PRODUCTIE: session(PROD_REF, 6543) })).toMatchObject({ ok: false });
+  });
+
+  it('productie die naar het preview-project wijst: geweigerd', () => {
+    expect(pickMigrationUrl('productie', { DATABASE_MIGRATION_URL_PRODUCTIE: direct(PREVIEW_REF), DATABASE_MIGRATION_URL_PREVIEW: session(PREVIEW_REF) })).toMatchObject({ ok: false });
+    expect(pickMigrationUrl('productie', { DATABASE_MIGRATION_URL_PRODUCTIE: session(PREVIEW_REF), DATABASE_MIGRATION_URL: session(PREVIEW_REF) })).toMatchObject({ ok: false });
+  });
+
+  it('nooit het wachtwoord in een resultaat of foutmelding', () => {
+    for (const r of [
+      pickMigrationUrl('preview', { DATABASE_MIGRATION_URL_PREVIEW: session(PREVIEW_REF, 6543) }),
+      pickMigrationUrl('productie', { DATABASE_MIGRATION_URL_PRODUCTIE: direct(PREVIEW_REF), DATABASE_MIGRATION_URL_PREVIEW: direct(PREVIEW_REF) }),
+    ])
+      expect(JSON.stringify(r)).not.toContain('geheim');
+    const ok = pickMigrationUrl('preview', { DATABASE_MIGRATION_URL_PREVIEW: session(PREVIEW_REF) });
+    expect(JSON.stringify({ ...ok, url: undefined })).not.toContain('geheim');
+    expect(databaseLabelText(describeDatabaseUrl(session(PREVIEW_REF)))).toBe(`aws-0-eu-west-1.pooler.supabase.com (project ${PREVIEW_REF})`);
+    expect(databaseLabelText(describeDatabaseUrl(session(PREVIEW_REF)))).not.toContain('geheim');
+    expect(supabaseProjectRef(`https://${PROD_REF}.supabase.co`)).toBe(PROD_REF);
+  });
+
+  it('bevestiging: "ja" voor preview, "productie" voluit voor productie', () => {
+    expect(confirmationWord('preview')).toBe('ja');
+    expect(confirmationWord('productie')).toBe('productie');
+  });
+
+  it('openstaande migraties: zelfde regel als drizzle (nieuwer dan de laatste created_at)', () => {
+    const journal = migrationJournal();
+    expect(pendingMigrations(journal, null)).toEqual(migrationNames());
+    expect(pendingMigrations(journal, journal.at(-1)!.when)).toEqual([]);
+    expect(pendingMigrations(journal, journal.at(-2)!.when)).toEqual([journal.at(-1)!.tag]);
   });
 
   it('alle migratiebestanden staan in het journaal, in volgorde', () => {
