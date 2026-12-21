@@ -7,6 +7,7 @@ import { demoPosterConfig, demoZone3Config } from '@/lib/poster/demo-config';
 import { ZONE3_ENABLED } from '@/lib/features';
 import { JsonLd } from '@/components/site/JsonLd';
 import { ShortFacts } from '@/components/site/ShortFacts';
+import { homeFacts } from '@/lib/home-facts';
 import { SfeerBeeld } from '@/components/site/Sfeer';
 import { organizationJsonLd } from '@/lib/structured-data';
 import { STYLE_INFO } from '@/lib/poster/render';
@@ -50,11 +51,18 @@ export default function HomePage() {
             <p className="slogan mt-3.5 text-[clamp(22px,2.4vw,28px)]">{SLOGAN}</p>
           </div>
           <div>
-            <p className="max-w-[46ch] text-lg">
+            <p className="m-0 max-w-[40ch] text-[clamp(19px,1.8vw,22px)] leading-snug">
               Je route op de kaart, met je cijfers en een kort verhaal. Voor jezelf of als cadeau.
             </p>
-            <ShortFacts className="max-w-[60ch] text-[15px]" />
-            <div className="flex flex-wrap gap-3">
+            <ul className="m-0 mt-5 grid list-none gap-x-6 gap-y-2 p-0 text-[15px] sm:grid-cols-2" data-testid="home-feiten">
+              {homeFacts().map((f) => (
+                <li key={f} className="flex items-baseline gap-2.5">
+                  <span aria-hidden className="h-[3px] w-3 flex-none translate-y-[-4px] rounded-full bg-geel" />
+                  {f}
+                </li>
+              ))}
+            </ul>
+            <div className="mt-8 flex flex-wrap gap-3">
               <Link className="btn" href="/maak">
                 Maak je poster
               </Link>
@@ -236,6 +244,14 @@ export default function HomePage() {
               Maak je poster
             </Link>
           </div>
+        </div>
+      </section>
+
+      {/* The full short facts (phase 13), moved here from the top block (assignment homepage-hero, 21 December 2026). */}
+      <section className="band" aria-labelledby="h-kort">
+        <div className="wrap">
+          <h2 id="h-kort">In het kort</h2>
+          <ShortFacts className="mt-5 max-w-[68ch]" />
         </div>
       </section>
     </>

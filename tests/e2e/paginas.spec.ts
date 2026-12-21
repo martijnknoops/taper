@@ -82,6 +82,19 @@ test('homepage: nieuwe inleiding; korte feiten in vier alinea\'s met de leverter
   await page.goto('/');
   await expect(page.locator('main')).toContainText('Je route op de kaart, met je cijfers en een kort verhaal. Voor jezelf of als cadeau.');
   await expect(page.locator('main')).not.toContainText('Cadeau-klaar en ingelijst als je wil.');
+  // Top block: four short facts as a list; the full short facts are lower on the page, under "In het kort".
+  await expect(page.getByTestId('home-feiten').locator('li')).toHaveText([
+    'Vanaf € 45',
+    '30 × 40 of 50 × 70 cm',
+    'Met of zonder houten lijst',
+    'Gratis geleverd in België en Nederland, binnen 14 dagen',
+  ]);
+  const kortSectie = page.locator('section').filter({ has: page.getByRole('heading', { name: 'In het kort', level: 2 }) });
+  await expect(kortSectie.getByTestId('kort')).toBeVisible();
+  // Room above the buttons: at least 32 px between the list and "Maak je poster".
+  const list = await page.getByTestId('home-feiten').boundingBox();
+  const button = await page.locator('main').getByRole('link', { name: 'Maak je poster' }).first().boundingBox();
+  expect(button!.y - (list!.y + list!.height)).toBeGreaterThanOrEqual(31.5);
   for (const p of ['/', '/formaten', '/zone-2', '/vragen']) {
     await page.goto(p);
     const kort = page.getByTestId('kort').locator('p');
