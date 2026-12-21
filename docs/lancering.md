@@ -52,6 +52,10 @@ Doel: de volledige bestelstroom testen op een **Vercel-preview** met een echte d
 (Supabase Storage) en **conceptorders bij Gelato**, maar **zonder Mollie** (besluit Martijn): je betaalt met de
 nep-betaalpagina `/dev/betaling`. Mollie testmodus is een aparte, latere stap (zie verder).
 
+**Twee databases (beslist 21 december 2026):** de preview gebruikt het bestaande Supabase-project (met alle testdata),
+productie krijgt een eigen, leeg project (zie "Productiedatabase (eenmalig)" verderop). Alles in deze sectie gaat over het
+preview-project.
+
 **Productie (www.taper.be) blijft in de etalagemodus.** Zet de variabelen hieronder **alleen voor de omgeving Preview**
 (Vercel → Project → Settings → Environment Variables → vink alleen "Preview" aan). Claude Code krijgt geen sleutels en
 roept Supabase, Gelato of Mollie niet zelf aan.
@@ -60,7 +64,7 @@ roept Supabase, Gelato of Mollie niet zelf aan.
 
 | Stap | Toelichting |
 |---|---|
-| Project in regio EU | Noteer de regio; die komt in het privacybeleid (`[in te vullen]`). |
+| Project in regio EU | Het bestaande project (EU, Ierland). Dit is de **preview**-database. |
 | Privé bucket `printbestanden` | Storage → New bucket, niet publiek. Andere naam? Zet `SUPABASE_STORAGE_BUCKET`. |
 | Beheerdersaccount | Authentication → Users → je eigen e-mailadres toevoegen. Magic links werken alleen voor bestaande accounts. |
 | Redirect-URL voor de preview | Authentication → URL Configuration: `https://<preview-adres>/beheer/auth/callback` toelaten (een jokerteken voor je previews mag, als Supabase dat toont). |
@@ -96,14 +100,16 @@ Na elke wijziging: opnieuw deployen (Deployments → … → Redeploy), want var
 Op je Mac, in de projectmap:
 
 1. Zet in `.env.local` (Claude Code leest dat bestand niet):
-   `DATABASE_MIGRATION_URL=` de verbinding uit Supabase → Connect → **Session pooler** of **Direct connection** (poort
-   **5432**). Migraties werken niet via de transaction pooler (6543); het script weigert die
+   `DATABASE_MIGRATION_URL_PREVIEW=` de verbinding van het **preview**-project uit Supabase → Connect → **Session pooler**
+   of **Direct connection** (poort **5432**). Het oudere `DATABASE_MIGRATION_URL` werkt nog als terugval voor de preview,
+   nooit voor productie. Migraties werken niet via de transaction pooler (6543); het script weigert die
    (bron: https://supabase.com/docs/guides/database/connecting-to-postgres).
-2. `npm run db:migrate:remote`. Het script toont de database (alleen de host, nooit het wachtwoord) en de migraties
-   `0000_init`, `0001_fase9_instellingen`, `0002_fase11_wachtlijst_weg`, `0003_fase14_naam_en_bus`,
-   `0004_fase15_levertijd`, `0005_fase16_kortingscodes`, `0006_fase16_rls`, `0007_fase18_cadeaubonnen`, en vraagt "ja".
-3. Na afloop: "De database kent nu 8 van de 8 migraties." Twee keer uitvoeren kan geen kwaad: wat al gedaan is, wordt
-   overgeslagen. `0000` tot en met `0006` zijn op 16 december 2026 uitgevoerd.
+2. `npm run db:migrate:remote -- --doel=preview`. Zonder `--doel` stopt het script. Het toont het doel in hoofdletters,
+   de database (alleen de host en de projectcode, nooit het wachtwoord) en welke migraties nog niet uitgevoerd zijn, en
+   vraagt dan "ja". Staat er niets open, dan stopt het zonder iets te vragen.
+3. Na afloop: "De database kent nu … van de … migraties." Twee keer uitvoeren kan geen kwaad: wat al gedaan is, wordt
+   overgeslagen. Op de preview zijn `0000` tot en met `0008` uitgevoerd (stand 21 december 2026). Wat hieronder over
+   `0006` en `0007` staat, is de geschiedenis van de preview. `0000` tot en met `0006` zijn op 16 december 2026 uitgevoerd.
    `0006` sluit alle tabellen af voor de publieke API van Supabase (geen wijziging aan de gegevens).
    **`0007` is nog niet uitgevoerd** (wacht op akkoord van Martijn). Ze maakt twee nieuwe tabellen voor de cadeaubonnen, met RLS, en
    voegt velden toe aan bestellingen, mails en contactaanvragen. Er wordt niets gewist.
@@ -216,6 +222,33 @@ Eerst migratie `0007_fase18_cadeaubonnen` uitvoeren (stap 3) en in Beheer → In
 - [ ] Beheer → Cadeaubonnen: mail opnieuw sturen, adres van de ontvanger wijzigen, saldo corrigeren met reden, bon uitschakelen.
 - [ ] `/contact`: een bericht per onderwerp. Mail naar Taper, kopie naar de afzender, en zichtbaar in Beheer → Contactaanvragen.
 
+## Productiedatabase (eenmalig)
+
+Productie krijgt een eigen Supabase-project, los van de preview (beslist 21 december 2026). Zo raakt testen op de preview
+nooit de echte bestellingen. Er staan hier geen geheimen; die zet je zelf.
+
+1. **Supabase:** nieuw project, regio **EU (Ierland)**. Bewaar het databasewachtwoord in een wachtwoordmanager.
+2. **Storage:** privé bucket `printbestanden` (niet publiek).
+3. **Authentication → Users:** je beheerdersaccount, met hetzelfde e-mailadres als in `ADMIN_EMAILS`.
+4. **Authentication → URL Configuration:** Site URL `https://www.taper.be`, en de redirect
+   `https://www.taper.be/beheer/auth/callback` toelaten.
+5. **`.env.local` op je Mac:** `DATABASE_MIGRATION_URL_PRODUCTIE=` de verbinding van het **nieuwe** project uit Supabase →
+   Connect → Session pooler of Direct connection (poort 5432). Dan `npm run db:migrate:remote -- --doel=productie`: het
+   script toont PRODUCTIE, de host en alle migraties, en je typt `productie` (niet "ja") om door te gaan. Wijst de URL per
+   ongeluk naar het preview-project, dan stopt het script.
+6. **Controle (alleen-lezen):** `npx tsx scripts/check-db-access.ts --doel=productie`. Bij elke tabel `rls: true` en niets
+   onder `anon` en `authenticated`.
+7. **Vercel, alleen voor de omgeving Production:** `DATABASE_URL` (transaction pooler, poort 6543, **geheim**),
+   `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` (**geheim**),
+   `SUPABASE_STORAGE_BUCKET=printbestanden`, allemaal van het nieuwe project. Controleer dat de bestaande
+   Supabase-variabelen (van het preview-project) alleen nog voor **Preview** aangevinkt staan.
+8. **Na de merge naar `main`:** Beheer → Instellingen op productie opnieuw invullen (cadeaubon minimum, maximum,
+   geldigheid, …). Instellingen staan in de database en gaan niet mee van de preview.
+
+Controle: Beheer → Systeem toont bij "Database" de host en de projectcode, en het Supabase-project voor login en
+bestanden. Op de preview en op productie moet je daar twee verschillende projectcodes zien, en binnen één omgeving
+twee keer dezelfde.
+
 ## Soft launch (8 testers)
 
 Ongeveer 8 testers bestellen op de openbare site met echte betalingen en echte Gelato-orders. Elke tester betaalt met een
@@ -232,11 +265,10 @@ persoonlijke code € 1 voor één poster zonder lijst. Jij bevestigt elke order
 - [ ] Fase 12 tot 16 gemerged naar `main`; prijsopdracht uitgevoerd (`docs/prijzen-aanpassen.md`). Laat daarna ook de
   vermelding "Voorlopige prijzen" aanpassen: die staat nu vast in de site, ook als de winkel live is.
 - [ ] Testbetaling in Mollie-testmodus geslaagd ("Testkoppeling op de preview", stap 6, volledige testlijst).
-- [ ] Migratie `0005_fase16_kortingscodes` uitgevoerd op de database van productie.
-- [x] Migratie `0006_fase16_rls` uitgevoerd op 16 december 2026 (tabellen dicht voor de publieke API van Supabase). Controle, alleen-lezen:
-  `npx tsx scripts/check-db-access.ts` toont bij elke tabel `rls: true` en niets onder `anon` en `authenticated`.
-- [ ] Migratie `0007_fase18_cadeaubonnen` uitgevoerd (cadeaubonnen en contactformulier). Zonder deze migratie werken bestellen en het
-  beheer niet met de nieuwe code.
+- [ ] Productiedatabase klaar: alle migraties uitgevoerd met `--doel=productie` en gecontroleerd (zie "Productiedatabase
+  (eenmalig)"). Op de preview-database zijn `0000` tot en met `0008` al uitgevoerd; `0006` (16 december 2026) sloot daar de tabellen
+  af voor de publieke API. Controle, alleen-lezen: `npx tsx scripts/check-db-access.ts --doel=preview` of `--doel=productie` toont
+  bij elke tabel `rls: true` en niets onder `anon` en `authenticated`.
 - [ ] Vragen aan de boekhouder gesteld (zie "Vragen voor de boekhouder"). De winkel maakt nu zelf geen facturen en splitst de btw niet uit: klanten krijgen een bevestiging met
   "Totaal (incl. btw)", ook bij € 1.
 
@@ -244,7 +276,8 @@ persoonlijke code € 1 voor één poster zonder lijst. Jij bevestigt elke order
 
 - [ ] `SITE_MODE=winkel`, `SHOP_MODE=live`, `PAYMENTS_MODE=live` met de live-sleutel `live_…` (**geheim**), `PRINT_MODE=live`.
   `SHOP_MODE=live` werkt alleen samen met `PAYMENTS_MODE=live`; anders blijft de testbanner staan.
-- [ ] Ook nodig voor een werkende winkel: `DATABASE_URL`, de Supabase-variabelen, `APP_SECRET`, `GELATO_API_KEY`,
+- [ ] Ook nodig voor een werkende winkel: `DATABASE_URL` en de Supabase-variabelen van het **productieproject** (zie
+  "Productiedatabase (eenmalig)", stap 7), `APP_SECRET`, `GELATO_API_KEY`,
   `GELATO_WEBHOOK_SECRET`, `ADMIN_EMAILS`, `ADMIN_NOTIFY_EMAIL`, `NEXT_PUBLIC_SITE_URL`, en `EMAIL_MODE=live` met
   `RESEND_API_KEY` (zonder die twee krijgen testers **geen** bevestigingsmail).
 - [ ] `CRON_SECRET`: minstens 16 willekeurige tekens (**geheim**, alleen voor Production). Vercel stuurt het mee met de dagelijkse taak die
@@ -368,9 +401,9 @@ Op de site staan deze als gele "[in te vullen: …]"; in de code als `<Todo>` of
 
 | Punt | Status | Toelichting |
 |---|---|---|
-| Project in regio EU | ⛔ | |
-| `DATABASE_URL` (transaction pooler), `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` | ⛔ | Zelf in `.env.local` en Vercel zetten. |
-| Migraties op de echte database | 🟡 | `npm run db:migrate:remote` met `DATABASE_MIGRATION_URL` (poort 5432), zie "Testkoppeling op de preview", stap 3. Alleen met toestemming. Fase 9 voegde migratie `0001_fase9_instellingen` toe (tabellen `settings`, `settings_events`, kolom `orders.purchase_tracked_at`). |
+| Twee projecten in regio EU (Ierland): preview en productie | 🟡 | Preview bestaat (alle migraties uitgevoerd). Productie: zie "Productiedatabase (eenmalig)". |
+| `DATABASE_URL` (transaction pooler), `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` | 🟡 | Per project in Vercel: preview-project alleen voor **Preview**, productieproject alleen voor **Production**. |
+| Migraties op de echte databases | 🟡 | `npm run db:migrate:remote -- --doel=preview` of `--doel=productie` (poort 5432, zie "Testkoppeling op de preview", stap 3). Eerst preview, dan productie. Alleen met toestemming. |
 | Privé bucket `printbestanden` | ⛔ | Naam instelbaar via `SUPABASE_STORAGE_BUCKET`. |
 | Beheerdersaccount aanmaken in Supabase Auth + `ADMIN_EMAILS` | ⛔ | Magic links werken alleen voor bestaande accounts. Redirect-URL `https://<domein>/beheer/auth/callback` toelaten. |
 | `APP_SECRET` (min. 32 willekeurige tekens) | ⛔ | Voor ondertekende links en anonieme tellers. |

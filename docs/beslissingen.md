@@ -1086,3 +1086,29 @@ De poster tekent zijn eigen chevrons en de tekst "TAPER · ZONE 2" (geen `paint-
 In de container is geen Ghostscript of Poppler. `npx tsx scripts/cadeaubon-review.ts` laat pdf.js de PDF in de testbrowser tekenen op
 300 dpi. Wordt niet meegeleverd met de site. Alternatief: Ghostscript in het image van de dev container (groter image, aanpassing aan de
 container).
+
+## Twee databases: preview en productie (21 december 2026)
+
+**2026-12-21: `DATABASE_URL` telt niet meer mee voor migraties.**
+Vroeger viel `npm run db:migrate:remote` terug op `DATABASE_URL` als `DATABASE_MIGRATION_URL` leeg was. Met twee projecten kan
+`DATABASE_URL` naar het ene of het andere project wijzen, afhankelijk van waar je hem kopieerde. Het script gebruikt nu alleen
+`DATABASE_MIGRATION_URL_PREVIEW` (terugval: `DATABASE_MIGRATION_URL`) of `DATABASE_MIGRATION_URL_PRODUCTIE`. Dat was in de praktijk al
+zo: `DATABASE_URL` is de transaction pooler (6543), en die weigerde het script al. Alternatief: de terugval behouden voor preview; geeft
+geen voordeel en wel een kans op verwarring.
+
+**2026-12-21: Productie die naar het preview-project wijst, wordt geweigerd.**
+Extra vangnet bovenop de opdracht: als `DATABASE_MIGRATION_URL_PRODUCTIE` en de preview-URL hetzelfde Supabase-project aanwijzen
+(zelfde projectcode in host of gebruikersnaam, of anders zelfde host, poort en gebruiker), stopt het script. Zo kan een kopieerfout in
+`.env.local` niet ongemerkt de preview als "productie" behandelen. Alternatief: alleen de bevestiging "productie"; die beschermt niet
+tegen een verkeerde URL.
+
+**2026-12-21: Openstaande migraties met dezelfde regel als Drizzle.**
+Vóór de vraag leest het script (in een alleen-lezen transactie) de laatste `created_at` uit `drizzle.__drizzle_migrations` en toont de
+migraties uit het journaal die nieuwer zijn. Dat is precies de regel die de migrator van Drizzle zelf gebruikt
+(`node_modules/drizzle-orm/pg-core/dialect.js`). Staat er niets open, dan vraagt het script niets. Alternatief: alle migraties tonen zoals
+vroeger; dan zie je niet wat er echt gaat gebeuren.
+
+**2026-12-21: Beheer → Systeem toont database én Supabase-project.**
+Naast de host van `DATABASE_URL` (met de projectcode) ook de projectcode uit `NEXT_PUBLIC_SUPABASE_URL` (login en bestanden), met een
+waarschuwing als ze verschillen. Zo zie je ook als in Vercel de database van het ene project en de login van het andere staat. De
+projectcode is niet geheim (de browser krijgt `NEXT_PUBLIC_SUPABASE_URL` ook); gebruikersnaam en wachtwoord worden nooit getoond.
