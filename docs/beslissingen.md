@@ -1142,3 +1142,10 @@ minimum 40 %). De editor zegt dan "Maak de titel … korter" en blokkeert bestel
 titel op één regel, zonder naam of boodschap, op 50 × 70, liggend of als raster past alles. Een legende in 3 kolommen past
 niet in de breedte (een tijd als "76,0 km · 10:08:00" neemt al bijna een hele kolom in). Alternatieven, voor Martijn om te
 kiezen: het minimum voor de kaart iets lager voor meerdere routes, of in de melding ook "kies één kaartje per etappe" voorstellen.
+Martijn koos op 21 december 2026 voor het tweede: zie hieronder.
+
+**2026-12-21: Past één kaart met etappes niet, dan stelt de melding ook het raster voor (keuze van Martijn).**
+De melding wordt dan bv. "Je poster past niet: er staat te veel tekst op. Maak de titel korter, tot alles past. Of kies
+"Raster, één kaartje per etappe": dan past alles." Het raster wordt alleen voorgesteld als het echt past (dezelfde berekening
+als de poster, `gridWouldFit` in `lib/poster/fit.ts`), alleen bij etappes in Zone 2 op één kaart, en de editor en de server
+geven dezelfde tekst. De regels van fase 17 blijven zoals ze waren. Alternatief: het minimum voor de kaart verlagen (niet gekozen).

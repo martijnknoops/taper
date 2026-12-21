@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { checkoutSchema } from '@/lib/orders/validation';
-import { fitProblem, layoutFor, shortenedNotices } from '@/lib/poster/fit';
+import { fitProblem, gridWouldFit, layoutFor, posterFitProblem, shortenedNotices } from '@/lib/poster/fit';
 import { LEGEND_MIN_SIZE, MIN_MAP_SHARE, PROFILE_HEIGHT, PROFILE_MIN_HEIGHT, TITLE_MIN_SCALE, TITLE_SHRINK_FROM_LINES, posterSizeMm, renderPoster } from '@/lib/poster/render';
 import { sentencePrefixes } from '@/lib/poster/sentences';
 import { POSTER_STYLES, orientationOf, type PosterConfig } from '@/lib/poster/types';
@@ -293,6 +293,48 @@ describe('9 routes (maximum sinds 21 december 2026)', () => {
         'kaart staand 30x40 profiel true Negen dagen door de woestijn',
       ].sort(),
     );
+  });
+
+  // Decided by Martijn on 21 December 2026 (option 2): when one map does not fit but the grid does, the message says so.
+  it('past één kaart niet, dan stelt de melding het raster voor, in de editor en op de server', async () => {
+    const base = await multiConfig(STAGES_9, 'etappes', { layout: 'kaart' });
+    const c: PosterConfig = { ...base, texts: { ...base.texts, ...texts } };
+    expect(layoutFor(c, '30x40').overflow).toBe(true);
+    expect(gridWouldFit(c, '30x40')).toBe(true);
+    const message = posterFitProblem(c, '30x40');
+    expect(message).toBe(
+      'Je poster past niet: er staat te veel tekst op. Maak de titel korter, tot alles past. Of kies "Raster, één kaartje per etappe": dan past alles.',
+    );
+    const res = orderable(c, '30x40');
+    expect(res.success).toBe(false);
+    expect(res.error!.issues).toEqual([expect.objectContaining({ path: ['design', 'past'], message })]);
+    // Following the advice works.
+    expect(orderable({ ...c, multi: { ...c.multi!, layout: 'raster' } }, '30x40').success).toBe(true);
+    // Fits already: no message, and the grid is not suggested for a poster that fits.
+    expect(posterFitProblem(c, '50x70')).toBeNull();
+  });
+
+  it('het raster wordt nooit voorgesteld waar het niet kan of niet helpt', async () => {
+    const long = { title: 'Een hele lange titel van veertig tekens!', sub: 'Zondag 18 mei 2025 · Duisburg, langs de Rijn en door de oude', name: 'Anna-Maria Vandenbroucke-Vanderstappen', msg: 'Voor iedereen die mee liep, riep, wachtte en reed. Volgend jaar opnieuw, en dan allemaal!' };
+    // Parts of one race (triathlon): there is no grid.
+    const tri = await multiConfig(TRIATHLON, 'onderdelen', { orientation: 'liggend' });
+    const triFull = { ...tri, options: { ...tri.options, profile: true }, texts: { ...tri.texts, ...long } };
+    expect(gridWouldFit(triFull, '30x40')).toBe(false);
+    // Already a grid, or a single route.
+    const grid = await multiConfig(STAGES_9, 'etappes', { layout: 'raster' });
+    expect(gridWouldFit(grid, '30x40')).toBe(false);
+    expect(gridWouldFit(tallMarathon(), '30x40')).toBe(false);
+    // The advice is never wrong: with the longest texts, wherever one map does not fit, the grid is suggested and can be ordered.
+    for (const orientation of ['staand', 'liggend'] as const)
+      for (const format of ['30x40', '50x70'] as const) {
+        const stages = await multiConfig(STAGES_9, 'etappes', { layout: 'kaart', orientation });
+        const crowded = { ...stages, texts: { ...stages.texts, ...long } };
+        if (!layoutFor(crowded, format).overflow) continue;
+        expect(posterFitProblem(crowded, format), `${orientation} ${format}`).toContain('Raster, één kaartje per etappe');
+        expect(orderable({ ...crowded, multi: { ...crowded.multi!, layout: 'raster' } }, format).success, `${orientation} ${format}`).toBe(true);
+      }
+    // Without the suggestion, fitProblem() is exactly what it was.
+    expect(fitProblem(layoutFor(triFull, '30x40'))).toBe(posterFitProblem(triFull, '30x40'));
   });
 
   it('raster: 3 × 3 kaartjes, staand en liggend', async () => {

@@ -614,12 +614,15 @@ Opdracht `docs/opdrachten/max-9-routes-2026-12-21.md`.
 - Eén kaart met 9 etappes: de legende (2 kolommen, 5 rijen) past, behalve op 30 × 40 staand met een titel op twee regels,
   een naam én een boodschap. Daar blokkeert de editor het bestellen met de gewone uitleg ("Maak de titel … korter").
   Met 8 etappes paste dat nog net. De regels van fase 17 zijn niet aangepast (zie `docs/beslissingen.md`).
+  Op vraag van Martijn stelt de melding dan ook het raster voor ("Of kies "Raster, één kaartje per etappe": dan past
+  alles."), alleen als het raster echt past; editor en server geven dezelfde tekst.
 - Nieuwe testbestanden `etappe-7.gpx` tot `etappe-9.gpx` (verzonnen, uit `scripts/make-fixtures.ts`; 1 tot 6 ongewijzigd).
 
 **Getest**
 - Vitest: 9 toegelaten en 10 geweigerd in de browser, de editor (`fitLegs`), de bestelling en het verhaal; het sjabloonverhaal
   met 9 etappes klopt in elke toon; 9 kleuren per palet (contrast ≥ 3:1 en ΔE ≥ 20 onderling én met het papier); 9
   verschillende kleuren op de poster in alle zes stijlen; raster 3 × 3 staand en liggend; 9 routes in beide formaten, staand
-  en liggend, met en zonder hoogteprofiel: ofwel past alles, ofwel is bestellen geblokkeerd (alleen het geval hierboven).
+  en liggend, met en zonder hoogteprofiel: ofwel past alles, ofwel is bestellen geblokkeerd (alleen het geval hierboven);
+  de melding stelt het raster voor waar het past, nooit bij onderdelen, een raster of één route, en wie het raster kiest kan bestellen.
 - Voorbeeldposters: `npx tsx scripts/max9-review.ts` maakt `docs/review/max-9/` (niet in Git): `raster-staand.png`,
   `raster-liggend.png`, `kaart-staand.png`, `kaart-liggend.png`, `stijlen-raster.png`, `stijlen-kaart.png`.

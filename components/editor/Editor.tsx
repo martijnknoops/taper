@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { Poster } from '@/components/poster/Poster';
 import { demoPosterConfig } from '@/lib/poster/demo-config';
 import { STYLE_INFO, PALETTES } from '@/lib/poster/render';
-import { fitProblem, layoutFor, shortenedNotices } from '@/lib/poster/fit';
+import { GRID_LABEL, layoutFor, posterFitProblem, shortenedNotices } from '@/lib/poster/fit';
 import {
   DEFAULT_OPTIONS,
   DEFAULT_ZONE3,
@@ -365,8 +365,10 @@ export function Editor({ orderStop = null, etalage = false }: { orderStop?: stri
   const zone3Blocked = zone3On && !elevationOk;
   const sportMissing = routeMode === 'een' && !route.demo && !sport;
   // Same measurements as the poster itself: what was shortened, and whether everything fits at all.
-  const fit = useMemo(() => layoutFor(config, physical ? (product.format as Format) : '30x40'), [config, physical, product.format]);
-  const tooMuch = fitProblem(fit);
+  const fitFormat: Format = physical ? (product.format as Format) : '30x40';
+  const fit = useMemo(() => layoutFor(config, fitFormat), [config, fitFormat]);
+  // Only computed when it does not fit: then also whether the grid would (one extra layout, no rendering).
+  const tooMuch = useMemo(() => posterFitProblem(config, fitFormat, fit), [config, fitFormat, fit]);
   const shortened = shortenedNotices(fit);
   const canOrder = !etalage && !orderStop && ownRoute && !sportMissing && physical && priceCents !== null && !route.error && !zone3Blocked && !tooMuch;
 
@@ -473,7 +475,7 @@ export function Editor({ orderStop = null, etalage = false }: { orderStop?: stri
                         onChange={setLayout}
                         items={[
                           { v: 'kaart', label: 'Eén kaart, etappes na elkaar' },
-                          { v: 'raster', label: 'Raster, één kaartje per etappe' },
+                          { v: 'raster', label: GRID_LABEL },
                         ]}
                       />
                     </div>

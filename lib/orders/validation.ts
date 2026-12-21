@@ -21,7 +21,7 @@ import {
 import { isPostalCode } from '@/lib/postal-code';
 import { allowedCollection } from '@/lib/poster/collection';
 import { hasElevation } from '@/lib/poster/zone3';
-import { fitProblem, layoutFor } from '@/lib/poster/fit';
+import { posterFitProblem } from '@/lib/poster/fit';
 import { MAX_LEG_NAME } from '@/lib/poster/limits';
 import { MAX_POINTS } from '@/lib/route/process';
 import { MAX_LEGS, MAX_TOTAL_POINTS } from '@/lib/route/multi';
@@ -155,7 +155,7 @@ export const checkoutSchema = z
       })
       .superRefine((d, ctx) => {
         // A poster whose texts do not fit is never ordered, whatever the browser says (phase 17).
-        const problem = fitProblem(layoutFor(d.config, d.product.format));
+        const problem = posterFitProblem(d.config, d.product.format);
         if (problem) ctx.addIssue({ code: 'custom', path: [FIT_ISSUE], message: problem });
       }),
     email: z.string().trim().toLowerCase().pipe(z.email('Vul een geldig e-mailadres in.').max(254)),
