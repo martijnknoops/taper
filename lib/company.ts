@@ -1,27 +1,32 @@
 /**
- * Seller identification shown on /contact and in the legal pages (name, address, company number, VAT).
+ * Seller identification shown on /contact and in the legal pages (name, address, company number, VAT, court, phone).
  * Which details are legally required exactly is part of the legal review (docs/lancering.md).
- * NOT INVENTED: every value is null until Martijn fills it in (CLAUDE.md: no made-up company details).
- * While a value is null, the site shows a visible "[in te vullen: …]" marker (components/site/Todo.tsx),
- * and the list in docs/lancering.md ("In te vullen door Martijn") tells what is still missing.
+ * NOT INVENTED: values were confirmed by Martijn on 21 December 2026 (docs/opdrachten/bedrijfsgegevens-2026-12-21.md).
+ * A value that is null shows a visible "[in te vullen: …]" marker on the site (components/site/Todo.tsx).
  */
 export interface CompanyInfo {
-  /** TODO(Martijn): legal name, e.g. the name of the sole proprietorship or company. */
+  /** Legal name of the company. */
   legalName: string | null;
-  /** TODO(Martijn): registered office / business address. */
+  /** Registered office / business address. */
   address: string | null;
-  /** TODO(Martijn): company number (KBO / ondernemingsnummer). */
+  /** Company number (KBO / ondernemingsnummer). */
   companyNumber: string | null;
-  /** TODO(Martijn): VAT number, or the statement of the small-business VAT exemption. */
+  /** VAT number. */
   vat: string | null;
-  /** TODO(Martijn): public contact address (a working mailbox). */
+  /** Public contact address (a working mailbox). */
   email: string | null;
+  /** Public phone number, written as Martijn gave it (required for online sales, next to the e-mail address). */
+  phone: string | null;
+  /** Court of the registered office (required for a company). TODO(Martijn): still to be checked (launch checklist). */
+  court: string | null;
 }
 
 export const COMPANY: CompanyInfo = {
-  legalName: null,
-  address: null,
-  companyNumber: null,
-  vat: null,
-  email: null,
+  legalName: 'martijnknoops.be BV',
+  address: 'Elf-Septemberlaan 54, 3660 Oudsbergen',
+  companyNumber: '0671.734.797',
+  vat: 'BE0671.734.797',
+  email: 'info@taper.be',
+  phone: '0032475916609',
+  court: 'Ondernemingsrechtbank Antwerpen, afdeling Hasselt',
 };

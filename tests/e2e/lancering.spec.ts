@@ -13,11 +13,13 @@ for (const [path, title] of [
   });
 }
 
-test('voorwaarden vermelden geen herroepingsrecht en gratis nieuwe poster; bedrijfsgegevens zijn TODO', async ({ page }) => {
+test('voorwaarden vermelden geen herroepingsrecht en gratis nieuwe poster; bedrijfsgegevens zijn ingevuld', async ({ page }) => {
   await page.goto('/voorwaarden');
   await expect(page.getByText('Geen herroepingsrecht voor gepersonaliseerde posters')).toBeVisible();
   await expect(page.getByText(/gratis een nieuwe poster/).first()).toBeVisible();
-  await expect(page.locator('[data-todo]').filter({ hasText: 'ondernemingsnummer' })).toBeVisible();
+  const gegevens = page.getByTestId('bedrijfsgegevens');
+  await expect(gegevens).toContainText('Ondernemingsnummer (KBO): 0671.734.797');
+  await expect(gegevens.locator('[data-todo]')).toHaveCount(0);
 });
 
 test('privacybeleid: bestand wordt niet bewaard', async ({ page }) => {

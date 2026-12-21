@@ -220,8 +220,8 @@ persoonlijke code € 1 voor één poster zonder lijst. Jij bevestigt elke order
 **Vooraf**
 
 - [ ] Mollie-account op naam van de BV aangevraagd en geverifieerd.
-- [ ] Handelsnaam, bedrijfsadres, ondernemingsnummer (en btw-nummer als dat er is) en contactgegevens op de site
-  (`lib/company.ts`).
+- [x] Handelsnaam, bedrijfsadres, ondernemingsnummer (en btw-nummer als dat er is) en contactgegevens op de site
+  (`lib/company.ts`, ingevuld op 21 december 2026; de ondernemingsrechtbank nog even nakijken).
 - [ ] Algemene voorwaarden, privacybeleid, herroepingsrecht en verzendinfo gecontroleerd. Er staan nog gele
   "[in te vullen: …]"; die zien testers ook.
 - [ ] Algemene levertermijn gekozen (fase 15).
@@ -327,8 +327,8 @@ Op de site staan deze als gele "[in te vullen: …]"; in de code als `<Todo>` of
 
 | Wat | Waar |
 |---|---|
-| Juridische naam, adres, ondernemingsnummer, btw-nummer of vrijstelling | `lib/company.ts` (verschijnt op `/contact`, voorwaarden, privacy) |
-| E-mailadres voor klanten | `lib/company.ts` (`email`) |
+| ✅ Ingevuld op 21 december 2026: juridische naam, adres, ondernemingsnummer, btw-nummer, telefoon en ondernemingsrechtbank (die laatste nog even nakijken) | `lib/company.ts` (verschijnt op `/contact`, voorwaarden, privacy) |
+| ✅ Ingevuld op 21 december 2026: e-mailadres voor klanten (`info@taper.be`) | `lib/company.ts` (`email`) |
 | Foto van jezelf | `app/(site)/over/page.tsx` (bestand in `public/`) |
 | Wie je bent, waarom je loopt of fietst, hoe het idee ontstond | `app/(site)/over/page.tsx` (drie plaatsen met een voorbeeldzin) |
 | Algemene levertermijn België/Nederland: beheer → Drukker → "Levertijden opvragen", daarna de tekst kiezen (fase 15) | `GENERAL_DELIVERY` in `lib/delivery.ts` (verschijnt dan vanzelf op `/verzending-en-retour`, bij de korte feiten, in de FAQ, als terugval bij het bestellen en in de gestructureerde gegevens); daarnaast `app/(site)/voorwaarden/page.tsx` |
@@ -355,7 +355,7 @@ Op de site staan deze als gele "[in te vullen: …]"; in de code als `<Todo>` of
 | Domein `taper.be` (en `taper.eu`) registreren | ⛔ | Kost geld; doe je zelf. |
 | Merkcheck BOIP/TMview op "Taper" | ⛔ | Briefing punt 2: vóór je geld uitgeeft aan drukwerk. |
 | Juridische teksten laten nakijken | 🟡 | `/voorwaarden`, `/privacy`, `/cookies`, `/verzending-en-retour` ("Levering, retour en garantie") zijn concepten met `[in te vullen]`. Claude is geen jurist. |
-| Bedrijfsgegevens invullen | 🟡 | Naam, adres, ondernemingsnummer, btw-status en e-mailadres in `lib/company.ts` (fase 12). Btw-status bepaalt ook of "incl. btw" klopt. |
+| Bedrijfsgegevens invullen | ✅ | Ingevuld op 21 december 2026 in `lib/company.ts`: naam, adres, ondernemingsnummer, btw-nummer, e-mail, telefoon en ondernemingsrechtbank. Nog na te kijken: of de ondernemingsrechtbank (Antwerpen, afdeling Hasselt) klopt. |
 | Open prijsvragen | 🟡 | Cadeauverpakking en digitale versie (`lib/pricing.ts`, nu `null` en verborgen). Verzending Nederland is besloten: inbegrepen (prijsopdracht 14 december 2026). |
 | Tekst en foto "Over mij" | 🟡 | Opbouw klaar (fase 12), persoonlijke feiten en foto `[in te vullen]`. |
 | Algemene levertermijn | ⛔ | Beheer → Drukker → "Levertijden opvragen", daarna de tekst doorgeven (`lib/delivery.ts`). Tel je eigen tijd om een bestelling na te kijken en te bevestigen erbij. Tot dan toont de site geen algemene termijn. |

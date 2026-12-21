@@ -18,8 +18,15 @@ describe('fase 12: pagina\'s, footer en sitemap', () => {
     expect(PAGES.length).toBe(PUBLIC_PAGES.length);
   });
 
-  it('bedrijfsgegevens zijn niet verzonnen: alles nog leeg tot Martijn ze invult', () => {
-    // TODO(Martijn): pas deze test aan zodra je gegevens in lib/company.ts invult.
-    expect(Object.values(COMPANY).every((v) => v === null)).toBe(true);
+  it('bedrijfsgegevens zijn ingevuld zoals Martijn ze bevestigde (21 december 2026)', () => {
+    expect(COMPANY).toEqual({
+      legalName: 'martijnknoops.be BV',
+      address: 'Elf-Septemberlaan 54, 3660 Oudsbergen',
+      companyNumber: '0671.734.797',
+      vat: 'BE0671.734.797',
+      email: 'info@taper.be',
+      phone: '0032475916609',
+      court: 'Ondernemingsrechtbank Antwerpen, afdeling Hasselt',
+    });
   });
 });

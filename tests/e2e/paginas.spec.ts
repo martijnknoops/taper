@@ -49,10 +49,18 @@ test('onbekende gegevens staan zichtbaar als [in te vullen], nergens een kale TO
     expect(text, p).not.toMatch(/\bTODO\b/);
   }
   await page.goto('/contact');
-  await expect(page.getByTestId('contact-mail').locator('[data-todo]')).toContainText('[in te vullen:');
-  for (const what of ['ondernemingsnummer', 'maatschappelijke zetel', 'btw-nummer']) {
-    await expect(page.getByTestId('bedrijfsgegevens').locator('[data-todo]').filter({ hasText: what })).toBeVisible();
-  }
+  await expect(page.getByTestId('contact-mail').getByRole('link', { name: 'info@taper.be' })).toHaveAttribute('href', 'mailto:info@taper.be');
+  const gegevens = page.getByTestId('bedrijfsgegevens');
+  await expect(gegevens.locator('[data-todo]')).toHaveCount(0);
+  for (const what of [
+    'Taper (martijnknoops.be BV)',
+    'Elf-Septemberlaan 54, 3660 Oudsbergen',
+    '0671.734.797',
+    'BE0671.734.797',
+    'Ondernemingsrechtbank: Ondernemingsrechtbank Antwerpen, afdeling Hasselt',
+  ])
+    await expect(gegevens).toContainText(what);
+  await expect(gegevens.getByRole('link', { name: '0032475916609' })).toHaveAttribute('href', 'tel:+32475916609');
   await expect(page.getByRole('link', { name: 'pagina voor wedstrijden' })).toHaveAttribute('href', '/wedstrijden');
 });
 

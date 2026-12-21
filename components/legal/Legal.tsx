@@ -33,6 +33,10 @@ export function CompanyDetails() {
       <li>Adres: {COMPANY.address ?? <Todo>maatschappelijke zetel of vestigingsadres</Todo>}</li>
       <li>Ondernemingsnummer (KBO): {COMPANY.companyNumber ?? <Todo>ondernemingsnummer</Todo>}</li>
       <li>Btw: {COMPANY.vat ?? <Todo>btw-nummer of vermelding van de vrijstellingsregeling voor kleine ondernemingen</Todo>}</li>
+      <li>Ondernemingsrechtbank: {COMPANY.court ?? <Todo>ondernemingsrechtbank van de zetel</Todo>}</li>
+      <li>
+        Telefoon: {COMPANY.phone ? <a href={`tel:${COMPANY.phone.replace(/^00/, '+')}`}>{COMPANY.phone}</a> : <Todo>telefoonnummer</Todo>}
+      </li>
       <li>
         E-mail: <ContactEmail />
       </li>
