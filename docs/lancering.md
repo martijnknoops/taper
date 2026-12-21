@@ -179,8 +179,12 @@ Pas na een geslaagde test met nepbetalingen. Migratie `0005` is uitgevoerd (16 d
   bestellingenoverzicht "Kortingscode" met de naam van de tester. De mail toont de korting, niet de naam van de tester.
 - [ ] **Dezelfde code nog eens:** "Deze kortingscode is al gebruikt."
 - [ ] **Mislukte betaling met een nieuwe code.** Tijdens het betalen staat de code op "In gebruik". Kies bij Mollie "mislukt"
-  (failed): de bestelling staat op "Betaling mislukt", de code weer op "Ongebruikt", en er gaat niets naar Gelato. "Opnieuw
-  betalen" werkt daarna, met dezelfde code.
+  (failed). Let op: Taper kiest geen betaalmethode vooraf, dus Mollie stuurt je dan terug naar de keuze van de betaalmethode
+  en de betaling blijft **open** (zo werkt Mollie Checkout met meerdere methoden, bron: docs.mollie.com/docs/handling-payment-status).
+  De bestelling blijft op "Wacht op betaling" en de code op "In gebruik"; dat is juist. Een echte klant kan zo meteen een
+  andere methode proberen. Rond de test af door de bestelling in het beheer te annuleren: de code staat dan weer op
+  "Ongebruikt" en er gaat niets naar Gelato (getest op 21 december 2026). Gebeurt er niets, dan laat Mollie de betaling na
+  een tijd verlopen (expired; de termijn verschilt per methode) en zet de webhook de bestelling op "Betaling verlopen".
 - [ ] **Lijst kiezen:** code toepassen, terug naar het ontwerp, een lijst kiezen en opnieuw "Bestellen": de code vervalt met een
   melding en de volle prijs staat er weer.
 - [ ] **Betaalmethoden bij € 1:** kijk of Bancontact en iDEAL op de Mollie-pagina staan bij € 1,00.
@@ -224,7 +228,7 @@ persoonlijke code € 1 voor één poster zonder lijst. Jij bevestigt elke order
   (`lib/company.ts`, ingevuld op 21 december 2026; de ondernemingsrechtbank nog even nakijken).
 - [ ] Algemene voorwaarden, privacybeleid, herroepingsrecht en verzendinfo gecontroleerd. Er staan nog gele
   "[in te vullen: …]"; die zien testers ook.
-- [ ] Algemene levertermijn gekozen (fase 15).
+- [x] Algemene levertermijn gekozen (21 december 2026: uiterlijk 14 dagen na de bestelling).
 - [ ] Fase 12 tot 16 gemerged naar `main`; prijsopdracht uitgevoerd (`docs/prijzen-aanpassen.md`). Laat daarna ook de
   vermelding "Voorlopige prijzen" aanpassen: die staat nu vast in de site, ook als de winkel live is.
 - [ ] Testbetaling in Mollie-testmodus geslaagd ("Testkoppeling op de preview", stap 6, volledige testlijst).
@@ -329,16 +333,15 @@ Op de site staan deze als gele "[in te vullen: …]"; in de code als `<Todo>` of
 |---|---|
 | ✅ Ingevuld op 21 december 2026: juridische naam, adres, ondernemingsnummer, btw-nummer, telefoon en ondernemingsrechtbank (die laatste nog even nakijken) | `lib/company.ts` (verschijnt op `/contact`, voorwaarden, privacy) |
 | ✅ Ingevuld op 21 december 2026: e-mailadres voor klanten (`info@taper.be`) | `lib/company.ts` (`email`) |
-| Foto van jezelf | `app/(site)/over/page.tsx` (bestand in `public/`) |
-| Wie je bent, waarom je loopt of fietst, hoe het idee ontstond | `app/(site)/over/page.tsx` (drie plaatsen met een voorbeeldzin) |
-| Algemene levertermijn België/Nederland: beheer → Drukker → "Levertijden opvragen", daarna de tekst kiezen (fase 15) | `GENERAL_DELIVERY` in `lib/delivery.ts` (verschijnt dan vanzelf op `/verzending-en-retour`, bij de korte feiten, in de FAQ, als terugval bij het bestellen en in de gestructureerde gegevens); daarnaast `app/(site)/voorwaarden/page.tsx` |
+| ✅ 21 december 2026: pagina heet nu "Over Taper", met de tekst van `main`; geen foto en geen persoonlijke voorbeeldzinnen meer | `app/(site)/over/page.tsx` |
+| ✅ 21 december 2026: algemene levertermijn "Je poster wordt uiterlijk 14 dagen na je bestelling geleverd." (7 tot 14 dagen in de gestructureerde gegevens) | `GENERAL_DELIVERY` in `lib/delivery.ts` (verschijnt dan vanzelf op `/verzending-en-retour`, bij de korte feiten, in de FAQ, als terugval bij het bestellen en in de gestructureerde gegevens); daarnaast `app/(site)/voorwaarden/page.tsx` |
 | Minimum en maximum van de cadeaubon (fase 18) | Beheer → Instellingen → Cadeaubon; zolang ze leeg zijn, is de bon niet te koop |
-| Aantal dagen om een drukfout of beschadiging te melden | `app/(site)/verzending-en-retour/page.tsx`, `app/(site)/voorwaarden/page.tsx` |
-| Wettelijke verwijzingen (herroepingsrecht, garantie) laten nakijken | `app/(site)/verzending-en-retour/page.tsx`, `app/(site)/voorwaarden/page.tsx` |
-| Bewaartermijnen (route, bestellingen, contact, printbestanden, cookiekeuze, Google/Meta) | `app/(site)/privacy/page.tsx` |
-| Regio van het Supabase-project | `app/(site)/privacy/page.tsx` |
-| Verwerkersovereenkomsten en doorgiftemechanisme per dienst | `app/(site)/privacy/page.tsx` |
-| Gekozen cookiebanner | `app/(site)/privacy/page.tsx`, `app/(site)/cookies/page.tsx` |
+| ✅ 21 december 2026: drukfout of beschadiging melden binnen 14 dagen na levering, "voor een snelle oplossing" | `app/(site)/verzending-en-retour/page.tsx`, `app/(site)/voorwaarden/page.tsx` |
+| ✅ 21 december 2026: geen artikelnummers meer op de site, de gewone uitleg blijft (de jurist kijkt de tekst nog na) | `app/(site)/verzending-en-retour/page.tsx`, `app/(site)/voorwaarden/page.tsx` |
+| ✅ 21 december 2026: bewaartermijnen route, bestellingen, contact, printbestanden, cadeaubonnen, voornaam bij een kortingscode. Nog open: Google/Meta en cookiekeuze (pas bij de go-live). Let op: de site wist nog niets automatisch na die termijnen. | `app/(site)/privacy/page.tsx` |
+| ✅ 21 december 2026: regio van het Supabase-project, EU (Ierland) | `app/(site)/privacy/page.tsx` |
+| Verwerkersovereenkomsten en doorgiftemechanisme per dienst (de lijst Supabase, Vercel, Gelato, Mollie, Resend staat er al; bevestiging wacht op de jurist) | `app/(site)/privacy/page.tsx` |
+| Gekozen cookiebanner (pas bij de go-live; tot dan zijn die teksten verborgen zolang `TRACKING_MODE` en `ANALYTICS_MODE` op `off` staan) | `app/(site)/privacy/page.tsx`, `app/(site)/cookies/page.tsx` |
 | Product-UID's van Gelato (32 sleutels) | via beheer → Drukker: productcodes, daarna `lib/integrations/print/products.ts` |
 | Garmin: exacte naam van de knop voor het originele bestand | `app/(site)/je-route-exporteren/page.tsx` (zelf even nakijken in Garmin Connect) |
 | Sfeerfoto's (poster aan de muur), minstens 2000 px breed, naam `home-…`, `zone2-…` of `formaten-…` (fase 13) | `public/sfeer/origineel/`, daarna `npm run sfeer` (uitleg in `public/sfeer/README.md`) |
@@ -357,9 +360,9 @@ Op de site staan deze als gele "[in te vullen: …]"; in de code als `<Todo>` of
 | Juridische teksten laten nakijken | 🟡 | `/voorwaarden`, `/privacy`, `/cookies`, `/verzending-en-retour` ("Levering, retour en garantie") zijn concepten met `[in te vullen]`. Claude is geen jurist. |
 | Bedrijfsgegevens invullen | ✅ | Ingevuld op 21 december 2026 in `lib/company.ts`: naam, adres, ondernemingsnummer, btw-nummer, e-mail, telefoon en ondernemingsrechtbank. Nog na te kijken: of de ondernemingsrechtbank (Antwerpen, afdeling Hasselt) klopt. |
 | Open prijsvragen | 🟡 | Cadeauverpakking en digitale versie (`lib/pricing.ts`, nu `null` en verborgen). Verzending Nederland is besloten: inbegrepen (prijsopdracht 14 december 2026). |
-| Tekst en foto "Over mij" | 🟡 | Opbouw klaar (fase 12), persoonlijke feiten en foto `[in te vullen]`. |
-| Algemene levertermijn | ⛔ | Beheer → Drukker → "Levertijden opvragen", daarna de tekst doorgeven (`lib/delivery.ts`). Tel je eigen tijd om een bestelling na te kijken en te bevestigen erbij. Tot dan toont de site geen algemene termijn. |
-| TODO (juridische controle): Een consument moet vóór de aankoop weten wanneer geleverd wordt; nagaan of de getoonde verwachte periode volstaat. | ⛔ | Zonder algemene termijn ziet een klant niets over de levering als de offerte van Gelato mislukt. Vul de algemene termijn dus in vóór de lancering. |
+| Tekst "Over Taper" | ✅ | 21 december 2026: tekst van `main`, zonder foto. |
+| Algemene levertermijn | ✅ | 21 december 2026: "Je poster wordt uiterlijk 14 dagen na je bestelling geleverd." (`lib/delivery.ts`). |
+| TODO (juridische controle): Een consument moet vóór de aankoop weten wanneer geleverd wordt; nagaan of de getoonde verwachte periode volstaat. | 🟡 | Sinds 21 december 2026 is er een algemene termijn (uiterlijk 14 dagen), dus een klant ziet altijd iets over de levering, ook als de offerte van Gelato mislukt. De jurist kijkt de formulering nog na. |
 
 ## 1. Supabase
 
