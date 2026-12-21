@@ -1118,3 +1118,27 @@ Beslist door Martijn: `admin@taper.be` krijgt de interne meldingen (`ADMIN_NOTIF
 `info@taper.be` het contactformulier (`CONTACT_EMAIL`). Leeg `CONTACT_EMAIL` valt terug op `ADMIN_NOTIFY_EMAIL`, zodat niets stil
 verloren gaat; zijn beide leeg, dan staat de aanvraag alleen in het beheer (met een waarschuwing in de log). Beheer → Systeem toont beide
 ontvangers (adressen zijn geen geheimen). Alternatief: één adres voor alles; dan lopen klantvragen en interne meldingen door elkaar.
+
+**2026-12-21: Maximaal 9 routes op één poster; de puntengrens blijft 6000.**
+Gevraagd door Martijn (9 lijnt beter uit, 3 × 3). Elk onderdeel krijgt `min(1500, 6000 / aantal)` punten: bij 9 is dat 666
+per onderdeel, 5994 in totaal. Dat is ruim genoeg voor een scherpe lijn op een klein kaartje, en de bestelling blijft even
+groot. De grens van 14 december blijft dus staan. Alternatief: de grens verhogen naar 6750 (9 × 750); dat maakt elke
+bestelling groter zonder zichtbaar verschil.
+
+**2026-12-21: 9e kleur per palet: pruim (licht papier) en limoen (donker papier).**
+Gekozen met dezelfde test als de andere acht: contrast ≥ 3:1 op elk papier, ΔE ≥ 20 met de andere kleuren én (nieuw) met
+het papier. Pruim `#701a75`: dichtstbijzijnde kleur ΔE 43, contrast minstens 8,2. Limoen `#bef264`: dichtstbijzijnde kleur
+ΔE 39, contrast minstens 5,1 (ook op het blauw van Baanronde). Felgroen scoorde wiskundig hoger, maar past niet bij de rustige
+huisstijl. De renderer kiest de kleur nu met de lengte van de lijst in plaats van `% 8`.
+
+**2026-12-21: Raster met 9 kaartjes ook liggend in 3 × 3.**
+Liggend gaf 9 kaartjes 4 kolommen (4 + 4 + 1): scheef, en de tijden onder de kaartjes werden afgekapt. Met 3 kolommen blijft
+het 3 rijen, maar zijn de kaartjes breder en past alles. 7 en 8 kaartjes blijven liggend 4 kolommen (4 + 3, 4 + 4).
+
+**2026-12-21: Eén kaart met 9 etappes: regels van fase 17 ongewijzigd, ook al blokkeert één geval.**
+De legende staat staand in 2 kolommen; de 9e etappe opent een 5e rij. Op 30 × 40 staand met een titel op twee regels, een
+naam én een boodschap past die rij niet meer, ook niet na verhaal weg en legende op de kleinste maat (kaart zou 38 % worden,
+minimum 40 %). De editor zegt dan "Maak de titel … korter" en blokkeert bestellen, zoals de regels voorschrijven. Met een
+titel op één regel, zonder naam of boodschap, op 50 × 70, liggend of als raster past alles. Een legende in 3 kolommen past
+niet in de breedte (een tijd als "76,0 km · 10:08:00" neemt al bijna een hele kolom in). Alternatieven, voor Martijn om te
+kiezen: het minimum voor de kaart iets lager voor meerdere routes, of in de melding ook "kies één kaartje per etappe" voorstellen.

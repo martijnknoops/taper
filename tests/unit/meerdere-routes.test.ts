@@ -8,9 +8,9 @@ import {
   applyDefaults,
   buildMultiRoute,
   computeTransitions,
+  fitLegs,
   moveLeg,
   sortByStart,
-  type LoadedLeg,
 } from '@/lib/route/multi';
 import { DEFAULT_TRIM_M } from '@/lib/route/process';
 import { RouteError } from '@/lib/route/types';
@@ -18,8 +18,8 @@ import { checkStory } from '@/lib/story/check';
 import { factsAsText } from '@/lib/story/facts-text';
 import { templateStory } from '@/lib/story/template';
 import { storyRequestSchema } from '@/lib/story/service';
-import { TONES } from '@/lib/poster/types';
-import { DUATHLON, STAGES, TRIATHLON, legsFrom, multiConfig, parseFixture } from './fixtures';
+import { TONES, type PosterConfig } from '@/lib/poster/types';
+import { DUATHLON, STAGES, STAGES_9, TRIATHLON, legsFrom, multiConfig, parseFixture } from './fixtures';
 
 const T1 = 185;
 const T2 = 100;
@@ -148,25 +148,75 @@ describe('privacyzone per onderdeel', () => {
   });
 });
 
-describe('maximum 8 en puntengrens', () => {
-  it('meer dan 8 bestanden wordt geweigerd, in de browser en op de server', async () => {
-    const legs = await legsFrom(STAGES, 'etappes');
-    const nine: LoadedLeg[] = applyDefaults([...legs, legs[0]!, legs[1]!, legs[2]!].map((l, i) => ({ ...l, id: `x${i}` })), 'etappes');
-    expect(nine).toHaveLength(MAX_LEGS + 1);
-    expect(() => buildMultiRoute(nine, 'etappes', DEFAULT_TRIM_M)).toThrow(RouteError);
-    const eight = buildMultiRoute(nine.slice(0, MAX_LEGS), 'etappes', DEFAULT_TRIM_M);
-    expect(eight.legs).toHaveLength(MAX_LEGS);
-
-    const c = await multiConfig(STAGES, 'etappes');
-    const extra = c.multi!.legs.slice(0, 3).map((l, i) => ({ ...l, from: c.route.points.length + i * 2, to: c.route.points.length + i * 2 + 2 }));
-    const tooMany = {
+describe('maximum 9 en puntengrens', () => {
+  // 9 since 21 December 2026 (was 8): a grid of 3 × 3.
+  const tenLegs = async () => {
+    const legs = await legsFrom(STAGES_9, 'etappes');
+    return applyDefaults([...legs, legs[0]!].map((l, i) => ({ ...l, id: `x${i}` })), 'etappes');
+  };
+  const storyMulti = (c: PosterConfig) => ({
+    kind: c.multi!.kind,
+    legs: c.multi!.legs.map((l) => ({ name: l.name, sport: l.sport, facts: l.facts })),
+    transitions: c.multi!.transitions,
+  });
+  /** Ten legs for the server: the nine stages plus a copy of the first two points at the end. */
+  const tooMany = (c: PosterConfig): PosterConfig => {
+    const n = c.route.points.length;
+    return {
       ...c,
-      route: { ...c.route, points: [...c.route.points, ...c.route.points.slice(0, 6)] },
-      multi: { ...c.multi!, legs: [...c.multi!.legs, ...extra] },
+      route: { ...c.route, points: [...c.route.points, ...c.route.points.slice(0, 2)] },
+      multi: { ...c.multi!, legs: [...c.multi!.legs, { ...c.multi!.legs[0]!, from: n, to: n + 2 }] },
     };
-    const res = posterConfigSchema.safeParse(tooMany);
+  };
+
+  it('MAX_LEGS is 9', () => {
+    expect(MAX_LEGS).toBe(9);
+  });
+
+  it('in de browser: 9 bestanden lukt, 10 wordt geweigerd', async () => {
+    const ten = await tenLegs();
+    expect(ten).toHaveLength(10);
+    expect(() => buildMultiRoute(ten, 'etappes', DEFAULT_TRIM_M)).toThrow(/maximaal 9 bestanden/);
+    expect(() => buildMultiRoute(ten, 'etappes', DEFAULT_TRIM_M)).toThrow(RouteError);
+    const nine = buildMultiRoute(ten.slice(0, 9), 'etappes', DEFAULT_TRIM_M);
+    expect(nine.legs).toHaveLength(9);
+    // 6000 / 9 = 666 points per leg at most: the total limit did not need to grow.
+    expect(nine.points.length).toBeLessThanOrEqual(MAX_TOTAL_POINTS);
+    for (const l of nine.legs) expect(l.to - l.from).toBeLessThanOrEqual(Math.floor(MAX_TOTAL_POINTS / 9));
+  });
+
+  it('in de editor: aanvullen tot 9, de rest geweigerd met een melding', () => {
+    const files = (n: number) => Array.from({ length: n }, (_, i) => i);
+    expect(fitLegs(0, files(9))).toEqual({ accepted: files(9), error: null });
+    expect(fitLegs(6, files(3))).toEqual({ accepted: files(3), error: null });
+    expect(fitLegs(7, files(3))).toEqual({
+      accepted: [0, 1],
+      error: 'Je kan maximaal 9 bestanden op één poster zetten. Er zijn nog 2 plaatsen vrij.',
+    });
+    expect(fitLegs(8, files(2)).error).toBe('Je kan maximaal 9 bestanden op één poster zetten. Er is nog 1 plaats vrij.');
+    expect(fitLegs(9, files(1))).toEqual({ accepted: [], error: 'Je kan maximaal 9 bestanden op één poster zetten.' });
+    expect(fitLegs(0, files(10)).accepted).toHaveLength(9);
+  });
+
+  it('op de server (bestelling): 9 routes toegelaten, 10 geweigerd', async () => {
+    const c = await multiConfig(STAGES_9, 'etappes', { layout: 'raster' });
+    expect(c.multi!.legs).toHaveLength(9);
+    expect(posterConfigSchema.safeParse(c).success).toBe(true);
+    const res = posterConfigSchema.safeParse(tooMany(c));
     expect(res.success).toBe(false);
-    expect(JSON.stringify(res.error!.issues)).toMatch(/Maximaal 8/);
+    expect(JSON.stringify(res.error!.issues)).toMatch(/Maximaal 9 routes/);
+  });
+
+  it('verhaal: 9 routes toegelaten (en het sjabloon klopt), 10 geweigerd', async () => {
+    const c = await multiConfig(STAGES_9, 'etappes');
+    const multi = storyMulti(c);
+    expect(storyRequestSchema.safeParse({ facts: c.facts, tone: 'nuchter', multi }).success).toBe(true);
+    for (const tone of TONES) {
+      const story = templateStory(c.facts, tone, multi);
+      expect(checkStory(story, c.facts, '', '', multi), story).toEqual({ ok: true, problems: [] });
+    }
+    const ten = { ...multi, legs: [...multi.legs, multi.legs[0]!] };
+    expect(storyRequestSchema.safeParse({ facts: c.facts, tone: 'nuchter', multi: ten }).success).toBe(false);
   });
 
   it(`nooit meer dan ${MAX_TOTAL_POINTS} punten in totaal; de server weigert meer`, async () => {

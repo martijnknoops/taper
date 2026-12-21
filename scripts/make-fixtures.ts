@@ -10,7 +10,8 @@
  *   (1:06:40), T2 1:40, 10 km run (47:30) → 2:27:40 in total
  * - triatlon.fit: the same triathlon as ONE multisport FIT (sessions swim, transition, bike, transition, run)
  * - duatlon-1-lopen.gpx, duatlon-2-fietsen.gpx, duatlon-3-lopen.gpx: 5 km, 20 km, 2,5 km
- * - etappe-1.gpx … etappe-6.gpx: six stages in an invented desert area, one day apart, each starting where the previous ended
+ * - etappe-1.gpx … etappe-9.gpx: nine stages in an invented desert area, one day apart, each starting where the previous ended
+ *   (7 to 9 added on 21 December 2026 for the maximum of 9 routes; 1 to 6 are unchanged)
  * - vlak.gpx: 20 km almost without climbing; heuvels.gpx: 15 km with hills; zonder-hoogte.gpx: 8 km without elevation
  * Run: npx tsx scripts/make-fixtures.ts
  */
@@ -178,11 +179,11 @@ write('duatlon-1-lopen.gpx', gpxOf('Duatlon lopen 1', d1, 'running'));
 write('duatlon-2-fietsen.gpx', gpxOf('Duatlon fietsen', d2, 'cycling'));
 write('duatlon-3-lopen.gpx', gpxOf('Duatlon lopen 2', d3, 'running'));
 
-// Six stages in an invented desert area, one day apart.
+// Nine stages in an invented desert area, one day apart (the first six are used by most tests).
 {
   let lat = 29.6;
   let lon = -5.2;
-  const lengths = [32000, 38000, 41000, 76000, 42000, 21000];
+  const lengths = [32000, 38000, 41000, 76000, 42000, 21000, 27000, 35000, 18000];
   lengths.forEach((dist, i) => {
     const start = Date.UTC(2026, 3, 5 + i, 6, 0, 0);
     const pts = track({

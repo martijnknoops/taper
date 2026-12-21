@@ -230,7 +230,7 @@ Opdracht: `docs/opdrachten/fase-11-zone3-meerdere-routes.md`. Branch: `fase-11-z
   achtergrond; optioneel silhouet; versterking die alleen de tekening verandert. Melding bij een vlakke route; zonder
   hoogtegegevens uitleg en een knop "Kies Zone 2" (ook de server weigert Zone 3 zonder hoogte). Nieuwe pagina `/zone-3`,
   "Zone 3" in het menu en de footer, de twee collecties naast elkaar op de startpagina, `/zone-3` in de sitemap.
-- **Meerdere routes:** één of meerdere routes; onderdelen van één wedstrijd of etappes; tot 8 GPX- of FIT-bestanden;
+- **Meerdere routes:** één of meerdere routes; onderdelen van één wedstrijd of etappes; tot 8 GPX- of FIT-bestanden (sinds 21 december 2026: 9);
   een multisport-FIT wordt vanzelf gesplitst; per onderdeel naam, sport, volgorde (slepen, knoppen en pijltjestoetsen),
   inkorten van begin of einde en verwijderen; wissels T1/T2 als de tijden het toelaten; elk onderdeel een eigen kleur;
   etappes in Zone 2 op één kaart of in een raster. Het AI-verhaal krijgt de feiten per onderdeel en het totaal.
@@ -601,3 +601,25 @@ preview gebeurt zonder Mollie (nepbetalingen). Branch: `fase-12-paginas-ux-testk
 - Migratie `0008_fase19_naam_gesplitst` is uitgevoerd op Supabase (18 december 2026, met akkoord van Martijn). De database kent nu
   9 van de 9 migraties.
 - Het logo in de mails verschijnt pas als `public/logo/taper-logo-mail.png` op www.taper.be staat, dus na het samenvoegen met `main`.
+
+## Aanvulling 21 december 2026: maximaal 9 routes op één poster – klaar
+
+Opdracht `docs/opdrachten/max-9-routes-2026-12-21.md`.
+
+- `MAX_LEGS` is 9 (was 8). Editor ("max. 9", melding bij te veel bestanden), bestelling, verhaal en teksten volgen vanzelf.
+  De puntengrens (6000 in totaal) blijft: 9 × 666 punten past erin.
+- Een 9e kleur per palet: pruim `#701a75` op licht papier, limoen `#bef264` op donker papier. De kleur volgt nu de lengte
+  van de lijst in plaats van `% 8`, dus route 9 krijgt nooit meer de kleur van route 1.
+- Raster met 9 kaartjes: 3 × 3, staand én liggend (liggend was 4 + 4 + 1). 7 en 8 blijven liggend in 4 kolommen.
+- Eén kaart met 9 etappes: de legende (2 kolommen, 5 rijen) past, behalve op 30 × 40 staand met een titel op twee regels,
+  een naam én een boodschap. Daar blokkeert de editor het bestellen met de gewone uitleg ("Maak de titel … korter").
+  Met 8 etappes paste dat nog net. De regels van fase 17 zijn niet aangepast (zie `docs/beslissingen.md`).
+- Nieuwe testbestanden `etappe-7.gpx` tot `etappe-9.gpx` (verzonnen, uit `scripts/make-fixtures.ts`; 1 tot 6 ongewijzigd).
+
+**Getest**
+- Vitest: 9 toegelaten en 10 geweigerd in de browser, de editor (`fitLegs`), de bestelling en het verhaal; het sjabloonverhaal
+  met 9 etappes klopt in elke toon; 9 kleuren per palet (contrast ≥ 3:1 en ΔE ≥ 20 onderling én met het papier); 9
+  verschillende kleuren op de poster in alle zes stijlen; raster 3 × 3 staand en liggend; 9 routes in beide formaten, staand
+  en liggend, met en zonder hoogteprofiel: ofwel past alles, ofwel is bestellen geblokkeerd (alleen het geval hierboven).
+- Voorbeeldposters: `npx tsx scripts/max9-review.ts` maakt `docs/review/max-9/` (niet in Git): `raster-staand.png`,
+  `raster-liggend.png`, `kaart-staand.png`, `kaart-liggend.png`, `stijlen-raster.png`, `stijlen-kaart.png`.

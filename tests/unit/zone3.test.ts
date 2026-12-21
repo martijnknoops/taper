@@ -6,6 +6,7 @@ import { PALETTES, ZONE3_PALETTES, posterSizeMm, renderPoster } from '@/lib/post
 import { AUTO_PEAK, FLAT_GAIN_PER_10KM, REFERENCE_RELIEF_M, allocate, hasElevation, isFlatRoute, slices, verticalScale, zone3Possible } from '@/lib/poster/zone3';
 import { NotForSaleError, PRICES, isForSale, priceBreakdown, unitPriceOrNull } from '@/lib/pricing';
 import { FORMATS } from '@/lib/pricing';
+import { MAX_LEGS } from '@/lib/route/multi';
 import { STAGES, TRIATHLON, multiConfig, singleConfig } from './fixtures';
 
 // Zone 3 is parked for visitors (lib/features.ts), but its code stays tested: the switch is on in this file.
@@ -106,8 +107,13 @@ describe('kleuren per onderdeel', () => {
       [LEG_COLOURS_LIGHT, light],
       [LEG_COLOURS_DARK, dark],
     ] as const) {
-      expect(colours).toHaveLength(8);
-      for (const c of colours) for (const p of papers) expect(contrast(c, p), `${c} op ${p}`).toBeGreaterThanOrEqual(3);
+      // One colour per leg, as many as MAX_LEGS (9 since 21 December 2026): never the same colour twice on one poster.
+      expect(colours).toHaveLength(MAX_LEGS);
+      for (const c of colours)
+        for (const p of papers) {
+          expect(contrast(c, p), `${c} op ${p}`).toBeGreaterThanOrEqual(3);
+          expect(deltaE(c, p), `${c} tegen papier ${p}`).toBeGreaterThanOrEqual(20);
+        }
       for (let i = 0; i < colours.length; i++)
         for (let j = i + 1; j < colours.length; j++) expect(deltaE(colours[i]!, colours[j]!), `${colours[i]} en ${colours[j]}`).toBeGreaterThanOrEqual(20);
     }

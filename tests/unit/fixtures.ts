@@ -11,6 +11,8 @@ import type { ParsedFile } from '@/lib/route/types';
 export const TRIATHLON = ['triatlon-1-zwemmen.gpx', 'triatlon-2-fietsen.gpx', 'triatlon-3-lopen.gpx'];
 export const DUATHLON = ['duatlon-1-lopen.gpx', 'duatlon-2-fietsen.gpx', 'duatlon-3-lopen.gpx'];
 export const STAGES = [1, 2, 3, 4, 5, 6].map((i) => `etappe-${i}.gpx`);
+/** The maximum (MAX_LEGS, 9 since 21 December 2026): nine invented stages. */
+export const STAGES_9 = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => `etappe-${i}.gpx`);
 
 export async function parseFixture(file: string): Promise<ParsedFile> {
   const buf = fs.readFileSync(`tests/fixtures/${file}`);

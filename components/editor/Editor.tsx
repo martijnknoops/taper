@@ -34,7 +34,7 @@ import { FRAME_LABELS } from '@/lib/frame-labels';
 import { parseGpx } from '@/lib/route/gpx';
 import { DEFAULT_TRIM_M, TRIM_OPTIONS, ZONE3_ELEVATION_WEIGHT, formatDutchDate, processRaw, routeForPoster } from '@/lib/route/process';
 import { factsForSport } from '@/lib/route/facts';
-import { MAX_LEGS, SPORT_LABELS, applyDefaults, buildMultiRoute, computeTransitions, loadLeg, moveLeg, sortByStart, sportFromFile, type LoadedLeg } from '@/lib/route/multi';
+import { MAX_LEGS, SPORT_LABELS, applyDefaults, buildMultiRoute, computeTransitions, fitLegs, loadLeg, moveLeg, sortByStart, sportFromFile, type LoadedLeg } from '@/lib/route/multi';
 import { RouteError, type ParsedFile } from '@/lib/route/types';
 import type { StoryMulti } from '@/lib/integrations/ai/types';
 import { templateStory } from '@/lib/story/template';
@@ -218,9 +218,9 @@ export function Editor({ orderStop = null, etalage = false }: { orderStop?: stri
 
   const addLegs = useCallback(
     (incoming: LoadedLeg[], kind: MultiKind, current: LoadedLeg[]) => {
-      const room = MAX_LEGS - current.length;
-      if (incoming.length > room) setError(`Je kan maximaal ${MAX_LEGS} bestanden op één poster zetten. ${room > 0 ? `Er ${room === 1 ? 'is' : 'zijn'} nog ${room} plaats${room === 1 ? '' : 'en'} vrij.` : ''}`.trim());
-      const all = applyDefaults(sortByStart([...current, ...incoming.slice(0, Math.max(0, room))]), kind);
+      const { accepted, error } = fitLegs(current.length, incoming);
+      if (error) setError(error);
+      const all = applyDefaults(sortByStart([...current, ...accepted]), kind);
       setLegs(all);
       if (current.length === 0 && all.length) startTexts(multiTitle(all, kind), all[0]!.facts.date);
       return all;

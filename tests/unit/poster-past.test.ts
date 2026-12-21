@@ -3,9 +3,9 @@ import { checkoutSchema } from '@/lib/orders/validation';
 import { fitProblem, layoutFor, shortenedNotices } from '@/lib/poster/fit';
 import { LEGEND_MIN_SIZE, MIN_MAP_SHARE, PROFILE_HEIGHT, PROFILE_MIN_HEIGHT, TITLE_MIN_SCALE, TITLE_SHRINK_FROM_LINES, posterSizeMm, renderPoster } from '@/lib/poster/render';
 import { sentencePrefixes } from '@/lib/poster/sentences';
-import { orientationOf, type PosterConfig } from '@/lib/poster/types';
+import { POSTER_STYLES, orientationOf, type PosterConfig } from '@/lib/poster/types';
 import { FORMATS, type Format } from '@/lib/pricing';
-import { STAGES, TRIATHLON, multiConfig, singleConfig } from './fixtures';
+import { STAGES, STAGES_9, TRIATHLON, multiConfig, singleConfig } from './fixtures';
 import { tallMarathon } from './marathon';
 import { combinations, type Combination } from './poster-combinations';
 import { drawn } from './svg-bounds';
@@ -259,5 +259,66 @@ describe('Zone 3 (geparkeerd) blijft werken', () => {
               expect(problems(c, format)).toEqual([]);
               expect(render(c, format).svg).toContain('TAPER · ZONE 3');
             }
+  });
+});
+
+describe('9 routes (maximum sinds 21 december 2026)', () => {
+  const texts = { title: 'Negen dagen door de woestijn', sub: 'April 2026 · verzonnen etappes', name: 'Testloper', msg: 'Elke meter verdiend.' };
+  const cases = async () => {
+    const out: { id: string; config: PosterConfig; format: Format }[] = [];
+    for (const layout of ['raster', 'kaart'] as const)
+      for (const orientation of ['staand', 'liggend'] as const) {
+        const base = await multiConfig(STAGES_9, 'etappes', { layout, orientation });
+        for (const format of ['30x40', '50x70'] as const)
+          for (const profile of [false, true])
+            for (const title of [texts.title, 'Woestijntocht'])
+              out.push({ id: `${layout} ${orientation} ${format} profiel ${profile} ${title}`, format, config: { ...base, options: { ...base.options, profile }, texts: { ...base.texts, ...texts, title } } });
+      }
+    return out;
+  };
+
+  it('ofwel past alles (binnen de poster, kaart minstens 40 %), ofwel is bestellen geblokkeerd met een uitleg', async () => {
+    const blocked: string[] = [];
+    for (const c of await cases()) {
+      const l = layoutFor(c.config, c.format);
+      if (l.overflow) blocked.push(c.id);
+      else expect(problems(c.config, c.format), c.id).toEqual([]);
+      expect(fitProblem(l) === null, c.id).toBe(orderable(c.config, c.format).success);
+    }
+    // Only one map, portrait 30 x 40, with a title on two lines, a name and a message: the ninth legend row does not fit.
+    // The customer gets "Maak de titel ... korter" (phase 17 rules, unchanged). Everything else fits.
+    expect(blocked.sort()).toEqual(
+      [
+        'kaart staand 30x40 profiel false Negen dagen door de woestijn',
+        'kaart staand 30x40 profiel true Negen dagen door de woestijn',
+      ].sort(),
+    );
+  });
+
+  it('raster: 3 × 3 kaartjes, staand en liggend', async () => {
+    for (const orientation of ['staand', 'liggend'] as const) {
+      const c = await multiConfig(STAGES_9, 'etappes', { layout: 'raster', orientation });
+      const { svg } = render(c, '30x40');
+      const grid = svg.match(/<g data-multi="raster" data-legs="9">.*?<\/g>/)![0];
+      const boxes = [...grid.matchAll(/<rect x="([\d.]+)" y="([\d.]+)" width="[\d.]+" height="[\d.]+" fill="[^"]+" opacity="0.05"\/>/g)];
+      expect(boxes, orientation).toHaveLength(9);
+      expect(new Set(boxes.map((b) => b[1])).size, orientation).toBe(3);
+      expect(new Set(boxes.map((b) => b[2])).size, orientation).toBe(3);
+    }
+  });
+
+  it('negen verschillende kleuren op de poster, in elke stijl', async () => {
+    for (const layout of ['raster', 'kaart'] as const) {
+      const c = await multiConfig(STAGES_9, 'etappes', { layout });
+      for (const style of POSTER_STYLES) {
+        const { svg } = render({ ...c, options: { ...c.options, style } }, '30x40');
+        // Raster: the grid group (no nested groups). Kaart: the group with the lines (after the texture, which has its own groups).
+        const from = svg.indexOf(`<g data-multi="${layout}" data-legs="9">`);
+        expect(from, `${layout} ${style}`).toBeGreaterThan(-1);
+        const g = layout === 'raster' ? svg.slice(from).match(/^.*?<\/g>/)![0] : svg.slice(from).match(/<g fill="none" stroke-width="[^"]+"[^>]*>(.*?)<\/g>/)![1]!;
+        const colours = new Set([...g.matchAll(/<polyline[^>]* stroke="(#[0-9a-f]{6})"/g)].map((m) => m[1]));
+        expect(colours.size, `${layout} ${style}`).toBe(9);
+      }
+    }
   });
 });

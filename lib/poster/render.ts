@@ -265,7 +265,10 @@ function measurePoster(cfg: PosterConfig, ro: RenderOptions) {
 
   const hasT = f.durationS !== null;
   const hasE = f.elevationGainM !== null && cfg.route.points.some((p) => p[2] !== null);
-  const legColour = (i: number) => legColours(pal.paper)[i % 8]!;
+  const legColour = (i: number) => {
+    const colours = legColours(pal.paper);
+    return colours[i % colours.length]!;
+  };
 
   // ----- measure blocks -----
   const silhouette = zone3 && z3.silhouette;
@@ -668,7 +671,8 @@ function renderGrid(cfg: PosterConfig, pal: Palette, colour: (i: number) => stri
   const o = cfg.options;
   const legs = cfg.multi!.legs;
   const count = legs.length;
-  const cols = landscape ? (count <= 3 ? count : count <= 6 ? 3 : 4) : count <= 2 ? count : count <= 6 ? 2 : 3;
+  // 9 legs (the maximum since 21 December 2026): 3 × 3 in both orientations, never 4 + 4 + 1.
+  const cols = landscape ? (count <= 3 ? count : count <= 6 || count === 9 ? 3 : 4) : count <= 2 ? count : count <= 6 ? 2 : 3;
   const rows = Math.ceil(count / cols);
   const gap = 24;
   const cw = (bw - gap * (cols - 1)) / cols;
