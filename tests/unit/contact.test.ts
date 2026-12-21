@@ -22,6 +22,7 @@ const input = (over: Record<string, unknown> = {}) =>
 
 afterEach(() => {
   delete process.env.ADMIN_NOTIFY_EMAIL;
+  delete process.env.CONTACT_EMAIL;
   resetEnvCache();
   vi.restoreAllMocks();
 });
@@ -82,13 +83,35 @@ describe('contactformulier', () => {
     expect(send.mock.calls[0]![0].subject).not.toMatch(/[\r\n]/);
   });
 
-  it('zonder ADMIN_NOTIFY_EMAIL blijft het bericht bewaard', async () => {
-    vi.spyOn(console, 'warn').mockImplementation(() => {});
+  // Decided 21 December 2026: the contact form goes to CONTACT_EMAIL (info@), order notifications stay on ADMIN_NOTIFY_EMAIL.
+  it('met CONTACT_EMAIL gaat de interne mail daarheen, met de afzender als Reply-To', async () => {
+    process.env.ADMIN_NOTIFY_EMAIL = 'intern@taper.test';
+    process.env.CONTACT_EMAIL = 'contact@taper.test';
+    resetEnvCache();
+    const send = vi.spyOn(mockEmailProvider, 'send');
+    await submitContact(input({ email: 'contactadres@voorbeeld.test' }));
+    const [intern, copy] = send.mock.calls.map(([m]) => m);
+    expect(intern).toMatchObject({ to: 'contact@taper.test', replyTo: 'contactadres@voorbeeld.test' });
+    expect(copy).toMatchObject({ to: 'contactadres@voorbeeld.test' });
+    expect(send.mock.calls.map(([m]) => m.to)).not.toContain('intern@taper.test');
+  });
+
+  it('zonder CONTACT_EMAIL valt de interne mail terug op ADMIN_NOTIFY_EMAIL', async () => {
+    process.env.ADMIN_NOTIFY_EMAIL = 'intern@taper.test';
+    resetEnvCache();
+    const send = vi.spyOn(mockEmailProvider, 'send');
+    await submitContact(input({ email: 'terugval@voorbeeld.test' }));
+    expect(send.mock.calls[0]![0]).toMatchObject({ to: 'intern@taper.test', replyTo: 'terugval@voorbeeld.test' });
+  });
+
+  it('zonder CONTACT_EMAIL en ADMIN_NOTIFY_EMAIL blijft het bericht bewaard, met een waarschuwing', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     await submitContact(input({ email: 'bewaard@voorbeeld.test' }));
     const db = await getDb();
     const [row] = await db.select().from(contactRequests).where(eq(contactRequests.email, 'bewaard@voorbeeld.test'));
     const mails = await db.select().from(emailLog).where(eq(emailLog.contactRequestId, row!.id));
     expect(mails.map((m) => m.type)).toEqual(['contact_bevestiging']);
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/CONTACT_EMAIL.*ADMIN_NOTIFY_EMAIL/));
   });
 
   it('voornaam en familienaam apart (fase 19): bewaard, in de mail naar Taper en in de groet', async () => {

@@ -48,6 +48,8 @@ export default defineConfig({
         // server (production build) shows that without photos nothing appears.
         TAPER_SFEER_VOORBEELD: '1',
         ADMIN_NOTIFY_EMAIL: 'intern@taper.test',
+        // Empty on purpose: the contact form falls back to ADMIN_NOTIFY_EMAIL (checked on Beheer → Systeem).
+        CONTACT_EMAIL: '',
         ADMIN_EMAILS: 'beheer@taper.test',
         TRACKING_MODE: 'off',
         NEXT_PUBLIC_GTM_ID: '',

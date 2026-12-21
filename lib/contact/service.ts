@@ -29,7 +29,7 @@ export const contactSchema = z.object({
 export type ContactInput = z.input<typeof contactSchema>;
 
 /**
- * Stores the request, mails it to Taper (ADMIN_NOTIFY_EMAIL, with the sender as Reply-To) and sends the sender a copy
+ * Stores the request, mails it to Taper (CONTACT_EMAIL, falling back to ADMIN_NOTIFY_EMAIL, with the sender as Reply-To) and sends the sender a copy
  * (phase 18). A mail that fails does not matter for the visitor: the request is in /beheer.
  */
 export async function submitContact(
@@ -55,7 +55,7 @@ export async function submitContact(
     .returning();
   const base = siteUrl();
   const mail = { siteUrl: base, ...data, subject: CONTACT_SUBJECTS[data.subject] };
-  const to = env().ADMIN_NOTIFY_EMAIL;
+  const to = env().CONTACT_EMAIL ?? env().ADMIN_NOTIFY_EMAIL;
   if (to) {
     await sendEmail({
       type: 'contact_intern',
@@ -68,7 +68,7 @@ export async function submitContact(
     });
   } else {
     console.warn(
-      '[contact] ADMIN_NOTIFY_EMAIL ontbreekt: geen interne mail verstuurd (aanvraag staat wel in het beheer).',
+      '[contact] CONTACT_EMAIL en ADMIN_NOTIFY_EMAIL ontbreken: geen interne mail verstuurd (aanvraag staat wel in het beheer).',
     );
   }
   await sendEmail({

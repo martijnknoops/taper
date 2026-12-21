@@ -37,6 +37,8 @@ const schema = z.object({
   EMAIL_ASSET_URL: z.preprocess(emptyToUndefined, z.url().default('https://www.taper.be')),
   ADMIN_EMAILS: emailList,
   ADMIN_NOTIFY_EMAIL: z.preprocess(emptyToUndefined, z.email().optional()),
+  /** Receives the contact form (e.g. info@taper.be). Empty = ADMIN_NOTIFY_EMAIL. Decided 21 December 2026. */
+  CONTACT_EMAIL: z.preprocess(emptyToUndefined, z.email().optional()),
   TAPER_DATA_DIR: z.preprocess(emptyToUndefined, z.string().default('.data')),
 
   DATABASE_URL: optionalString,

@@ -66,6 +66,13 @@ export default async function SystemPage() {
             Supabase-project (login en bestanden): {supabaseRef ?? 'geen'}
             {mismatch && <strong> Let op: dat is een ander project dan de database.</strong>}
           </li>
+          {/* Recipients are not secrets: showing the address is fine (decided 21 December 2026). */}
+          <li data-testid="ontvanger-intern">Interne meldingen: {e.ADMIN_NOTIFY_EMAIL ?? 'niet ingesteld'}</li>
+          <li data-testid="ontvanger-contact">
+            Contactformulier:{' '}
+            {e.CONTACT_EMAIL ??
+              `terugval op interne meldingen (${e.ADMIN_NOTIFY_EMAIL ?? 'niet ingesteld: er gaat geen mail naar Taper'})`}
+          </li>
           <li>Nep-betaalpagina /dev/betaling: {e.mockCheckoutAllowed ? 'beschikbaar' : 'niet beschikbaar'}</li>
           <li>CRON_SECRET (dagelijkse taak voor geplande cadeaubonnen, alleen op productie): {e.CRON_SECRET ? 'ingesteld' : 'niet ingesteld'}</li>
           <li>Bypass van Vercel in de webhook-URL: {bypassApplies(e) ? 'ja' : 'nee'}</li>

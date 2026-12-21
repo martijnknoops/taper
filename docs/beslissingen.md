@@ -1112,3 +1112,9 @@ vroeger; dan zie je niet wat er echt gaat gebeuren.
 Naast de host van `DATABASE_URL` (met de projectcode) ook de projectcode uit `NEXT_PUBLIC_SUPABASE_URL` (login en bestanden), met een
 waarschuwing als ze verschillen. Zo zie je ook als in Vercel de database van het ene project en de login van het andere staat. De
 projectcode is niet geheim (de browser krijgt `NEXT_PUBLIC_SUPABASE_URL` ook); gebruikersnaam en wachtwoord worden nooit getoond.
+
+**2026-12-21: Aparte ontvanger voor het contactformulier (`CONTACT_EMAIL`).**
+Beslist door Martijn: `admin@taper.be` krijgt de interne meldingen (`ADMIN_NOTIFY_EMAIL`: nieuwe bestelling, fout bij de drukker),
+`info@taper.be` het contactformulier (`CONTACT_EMAIL`). Leeg `CONTACT_EMAIL` valt terug op `ADMIN_NOTIFY_EMAIL`, zodat niets stil
+verloren gaat; zijn beide leeg, dan staat de aanvraag alleen in het beheer (met een waarschuwing in de log). Beheer → Systeem toont beide
+ontvangers (adressen zijn geen geheimen). Alternatief: één adres voor alles; dan lopen klantvragen en interne meldingen door elkaar.

@@ -81,7 +81,8 @@ roept Supabase, Gelato of Mollie niet zelf aan.
 | `EMAIL_MODE` | `mock` | gewone instelling (mails komen in beheer → Uitgaande mails, er gaat niets de deur uit) |
 | `NEXT_PUBLIC_SITE_URL` | het vaste branch-adres van de preview, bv. `https://taper-git-<branch>-<team>.vercel.app` | gewone instelling; leeg laten mag: dan neemt de site het branch-adres van Vercel |
 | `ADMIN_EMAILS` | jouw e-mailadres (zelfde als in Supabase) | gewone instelling |
-| `ADMIN_NOTIFY_EMAIL` | jouw e-mailadres (interne meldingen, in nepmodus alleen in de database) | gewone instelling |
+| `ADMIN_NOTIFY_EMAIL` | `admin@taper.be` (interne meldingen: nieuwe bestelling, fout bij de drukker; in nepmodus alleen in de database) | gewone instelling (type Config), ook voor Production |
+| `CONTACT_EMAIL` | `info@taper.be` (ontvanger van het contactformulier; leeg = `ADMIN_NOTIFY_EMAIL`) | gewone instelling (type Config), ook voor Production |
 | `NEXT_PUBLIC_SUPABASE_URL` | uit Supabase → Project Settings → API | gewone instelling (is publiek) |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | idem | gewone instelling (is publiek) |
 | `SUPABASE_STORAGE_BUCKET` | `printbestanden` | gewone instelling |
@@ -278,7 +279,7 @@ persoonlijke code € 1 voor één poster zonder lijst. Jij bevestigt elke order
   `SHOP_MODE=live` werkt alleen samen met `PAYMENTS_MODE=live`; anders blijft de testbanner staan.
 - [ ] Ook nodig voor een werkende winkel: `DATABASE_URL` en de Supabase-variabelen van het **productieproject** (zie
   "Productiedatabase (eenmalig)", stap 7), `APP_SECRET`, `GELATO_API_KEY`,
-  `GELATO_WEBHOOK_SECRET`, `ADMIN_EMAILS`, `ADMIN_NOTIFY_EMAIL`, `NEXT_PUBLIC_SITE_URL`, en `EMAIL_MODE=live` met
+  `GELATO_WEBHOOK_SECRET`, `ADMIN_EMAILS`, `ADMIN_NOTIFY_EMAIL=admin@taper.be`, `CONTACT_EMAIL=info@taper.be`, `NEXT_PUBLIC_SITE_URL`, en `EMAIL_MODE=live` met
   `RESEND_API_KEY` (zonder die twee krijgen testers **geen** bevestigingsmail).
 - [ ] `CRON_SECRET`: minstens 16 willekeurige tekens (**geheim**, alleen voor Production). Vercel stuurt het mee met de dagelijkse taak die
   geplande cadeaubonnen mailt. Zonder dit weigert de taak en vertrekken geplande bonnen niet vanzelf.
@@ -433,15 +434,16 @@ Stappen, zelf te doen (sleutels nooit in de code of in een bericht aan Claude):
 4. Wacht op de status "Verified". Vaak binnen een kwartier, soms tot 72 uur.
 5. API Keys → Create, met recht "Sending access", beperkt tot `taper.be`.
 6. In Vercel, voor Production: `RESEND_API_KEY` (**geheim**), `EMAIL_MODE=live`, `EMAIL_FROM` (bv. `Taper <info@taper.be>`),
-   `EMAIL_REPLY_TO` (waar antwoorden van klanten toekomen) en `ADMIN_NOTIFY_EMAIL=info@taper.be`. Daarna opnieuw deployen.
-   Zorg dat de mailbox info@taper.be echt bestaat.
+   `EMAIL_REPLY_TO` (waar antwoorden van klanten toekomen), `ADMIN_NOTIFY_EMAIL=admin@taper.be` (interne meldingen) en
+   `CONTACT_EMAIL=info@taper.be` (contactformulier), voor Preview en Production, type Config. Daarna opnieuw deployen.
+   Zorg dat de mailboxen info@taper.be en admin@taper.be echt bestaan. Controle: Beheer → Systeem toont beide ontvangers.
 7. Test met je eigen adres: het contactformulier (beantwoord de mail eens: het antwoord moet naar de afzender gaan), een bestelmail en een
    cadeaubon met PDF. Kijk telkens ook in de spammap, best in Gmail én Outlook.
 
 | Punt | Status | Toelichting |
 |---|---|---|
 | Domein `taper.be` verifiëren (SPF, DKIM) | ⛔ | |
-| `RESEND_API_KEY`, `EMAIL_MODE=live`, `EMAIL_FROM`, `EMAIL_REPLY_TO`, `ADMIN_NOTIFY_EMAIL` | ⛔ | |
+| `RESEND_API_KEY`, `EMAIL_MODE=live`, `EMAIL_FROM`, `EMAIL_REPLY_TO`, `ADMIN_NOTIFY_EMAIL=admin@taper.be`, `CONTACT_EMAIL=info@taper.be` | ⛔ | |
 | Testmails naar je eigen adres | 🟡 | Alle mails bestaan en zijn getest in nepmodus (voorbeeld in beheer → Uitgaande mails). |
 
 ## 4. Mollie (testmodus)
