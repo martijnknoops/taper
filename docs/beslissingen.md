@@ -1231,3 +1231,30 @@ melding, dan kijkt ze alle open Printumo-bestellingen na. De inhoud zelf wordt n
 Vercel voert geplande taken niet uit op een preview. Nu doet ze dus nog niets; op de preview gebruik je "Status ophalen bij drukker".
 
 **Nog in te vullen:** de uitkomst van `scripts/printumo-check.ts` (codes van formaten en lijsten), zodra Martijn die heeft.
+
+## Printumo klaar voor productie (22 december 2026)
+
+**2026-12-22: Twee variabelen openen Printumo op productie.**
+`PRINT_PARTNER=printumo` én exact `PRINTUMO_PRODUCTION=ja`. Staat ook `PRINTUMO_SANDBOX` ingevuld, met welke waarde ook, dan blijft het
+Gelato met een waarschuwing. Dit vervangt de eerdere regel dat productie altijd Gelato gebruikt.
+
+**2026-12-22: Na terugschakelen naar Gelato blijft de koppeling met Printumo werken om op te volgen.**
+Status, webhook en dagelijkse taak hebben alleen de sleutel nodig (en geen `PRINTUMO_SANDBOX`), niet `PRINTUMO_PRODUCTION`. Een nieuwe order
+plaatsen kan dan niet. Alternatief: alles uit; dan zie je niet meer wanneer een poster verzonden is.
+
+**2026-12-22: Op productie geen dry-run bij het bevestigen.**
+Zonder sleutel of zonder `PRINT_MODE=live` weigert de knop. Anders kwam een echt betaalde bestelling op "In productie" zonder dat er iets
+gedrukt wordt.
+
+**2026-12-22: Een sandbox-order op productie is een weigering, geen "drukker onzeker".**
+We weten zeker dat er niets gedrukt wordt. De bestelling blijft wachten, er komt een melding en een interne mail, en met de juiste sleutel
+mag je opnieuw bevestigen. Vooraf herkennen kan niet, zie `docs/lancering.md`.
+
+**2026-12-22: Een wachtende bestelling zet je bij een omschakeling zelf om.**
+Het beheer toont naar welke drukker ze gaat. Het printbestand verschilt (PDF of PNG), dus je maakt het opnieuw en kijkt het na.
+Alternatief: automatisch omzetten; dan zou er iets bij Gelato aankomen dat niemand nakeek.
+
+**2026-12-22: Waarschuwing voor verlies bij Gelato op een vaste drempel van € 105.**
+De Gelato-kosten in de code zijn zonder verzending en zonder btw (€ 59,17), dus daarmee zou er bij € 99 nooit een waarschuwing komen. Uit
+`docs/opdrachten/prijzen-2026-12-22.md` (verlies van € 4,51 bij € 99) volgt dat je rond € 104,55 op nul uitkomt, voor een zwarte of witte
+lijst. Bij naturel hout ligt dat enkele euro's hoger. De drempel staat in `lib/print/margin.ts` en is geen verkoopprijs.

@@ -225,7 +225,7 @@ Eerst migratie `0007_fase18_cadeaubonnen` uitvoeren (stap 3) en in Beheer → In
 
 ## Printumo testen op de preview (22 december 2026)
 
-Alleen een test. De live winkel blijft op Gelato: op productie wordt `PRINT_PARTNER=printumo` genegeerd.
+Alleen een test. De live winkel blijft op Gelato tot je de stappen in "Overstap naar Printumo" doet.
 
 1. Printumo → Stores → API → API Keys: sleutel maken met **Sandbox mode** aangevinkt.
 2. Vercel → Environment Variables, alleen **Preview**, liefst alleen voor de branch `printumo/2026-12-22`:
@@ -242,24 +242,77 @@ Alleen een test. De live winkel blijft op Gelato: op productie wordt `PRINT_PART
 
 ## Overstap naar Printumo
 
-Nog niet beslist. Productie blijft Gelato zolang de code dat afdwingt. Dit moet er gebeuren als je echt overstapt:
+Draaiboek van 22 december 2026. De code is klaar; zolang de twee variabelen uit stap 3 niet allebei gezet zijn, blijft productie bij
+Gelato. Doe de stappen in deze volgorde. Hier staan geen geheimen.
 
-- [ ] **Sandbox-test geslaagd**, met de statusvelden en de codes nagekeken (zie hierboven).
-- [ ] **Code aanpassen (aparte opdracht):** in `lib/env.ts` Printumo toelaten op productie, en in `lib/integrations/print/printumo.ts` de
-      eis dat het order-id met `sandbox-` begint omdraaien. Nu wordt elke echte order als alarm gemeld.
-- [ ] **Productiesleutel:** aparte API-sleutel zonder Sandbox mode, alleen in Vercel → Production (**geheim**). Vanaf dan is elke
-      bevestiging een echte, betalende order. Kijk ook na hoe auto-pay bij Printumo staat.
-- [ ] TODO: nakijken op printumo.com of een sandbox-sleutel aan een voorvoegsel te herkennen is. Dan kan de code een verkeerde sleutel
-      vooraf weigeren; nu merken we het pas aan het order-id, dus na het versturen.
-- [ ] **Webhook instellen bij Printumo:** de URL staat in Beheer → Systeem. De handtekening gebruikt de API-sleutel, er is geen extra
-      geheim. Kijk bij de eerste echte melding na of de bestelling herkend wordt (de naam van het veld is een aanname).
-- [ ] **`CRON_SECRET`** staat op productie: Printumo probeert een webhook maar één keer, de dagelijkse taak vangt de rest op.
-- [ ] **Prijzen** nakijken: ze zijn op Printumo berekend, zie `docs/opdrachten/prijzen-2026-12-22.md`.
-- [ ] **Lijst:** navragen bij Printumo of de poster al in de lijst zit. Tot dan staat er op /formaten een gele "[in te vullen]" en nergens
-      "klaar om op te hangen" (`lib/printer-info.ts`).
-- [ ] **Privacybeleid** laten nakijken door een jurist: verwerkersovereenkomst met Printumo, aan wie ze gegevens doorgeven, en of er iets
-      buiten de EU verwerkt wordt. Dat staat nu geel in de tekst.
-- [ ] Lopende Gelato-bestellingen eerst afwerken, of de Gelato-sleutel laten staan: die bestellingen blijven bij Gelato.
+**Vooraf nakijken**
+
+- [ ] De test op de preview is goed ("Printumo testen op de preview"), met de codes en de statusvelden nagekeken.
+- [ ] `CRON_SECRET` staat op productie. Printumo probeert een webhook maar één keer; de dagelijkse taak vangt de rest op.
+- [ ] `GELATO_API_KEY` en `GELATO_WEBHOOK_SECRET` blijven staan en de webhook bij Gelato blijft aan: lopende bestellingen blijven bij Gelato.
+- [ ] Privacybeleid laten nakijken door een jurist (verwerkersovereenkomst, aan wie Printumo gegevens doorgeeft, verwerking buiten de EU), en
+      navragen of een ingelijste poster al in de lijst zit. Tot dan staan er gele "[in te vullen]" op /privacy en /formaten, en die zien
+      klanten ook. Na de overstap noemt /privacy alleen Printumo, ook als er nog Gelato-bestellingen lopen: vraag de jurist of dat mag.
+
+**1. Printumo: account**
+
+- [ ] Factuurgegevens: martijnknoops.be BV, BE0671.734.797.
+- [ ] Betaalmethode toevoegen en nakijken of automatisch betalen (auto-pay) aan staat. Zonder betaling blijft een order bij Printumo op
+      `PENDING_PAYMENT` staan en wordt er niets gedrukt.
+- [ ] Stores → API → API Keys: nieuwe sleutel **zonder** Sandbox mode. Vanaf dan is elke bevestiging een echte, betalende order.
+
+**2. Printumo: webhook**
+
+- [ ] URL: `https://www.taper.be/api/webhooks/printumo`. De handtekening gebruikt de API-sleutel; er is geen apart geheim.
+- [ ] Kies de events voor de orderstatus en voor tracking. **TODO: exacte namen overnemen uit https://printumo.com/api-docs.** Die pagina
+      was vanuit de container niet bereikbaar, dus de namen staan hier bewust niet. Voor de code maakt de naam niet uit: bij elke
+      geldige melding haalt Taper de status zelf op.
+
+**3. Vercel → Environment Variables, alleen Production**
+
+| Variabele | Waarde |
+|---|---|
+| `PRINT_PARTNER` | `printumo` |
+| `PRINTUMO_PRODUCTION` | `ja` (exact zo, kleine letters) |
+| `PRINTUMO_API_KEY` | de productiesleutel (**geheim**, type Secret) |
+| `PRINT_MODE` | blijft `live` |
+| `PRINTUMO_SANDBOX` | **niet** zetten op Production; staat ze er toch, dan blijft de drukker Gelato |
+
+De variabelen voor Preview blijven apart staan, met de sandbox-sleutel.
+
+**4. GitHub**
+
+- [ ] Pull request `printumo/2026-12-22` naar `main` mergen. Vercel deployt vanzelf en leest dan de variabelen in. De nieuwe prijzen
+      (€ 39, € 49, € 69 en € 99) gelden vanaf dat moment voor iedereen.
+
+**5. Beheer nakijken**
+
+- [ ] Beheer → Systeem: "Actieve drukker: Printumo (echte orders, pas na je bevestiging)", modus `live`, sleutel "ja", geen waarschuwingen.
+- [ ] Beheer → Drukker: de uitleg over Printumo.
+- [ ] Bestellingen die betaald zijn maar nog niet naar een drukker gingen: op de bestelling staat "Deze bestelling gaat naar Printumo". Klik
+      op "Printbestand opnieuw maken" en daarna op "Klaarzetten voor bevestiging".
+
+**6. Eerste echte bestelling, door jezelf (kost geld)**
+
+- [ ] Bestel met een kortingscode. Na de betaling staat ze op "Wacht op bevestiging"; er is dan nog niets verstuurd.
+- [ ] Kijk het printbestand na en bevestig. Het order-id mag **niet** met `sandbox-` beginnen. Begint het daar wel mee, dan weigert Taper de
+      order, blijft de bestelling wachten en krijg je een melding: zet de juiste sleutel, deploy opnieuw en bevestig nog eens.
+- [ ] Klik op "Status ophalen bij drukker" en kijk bij "Aanroepen" of er een echte status in het antwoord staat.
+- [ ] Bij verzending: status "Verzonden" en de mail "verzonden" met de track-en-trace. Kijk ook na of de webhook aankwam (tijdlijn:
+      `printumo-webhook`).
+
+**7. Terug naar Gelato als het misloopt**
+
+- [ ] Haal `PRINT_PARTNER` of `PRINTUMO_PRODUCTION` weg (één volstaat) en deploy opnieuw. Laat `PRINTUMO_API_KEY` staan.
+- [ ] Bestellingen die al bij Printumo zitten, blijven daar en blijven opvolgbaar (status, webhook en dagelijkse taak).
+- [ ] Bestellingen op "Wacht op bevestiging" gaan niet meer naar Printumo. Zet ze terug op "Printbestand klaar", maak het printbestand
+      opnieuw en maak de conceptorder bij Gelato.
+- [ ] **Prijzen:** bij Gelato verlies je geld op 50 × 70 ingelijst aan € 99. Beheer → Systeem waarschuwt daarvoor. Pas de prijs aan of zet
+      de bestelstop aan.
+
+**Wat de code niet kan:** vooraf zien of een sleutel een sandbox-sleutel is. In wat we van de documentatie hebben, staat daar geen manier
+voor. Op productie merkt Taper het bij de eerste bevestiging, aan het order-id; er wordt dan niets gedrukt. TODO: nakijken op
+https://printumo.com/api-docs of de sleutel een herkenbaar voorvoegsel heeft; dan kan de code hem vooraf weigeren.
 
 ## Productiedatabase (eenmalig)
 

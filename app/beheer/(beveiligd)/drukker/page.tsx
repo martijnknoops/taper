@@ -485,7 +485,8 @@ function PrintumoInfo() {
     <div className="mx-auto max-w-[900px]" data-testid="drukker-printumo">
       <h1 className="text-[32px]">Drukker: Printumo</h1>
       <p className="mt-2 max-w-[75ch]">
-        Printumo is hier de actieve drukker (test). Printumo geeft geen levertijd per bestelling, dus de klant ziet de algemene termijn. De
+        Printumo is hier de actieve drukker{env().platform.vercelEnv === 'production' ? '' : ' (test met een sandbox-sleutel)'}. Na de betaling wacht elke bestelling tot jij
+        ze in het beheer bevestigt; pas dan gaat ze naar Printumo. Printumo geeft geen levertijd per bestelling, dus de klant ziet de algemene termijn. De
         controle van productcodes en &ldquo;Levertijden opvragen&rdquo; zijn alleen voor Gelato.
       </p>
       <p className="mt-2 max-w-[75ch]">

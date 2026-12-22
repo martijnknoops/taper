@@ -26,13 +26,16 @@ import { demoPosterConfig } from '@/lib/poster/demo-config';
 import { FORMATS, FRAMES } from '@/lib/pricing';
 import { clearEstimateCache, estimateDelivery } from '@/lib/print/delivery';
 import { FONT_FILES } from '@/lib/print/pdf';
+import { gelatoLossWarning } from '@/lib/print/margin';
 import { FAMILY_IN_FILE, renderPosterPng } from '@/lib/print/png';
 import { NotPaidError, PrintFlowError, confirmDraftOrder, createDraftOrder, generatePrintFile, refreshPrintStatus } from '@/lib/print/service';
 import { createTestOrder } from './helpers';
 
-/** Printumo as a second printer, preview only (docs/opdrachten/printumo-preview-2026-12-22.md). All answers are imitated. */
+/** Printumo as a second printer, on the preview and on production (docs/opdrachten/printumo-*-2026-12-22.md). All answers are imitated. */
 const KEY = 'nep-printumo-sleutel-123';
 const PRINTUMO = { PRINT_PARTNER: 'printumo', PRINT_MODE: 'draft', PRINTUMO_API_KEY: KEY, PRINTUMO_SANDBOX: 'true' };
+/** Everything the live shop needs for Printumo. The Gelato key stays, for the orders that are still there. */
+const PRODUCTION = { VERCEL_ENV: 'production', PRINT_PARTNER: 'printumo', PRINTUMO_PRODUCTION: 'ja', PRINT_MODE: 'live', PRINTUMO_API_KEY: KEY, GELATO_API_KEY: 'nep-gelato-sleutel' };
 const GELATO = { PRINT_PARTNER: 'gelato', PRINT_MODE: 'draft', GELATO_API_KEY: 'nep-gelato-sleutel' };
 
 function use(vars: Record<string, string>) {
@@ -100,13 +103,41 @@ describe('keuze van de drukker', () => {
     expect(e.warnings.join()).toMatch(/PRINT_PARTNER is niet gelato of printumo/);
   });
 
-  it('productie negeert PRINT_PARTNER=printumo: Gelato blijft werken, Printumo kan zelfs niet nagevraagd worden', () => {
-    const e = parseEnv({ ...PRINTUMO, PRINT_MODE: 'live', GELATO_API_KEY: 'x', VERCEL: '1', VERCEL_ENV: 'production' });
-    expect(e.printPartner).toBe('gelato');
-    expect(e.modes.print).toBe('live');
-    expect(e.printModes.printumo).toBe('mock');
-    expect(e.warnings.join()).toMatch(/genegeerd op productie/);
-    expect(parseEnv({ ...PRINTUMO, VERCEL_ENV: 'production' }).printModes.printumo).toBe('mock');
+  it('productie zonder exact PRINTUMO_PRODUCTION=ja blijft Gelato, met een waarschuwing', () => {
+    for (const PRINTUMO_PRODUCTION of ['', 'JA', 'ja ', 'true', 'yes']) {
+      const e = parseEnv({ ...PRODUCTION, PRINTUMO_PRODUCTION });
+      expect(e.printPartner, PRINTUMO_PRODUCTION).toBe('gelato');
+      expect(e.modes.print).toBe('live');
+      expect(e.warnings.join()).toMatch(/PRINTUMO_PRODUCTION is niet exact "ja"/);
+    }
+    // The other half alone does nothing either.
+    expect(parseEnv({ ...PRODUCTION, PRINT_PARTNER: '' }).printPartner).toBe('gelato');
+  });
+
+  it('productie met beide variabelen: Printumo, zonder waarschuwing over de drukker', () => {
+    const e = parseEnv(PRODUCTION);
+    expect(e).toMatchObject({ printPartner: 'printumo', modes: { print: 'live' }, printModes: { gelato: 'live', printumo: 'live' } });
+    expect(e.warnings.join()).not.toMatch(/PRINT/);
+  });
+
+  it('PRINTUMO_SANDBOX op productie: Printumo geweigerd, ook om na te vragen', () => {
+    for (const PRINTUMO_SANDBOX of ['true', 'false']) {
+      const e = parseEnv({ ...PRODUCTION, PRINTUMO_SANDBOX });
+      expect(e.printPartner).toBe('gelato');
+      expect(e.printModes.printumo).toBe('mock');
+      expect(e.warnings.join()).toMatch(/PRINTUMO_SANDBOX staat ingevuld op productie/);
+    }
+  });
+
+  it('PRINTUMO_PRODUCTION=ja opent niets op de preview', () => {
+    const e = parseEnv({ ...PRODUCTION, VERCEL_ENV: 'preview' });
+    expect(e.modes.print).toBe('mock');
+    expect(e.warnings.join()).toMatch(/PRINTUMO_SANDBOX=true ontbreekt/);
+  });
+
+  it('productie zonder sleutel of zonder PRINT_MODE=live: waarschuwing', () => {
+    expect(parseEnv({ ...PRODUCTION, PRINTUMO_API_KEY: '' }).warnings.join()).toMatch(/PRINTUMO_API_KEY ontbreekt/);
+    expect(parseEnv({ ...PRODUCTION, PRINT_MODE: 'draft' }).warnings.join()).toMatch(/kunnen niet bevestigd worden/);
   });
 
   it('Printumo werkt alleen met een sleutel én PRINTUMO_SANDBOX=true; anders dry-run met waarschuwing', () => {
@@ -468,6 +499,148 @@ describe('omschakelen met lopende bestellingen', () => {
   });
 });
 
+describe('productie', () => {
+  const G = 'https://order.gelatoapis.com/v4/orders';
+
+  it('bevestigen plaatst een echte order; het beheer zegt dat het geld kost', async () => {
+    use(PRINTUMO); // the fake payment does not exist on production
+    const order = await waitingOrder();
+    use(PRODUCTION);
+    const spy = mockFetch({ ...profiles, ...accepted('98765') });
+    const html = await panel(order.id);
+    expect(html).toContain('Deze bestelling gaat naar <strong>Printumo</strong>');
+    expect(html).toContain('Dit is een echte printorder en kost geld.');
+    expect(html).not.toMatch(/sandbox/i);
+    expect(await confirmDraftOrder(order.id, 'test')).toEqual({ ok: true, message: 'Order 98765 geplaatst bij Printumo.' });
+    expect(posts(spy)).toHaveLength(1);
+    expect((await orderOf(order.id)).status).toBe('in_productie');
+    expect((await jobsOf(order.id)).find((j) => j.action === 'confirm')).toMatchObject({ externalId: '98765', mode: 'live' });
+  });
+
+  it('na de betaling gaat er ook op productie niets vanzelf naar Printumo', async () => {
+    use(PRINTUMO);
+    const order = await paidOrder();
+    use(PRODUCTION);
+    const spy = mockFetch({});
+    await runAfterPaid(order.id);
+    expect((await orderOf(order.id)).status).toBe('wacht_op_bevestiging');
+    expect(spy).not.toHaveBeenCalled();
+  });
+
+  it('een sandbox-order wordt geweigerd: blijft wachten, melding en mail; met de juiste sleutel lukt het daarna', async () => {
+    use(PRINTUMO);
+    const order = await waitingOrder();
+    use(PRODUCTION);
+    mockFetch({ ...profiles, ...accepted('sandbox-5') });
+    expect(await confirmDraftOrder(order.id, 'test')).toMatchObject({ ok: false, message: expect.stringMatching(/is een sandbox-sleutel \(order sandbox-5\)/) });
+    expect((await orderOf(order.id)).status).toBe('wacht_op_bevestiging');
+    expect(await mailsOf(order.id, 'intern_drukker_fout')).toHaveLength(1);
+    expect(await panel(order.id)).toContain('is een sandbox-sleutel');
+    vi.restoreAllMocks();
+    mockFetch({ ...profiles, ...accepted('555') });
+    expect((await confirmDraftOrder(order.id, 'test')).ok).toBe(true);
+  });
+
+  it('de status van een sandbox-order wordt op productie niet opgehaald', async () => {
+    const spy = mockFetch({});
+    expect(await createPrintumoPrint(KEY, 'live', true).getStatus('sandbox-5')).toMatchObject({ ok: false, uncertain: false });
+    expect(spy).not.toHaveBeenCalled();
+  });
+
+  it('zonder sleutel of met PRINT_MODE=draft kan je niet bevestigen: nooit een nep-order voor een betaalde bestelling', async () => {
+    use(PRINTUMO);
+    const order = await waitingOrder();
+    const spy = mockFetch({});
+    for (const change of [{ PRINTUMO_API_KEY: '' }, { PRINT_MODE: 'draft' }]) {
+      use({ ...PRODUCTION, ...change });
+      await expect(confirmDraftOrder(order.id, 'test')).rejects.toThrow(/alleen met PRINT_MODE=live en een Printumo-sleutel/);
+    }
+    expect((await orderOf(order.id)).status).toBe('wacht_op_bevestiging');
+    expect(spy).not.toHaveBeenCalled();
+  });
+
+  it('een lopend Gelato-concept blijft bij Gelato: bevestigen en de webhook werken na de overstap', async () => {
+    use(GELATO);
+    const answers = {
+      [`POST ${G}:quote`]: () => json({ quotes: [] }),
+      [`POST ${G}`]: () => json({ id: 'gel-prod', fulfillmentStatus: 'draft' }),
+      [`PATCH ${G}/gel-prod`]: () => json({ id: 'gel-prod', orderType: 'order' }),
+      [`GET ${G}/gel-prod`]: () => json({ id: 'gel-prod', fulfillmentStatus: 'shipped' }),
+    };
+    const spy = mockFetch(answers);
+    const order = await paidOrder();
+    await runAfterPaid(order.id);
+    // Also when the Printumo key is still missing: that is another printer.
+    use({ ...PRODUCTION, PRINTUMO_API_KEY: '', GELATO_WEBHOOK_SECRET: 'webhookgeheim' });
+    const html = await panel(order.id);
+    expect(html).toContain('Gelato · live');
+    expect(html).not.toContain('gaat naar <strong>');
+    expect((await confirmDraftOrder(order.id, 'test')).ok).toBe(true);
+    const { POST } = await import('@/app/api/webhooks/gelato/route');
+    const hook = (token: string) => POST(new Request('http://localhost/api/webhooks/gelato', { method: 'POST', body: JSON.stringify({ orderId: 'gel-prod' }), headers: { 'x-taper-token': token } }));
+    expect((await hook('fout')).status).toBe(401);
+    expect((await hook('webhookgeheim')).status).toBe(200);
+    expect((await orderOf(order.id)).status).toBe('verzonden');
+    expect(spy.mock.calls.every((c) => String(c[0]).startsWith(G))).toBe(true);
+  });
+
+  it('nog niet verstuurd bij de overstap: het beheer noemt de nieuwe drukker en vraagt een nieuw printbestand', async () => {
+    use(GELATO);
+    const order = await paidOrder();
+    await generatePrintFile(order.id, 'test');
+    expect(await panel(order.id)).toContain('gaat naar <strong>Gelato</strong>');
+    use(PRODUCTION);
+    const spy = mockFetch({});
+    const html = await panel(order.id);
+    expect(html).toContain('gaat naar <strong>Printumo</strong>');
+    expect(html).toContain('nog voor een andere drukker gemaakt');
+    await generatePrintFile(order.id, 'test');
+    expect((await createDraftOrder(order.id, 'test')).ok).toBe(true);
+    expect((await orderOf(order.id)).status).toBe('wacht_op_bevestiging');
+    expect(spy).not.toHaveBeenCalled();
+  });
+
+  it('terug naar Gelato: nieuwe orders naar Gelato, orders bij Printumo blijven opvolgbaar, een wachtende gaat niet meer naar Printumo', async () => {
+    use(PRINTUMO);
+    const sent = await waitingOrder();
+    const waiting = await waitingOrder();
+    use(PRODUCTION);
+    mockFetch({
+      ...profiles,
+      ...accepted('4242'),
+      [`GET ${API}/api_image_orders/4242`]: () => json({ success: true, data: { status: 'completed', order_id: 'o42' } }),
+      [`GET ${API}/orders/o42`]: () => json({ success: true, data: { status: 'IN_TRANSIT', fulfillments: [] } }),
+    });
+    await confirmDraftOrder(sent.id, 'test');
+
+    for (const off of [{ PRINT_PARTNER: '' }, { PRINTUMO_PRODUCTION: '' }]) {
+      use({ ...PRODUCTION, ...off });
+      expect(printProvider()).toMatchObject({ partner: 'gelato', mode: 'live' });
+      expect((await refreshPrintStatus(sent.id, 'test')).ok).toBe(true);
+      await expect(confirmDraftOrder(waiting.id, 'test')).rejects.toThrow(/niet de actieve drukker/);
+      expect(await panel(waiting.id)).toContain('gaat naar <strong>Gelato</strong>');
+    }
+    expect((await orderOf(sent.id)).status).toBe('verzonden');
+
+    // Put back, new print file, and it goes to Gelato.
+    vi.restoreAllMocks();
+    mockFetch({ [`POST ${G}:quote`]: () => json({ quotes: [] }), [`POST ${G}`]: () => json({ id: 'gel-terug', fulfillmentStatus: 'draft' }) });
+    await transition(waiting.id, 'printbestand_klaar', 'admin', { reason: 'test' });
+    await generatePrintFile(waiting.id, 'test');
+    expect((await createDraftOrder(waiting.id, 'test')).ok).toBe(true);
+    expect((await jobsOf(waiting.id)).at(-1)).toMatchObject({ partner: 'gelato', externalId: 'gel-terug' });
+  });
+
+  it('waarschuwt voor verlies op 50 × 70 ingelijst, alleen op productie met Gelato', () => {
+    const gelato = parseEnv({ ...PRODUCTION, PRINT_PARTNER: 'gelato' });
+    expect(gelatoLossWarning(gelato, 9900)).toMatch(/verlies je bij Gelato geld/);
+    expect(gelatoLossWarning(gelato, 10500)).toBeNull();
+    expect(gelatoLossWarning(gelato, 14900)).toBeNull();
+    expect(gelatoLossWarning(parseEnv(PRODUCTION), 9900)).toBeNull();
+    expect(gelatoLossWarning(parseEnv({ ...GELATO, VERCEL_ENV: 'preview' }), 9900)).toBeNull();
+  });
+});
+
 describe('webhook en dagelijkse controle', () => {
   const status = (id: string, s: string) => ({
     [`GET ${API}/api_image_orders/${id}`]: () => json({ success: true, data: { status: 'completed', order_id: `o-${id}` } }),
@@ -490,7 +663,7 @@ describe('webhook en dagelijkse controle', () => {
     const { order, spy } = await placed('sandbox-w1');
     const body = JSON.stringify({ data: { api_image_order_id: 'sandbox-w1' } });
     for (const s of [undefined, 'fout', sign(body, 'andere-sleutel'), sign(`${body} `)]) expect((await hook(body, s)).status).toBe(401);
-    // Not connected (production, or no key): never accepted, also not with a correct signature.
+    // Not connected (sandbox setting on production, or no key): never accepted, also not with a correct signature.
     use({ ...PRINTUMO, VERCEL_ENV: 'production' });
     expect((await hook(body, sign(body))).status).toBe(401);
     expect(spy).not.toHaveBeenCalled();

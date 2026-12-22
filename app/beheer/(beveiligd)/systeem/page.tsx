@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { requireAdmin } from '@/lib/admin/auth';
 import { env } from '@/lib/env';
 import { PARTNER_NAMES } from '@/lib/integrations/print';
+import { gelatoLossWarning } from '@/lib/print/margin';
 import { recentPageViews } from '@/lib/analytics/service';
 import { bypassApplies, webhookUrl, redactUrl } from '@/lib/webhooks';
 import { databaseLabelText, describeDatabaseUrl, supabaseProjectRef } from '@/lib/db-label';
@@ -18,6 +19,8 @@ export default async function SystemPage() {
   const db = describeDatabaseUrl(e.DATABASE_URL);
   const supabaseRef = supabaseProjectRef(e.NEXT_PUBLIC_SUPABASE_URL);
   const mismatch = !!(db?.ref && supabaseRef && db.ref !== supabaseRef);
+  const loss = gelatoLossWarning(e);
+  const warnings = loss ? [...e.warnings, loss] : e.warnings;
   const rows: [string, string, string, boolean][] = [
     ['Site (winkel of etalage)', 'SITE_MODE', e.modes.site, true],
     ['Winkel', 'SHOP_MODE', e.modes.shop, true],
@@ -76,7 +79,7 @@ export default async function SystemPage() {
           </li>
           <li data-testid="drukker-actief">
             Actieve drukker: {PARTNER_NAMES[e.printPartner]}
-            {e.printPartner === 'printumo' && ' (test, alleen op de preview; de live winkel gebruikt altijd Gelato)'}
+            {e.printPartner === 'printumo' && (e.platform.vercelEnv === 'production' ? ' (echte orders, pas na je bevestiging)' : ' (test met een sandbox-sleutel)')}
           </li>
           <li>Nep-betaalpagina /dev/betaling: {e.mockCheckoutAllowed ? 'beschikbaar' : 'niet beschikbaar'}</li>
           <li>CRON_SECRET (dagelijkse taken voor geplande cadeaubonnen en de status bij Printumo, alleen op productie): {e.CRON_SECRET ? 'ingesteld' : 'niet ingesteld'}</li>
@@ -94,11 +97,11 @@ export default async function SystemPage() {
           </li>
         </ul>
       </div>
-      {e.warnings.length > 0 && (
-        <div className="blk mt-5">
+      {warnings.length > 0 && (
+        <div className="blk mt-5" data-testid="waarschuwingen">
           <h2 className="mb-2 text-lg">Waarschuwingen</h2>
           <ul className="m-0">
-            {e.warnings.map((w) => (
+            {warnings.map((w) => (
               <li key={w}>{w}</li>
             ))}
           </ul>

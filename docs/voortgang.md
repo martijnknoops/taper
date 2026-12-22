@@ -678,3 +678,28 @@ Opdracht `docs/opdrachten/printumo-vervolg-2026-12-22.md`, zelfde branch `printu
 - `npx tsx scripts/printumo-check.ts` draaien en de uitkomst doorgeven; daarna een testbestelling op de preview.
 - Bij Printumo navragen of een ingelijste poster al in de lijst zit.
 - Voor een echte overstap: `docs/lancering.md`, "Overstap naar Printumo".
+
+## Printumo klaar voor productie – klaar (22 december 2026)
+
+Opdracht `docs/opdrachten/printumo-productie-2026-12-22.md`, zelfde branch `printumo/2026-12-22`, niet naar `main`. Er is niets besteld en geen
+sleutel gebruikt.
+
+**Klaar**
+- Productie gebruikt Printumo alleen met `PRINT_PARTNER=printumo` én `PRINTUMO_PRODUCTION=ja`, en zonder `PRINTUMO_SANDBOX`. Anders blijft het
+  Gelato, met een waarschuwing in Beheer → Systeem.
+- Een sandbox-order op productie wordt geweigerd; zonder sleutel of zonder `PRINT_MODE=live` kan je daar niet bevestigen.
+- Lopende Gelato-bestellingen blijven bij Gelato (status, bevestigen, webhook). Na terugschakelen blijven orders bij Printumo opvolgbaar.
+- Het beheer toont naar welke drukker een nog niet verstuurde bestelling gaat, en of het printbestand opnieuw gemaakt moet worden.
+- Waarschuwing als productie bij Gelato drukt met een verlieslatende prijs voor 50 × 70 ingelijst.
+- Draaiboek in `docs/lancering.md`, "Overstap naar Printumo". Geen migratie nodig.
+
+**Getest**
+- `npm test`: 537 groen. Typecheck en lint schoon.
+- Browsertests, volledige reeks: 360 groen, 35 overgeslagen (zoals voordien).
+
+**Niet getest**
+- De echte API en webhook van Printumo. De documentatie was opnieuw niet bereikbaar vanuit de container.
+
+**Open (Martijn)**
+- De namen van de webhook-events opzoeken op https://printumo.com/api-docs, en of een sandbox-sleutel een herkenbaar voorvoegsel heeft.
+- De test op de preview, en daarna het draaiboek.

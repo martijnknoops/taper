@@ -7,7 +7,8 @@ export const dynamic = 'force-dynamic';
 
 /**
  * Daily task (vercel.json): fetches the status of the open orders at Printumo, because Printumo tries a webhook only once.
- * Vercel runs scheduled tasks only on production, where Printumo is off for now (lib/env.ts): then this does nothing.
+ * Vercel runs scheduled tasks only on production. Without a Printumo key this does nothing. After switching back to Gelato it
+ * keeps following the orders that are still at Printumo.
  * Same CRON_SECRET and rules as app/api/cron/cadeaubonnen. Running twice is harmless.
  * Docs: https://vercel.com/docs/cron-jobs/manage-cron-jobs
  */

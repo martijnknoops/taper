@@ -57,12 +57,14 @@ const schema = z.object({
   EMAIL_REPLY_TO: z.preprocess(emptyToUndefined, z.string().default('info@taper.be')),
 
   PRINT_MODE: z.preprocess(emptyToUndefined, z.enum(['mock', 'draft', 'live']).default('mock')),
-  /** Which printer: gelato (default) or printumo (test on the preview only). An unknown value never stops the site. */
+  /** Which printer: gelato (default) or printumo. On production printumo also needs PRINTUMO_PRODUCTION=ja. An unknown value never stops the site. */
   PRINT_PARTNER: z.preprocess((v) => (typeof v === 'string' ? emptyToUndefined(v.trim().toLowerCase()) : v), z.enum(['gelato', 'printumo']).catch('gelato').default('gelato')),
-  /** Only a SANDBOX key: with an ordinary key every order at Printumo is real. */
+  /** Outside production only a SANDBOX key: with an ordinary key every order at Printumo is real. */
   PRINTUMO_API_KEY: z.preprocess((v) => (typeof v === 'string' ? emptyToUndefined(v.trim()) : v), z.string().optional()),
-  /** Martijn confirms that PRINTUMO_API_KEY is a sandbox key; only the exact value "true" counts. */
+  /** Martijn confirms that PRINTUMO_API_KEY is a sandbox key; only the exact value "true" counts. Must be empty on production. */
   PRINTUMO_SANDBOX: optionalString,
+  /** The lock on production: only the exact value "ja", together with PRINT_PARTNER=printumo, sends new orders to Printumo. */
+  PRINTUMO_PRODUCTION: optionalString,
   GELATO_API_KEY: optionalString,
   GELATO_WEBHOOK_SECRET: optionalString,
   PRINT_BLEED_MM: z.preprocess(emptyToUndefined, z.coerce.number().min(0).max(10).default(4)),
@@ -125,7 +127,7 @@ export interface Env extends RawEnv {
     /** Google Tag Manager: only `live` with TRACKING_MODE=live AND a valid NEXT_PUBLIC_GTM_ID. */
     tracking: 'off' | 'live';
   };
-  /** The printer new orders go to. Always gelato on Vercel production. `modes.print` is the mode of this printer. */
+  /** The printer new orders go to. On Vercel production gelato, unless it is unlocked for printumo. `modes.print` is the mode of this printer. */
   printPartner: PrintPartner;
   /** Effective mode per printer: an existing order keeps talking to the printer it was sent to. */
   printModes: Record<PrintPartner, PrintMode>;
@@ -170,23 +172,30 @@ export function parseEnv(input: Record<string, string | undefined>): Env {
   const email: EmailMode = raw.EMAIL_MODE === 'live' && raw.RESEND_API_KEY ? 'live' : 'mock';
   if (raw.EMAIL_MODE === 'live' && !raw.RESEND_API_KEY) warnings.push('EMAIL_MODE=live maar RESEND_API_KEY ontbreekt: mails naar de outbox.');
 
-  // Printer (22 December 2026). Printumo is a test on the preview: production always prints at Gelato.
+  // Printer (22 December 2026). On production Printumo needs two variables, so one mistake never switches the live shop.
   const production = raw.VERCEL_ENV === 'production';
-  const printPartner: PrintPartner = production ? 'gelato' : raw.PRINT_PARTNER;
-  if (production && raw.PRINT_PARTNER !== 'gelato') warnings.push('PRINT_PARTNER=printumo wordt genegeerd op productie: de drukker blijft Gelato.');
+  const unlocked = raw.PRINTUMO_PRODUCTION === 'ja';
+  const sandboxOnProduction = production && !!raw.PRINTUMO_SANDBOX;
+  const printPartner: PrintPartner = production && (!unlocked || sandboxOnProduction) ? 'gelato' : raw.PRINT_PARTNER;
+  if (production && raw.PRINT_PARTNER === 'printumo' && !unlocked)
+    warnings.push('PRINT_PARTNER=printumo maar PRINTUMO_PRODUCTION is niet exact "ja": de drukker op productie blijft Gelato.');
+  if (sandboxOnProduction && (unlocked || raw.PRINT_PARTNER === 'printumo'))
+    warnings.push('PRINTUMO_SANDBOX staat ingevuld op productie: Printumo wordt geweigerd en de drukker blijft Gelato. Maak PRINTUMO_SANDBOX leeg.');
   if (input.PRINT_PARTNER?.trim() && !['gelato', 'printumo'].includes(input.PRINT_PARTNER.trim().toLowerCase()))
     warnings.push('PRINT_PARTNER is niet gelato of printumo: de drukker is Gelato.');
   const sandboxConfirmed = raw.PRINTUMO_SANDBOX?.trim() === 'true';
-  // Printumo: draft and live do the same (it has no drafts, an order is placed on the confirm button), both only with a
-  // confirmed sandbox key and never on production.
+  // Printumo has no drafts: an order is placed on the confirm button. Outside production only with a confirmed sandbox key.
+  // On production this mode does not depend on PRINTUMO_PRODUCTION: after switching back to Gelato, orders already at
+  // Printumo must stay traceable. Placing an order is guarded separately (printumoBlocked in lib/integrations/print).
   const printModes: Env['printModes'] = {
     gelato: raw.PRINT_MODE !== 'mock' && raw.GELATO_API_KEY ? raw.PRINT_MODE : 'mock',
-    printumo: raw.PRINT_MODE !== 'mock' && raw.PRINTUMO_API_KEY && sandboxConfirmed && !production ? raw.PRINT_MODE : 'mock',
+    printumo: raw.PRINT_MODE !== 'mock' && raw.PRINTUMO_API_KEY && (production ? !sandboxOnProduction : sandboxConfirmed) ? raw.PRINT_MODE : 'mock',
   };
   const print = printModes[printPartner];
   if (printPartner === 'printumo') {
     if (raw.PRINT_MODE !== 'mock' && !raw.PRINTUMO_API_KEY) warnings.push(`PRINT_MODE=${raw.PRINT_MODE} maar PRINTUMO_API_KEY ontbreekt: dry-run.`);
-    if (raw.PRINT_MODE !== 'mock' && raw.PRINTUMO_API_KEY && !sandboxConfirmed)
+    if (production && raw.PRINT_MODE !== 'live') warnings.push(`Productie met Printumo maar PRINT_MODE=${raw.PRINT_MODE}: bestellingen kunnen niet bevestigd worden.`);
+    if (!production && raw.PRINT_MODE !== 'mock' && raw.PRINTUMO_API_KEY && !sandboxConfirmed)
       warnings.push('PRINTUMO_SANDBOX=true ontbreekt: dry-run. Zet dit alleen als PRINTUMO_API_KEY een sandbox-sleutel is.');
   } else if (raw.PRINT_MODE !== 'mock' && !raw.GELATO_API_KEY) warnings.push(`PRINT_MODE=${raw.PRINT_MODE} maar GELATO_API_KEY ontbreekt: dry-run.`);
 

@@ -7,7 +7,7 @@ import { etalageNotFound, isEtalage } from '@/lib/site-mode';
 /**
  * Printumo webhook (order status updates).
  * Security: `X-Printumo-Signature` is the HMAC-SHA256 of the RAW body with the API key as key, in hex. Anything else is a
- * 401, also when Printumo is not connected here (no key, no sandbox confirmation, or production).
+ * 401, also when Printumo is not connected here (no key, or a wrong sandbox setting: lib/env.ts).
  * We never trust the payload: it only tells us WHICH order to check, the status is fetched from the API. Printumo tries
  * once, so the daily task (app/api/cron/printumo) covers what is missed.
  * Source: https://printumo.com/api-docs, as summarised on 22 December 2026 in

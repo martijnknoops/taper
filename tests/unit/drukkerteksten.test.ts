@@ -30,7 +30,7 @@ const PRINTUMO_PAPER = '230 g/m² mat fine-art papier';
 describe('teksten per drukker', () => {
   it.each([
     ['niets ingesteld', {}],
-    ['productie, ook met PRINT_PARTNER=printumo', { PRINT_PARTNER: 'printumo', VERCEL_ENV: 'production' }],
+    ['productie met alleen PRINT_PARTNER=printumo', { PRINT_PARTNER: 'printumo', VERCEL_ENV: 'production' }],
   ])('Gelato: %s', (_name, vars) => {
     use(vars);
     for (const [where, t] of Object.entries(everywhere())) {
@@ -43,8 +43,11 @@ describe('teksten per drukker', () => {
     expect(privacy()).not.toContain('Printumo');
   });
 
-  it('Printumo: eigen papier en naam, zonder beloften die we niet kunnen nakijken', () => {
-    use({ PRINT_PARTNER: 'printumo' });
+  it.each([
+    ['preview', { PRINT_PARTNER: 'printumo' }],
+    ['productie, opengezet', { PRINT_PARTNER: 'printumo', PRINTUMO_PRODUCTION: 'ja', VERCEL_ENV: 'production' }],
+  ])('Printumo (%s): eigen papier en naam, zonder beloften die we niet kunnen nakijken', (_name, vars) => {
+    use(vars);
     for (const [where, t] of Object.entries(everywhere())) {
       expect(t, where).toContain(PRINTUMO_PAPER);
       expect(t, where).not.toMatch(/200 g|gelato|zijdeglans|leverperiode/i);

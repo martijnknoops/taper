@@ -3,7 +3,7 @@ import { env, type PrintPartner } from '@/lib/env';
 /**
  * THE ONLY PLACE with what the site says about a printer: name, paper, frame and print file. /formaten, the FAQ, the short
  * facts, the structured data and the privacy page read it, always for the printer that is active on this deployment
- * (production: Gelato). Server only: client components get what they need as a prop.
+ * (lib/env.ts). Server only: client components get what they need as a prop.
  *
  * Printumo, only what its own pages say (read on 22 December 2026 through a search engine, printumo.com is not reachable
  * from this container): 230 gsm matte fine art paper in Europe, wooden frames with plexiglass made in Italy, and clips on

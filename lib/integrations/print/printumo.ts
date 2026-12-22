@@ -3,12 +3,13 @@ import { buildPrintumoOrderBody, PRINTUMO_BASE_URL, PRINTUMO_SANDBOX_PREFIX, pri
 import type { PrintCall, PrintProvider } from './types';
 
 /**
- * Printumo API v1 over HTTPS with header Authorization: Bearer. Test only, never in production (lib/env.ts).
+ * Printumo API v1 over HTTPS with header Authorization: Bearer.
  * Docs: https://printumo.com/api-docs (see printumo-body.ts)
  *
  * Printumo has NO drafts: with an ordinary key every order is real and is paid automatically when auto-pay is on. The
- * documentation we have names no way to ask whether a key is a sandbox key, so PRINTUMO_SANDBOX=true is required
- * (lib/env.ts) and an order id that does not start with `sandbox-` is reported as an error.
+ * documentation we have names no way to ask whether a key is a sandbox key, so the order id is the check afterwards:
+ * - outside production PRINTUMO_SANDBOX=true is required (lib/env.ts) and an id without `sandbox-` is an alarm;
+ * - on production an id with `sandbox-` is refused: nothing is printed, so the key is the wrong one.
  * Rules (CLAUDE.md): never retry automatically. A time-out or 5xx is `uncertain`.
  */
 const TIMEOUT_MS = 20_000;
@@ -18,8 +19,9 @@ const isObject = (v: unknown): v is Json => typeof v === 'object' && v !== null 
 const idOf = (v: unknown): string | null => (typeof v === 'string' && v ? v : typeof v === 'number' ? String(v) : null);
 
 const NO_CONFIRM = 'Printumo kent geen conceptorders: er is niets om te bevestigen.';
+const SANDBOX_ON_PRODUCTION = 'PRINTUMO_API_KEY op productie is een sandbox-sleutel';
 
-export function createPrintumoPrint(apiKey: string, mode: 'draft' | 'live' = 'draft'): PrintProvider {
+export function createPrintumoPrint(apiKey: string, mode: 'draft' | 'live' = 'draft', production = false): PrintProvider {
   /** Some network errors quote the header they choke on, so the key is removed from everything we keep. */
   const redact = (s: string) => s.replaceAll(apiKey, '***');
 
@@ -74,7 +76,11 @@ export function createPrintumoPrint(apiKey: string, mode: 'draft' | 'live' = 'dr
       const externalId = idOf(r.data?.api_image_order_id);
       // Accepted, but without an id: never offer to send it again as if nothing happened.
       if (!externalId) return { ...strip(r), ok: false, status: 'onzeker', error: 'Printumo aanvaardde de order maar gaf geen order-id', uncertain: true };
-      if (!externalId.startsWith(PRINTUMO_SANDBOX_PREFIX))
+      const sandbox = externalId.startsWith(PRINTUMO_SANDBOX_PREFIX);
+      // Certain, not uncertain: a sandbox order is never printed. Without externalId, so it never counts as sent.
+      if (production && sandbox)
+        return { ...strip(r), ok: false, status: 'geweigerd', error: `${SANDBOX_ON_PRODUCTION} (order ${externalId}). Er wordt niets gedrukt. Zet de productiesleutel in Vercel, deploy opnieuw en bevestig daarna nog eens`, uncertain: false };
+      if (!production && !sandbox)
         return {
           ...strip(r),
           ok: false,
@@ -89,6 +95,8 @@ export function createPrintumoPrint(apiKey: string, mode: 'draft' | 'live' = 'dr
       throw new Error(NO_CONFIRM);
     },
     async getStatus(externalId) {
+      if (production && externalId.startsWith(PRINTUMO_SANDBOX_PREFIX))
+        return { ok: false, request: null, response: null, externalId, status: 'geweigerd', trackingUrl: null, error: `Order ${externalId} is een sandbox-order: die telt niet op productie`, uncertain: false };
       const image = await call('GET', `/api_image_orders/${encodeURIComponent(externalId)}`);
       if (!image.ok) return strip(image);
       const imageStatus = typeof image.data?.status === 'string' ? image.data.status : 'onbekend';

@@ -21,8 +21,24 @@ export function printProvider(): PrintProvider {
 export function printProviderFor(partner: PrintPartner): PrintProvider {
   const e = env();
   const mode = e.printModes[partner];
-  if (partner === 'printumo') return mode !== 'mock' && e.PRINTUMO_API_KEY ? createPrintumoPrint(e.PRINTUMO_API_KEY, mode) : mockPrintumoProvider;
+  if (partner === 'printumo') return mode !== 'mock' && e.PRINTUMO_API_KEY ? createPrintumoPrint(e.PRINTUMO_API_KEY, mode, isProduction()) : mockPrintumoProvider;
   return mode !== 'mock' && e.GELATO_API_KEY ? createGelatoPrint(e.GELATO_API_KEY, mode) : mockPrintProvider;
+}
+
+const isProduction = () => env().platform.vercelEnv === 'production';
+
+/** Gelato gets a vector PDF with bleed; Printumo only accepts images and crops itself, so a PNG without bleed. */
+export const PRINT_FILE_TYPE = { gelato: 'pdf', printumo: 'png' } as const satisfies Record<PrintPartner, string>;
+
+/**
+ * Why no order may be placed at Printumo now, or null. On production a dry-run is refused as well: it would mark a really
+ * paid order as "in productie" while nothing is printed.
+ */
+export function printumoBlocked(): string | null {
+  const e = env();
+  if (e.printPartner !== 'printumo') return 'Printumo is nu niet de actieve drukker. Zet de status terug op "Printbestand klaar" om bij Gelato te drukken.';
+  if (isProduction() && e.modes.print !== 'live') return 'Bevestigen kan op productie alleen met PRINT_MODE=live en een Printumo-sleutel. Kijk bij Beheer → Systeem.';
+  return null;
 }
 
 /** print_jobs.partner is free text in the database. */
