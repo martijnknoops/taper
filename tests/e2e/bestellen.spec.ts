@@ -72,7 +72,7 @@ test('betaald: bedankpagina toont betaald uit de database en er komt één beves
   // No gift message in the mail until the thank-you card exists (lib/gift-note.ts).
   expect(mail.text.replace(/\s+/g, ' ')).not.toMatch(/boodschap op het kaartje/i);
   expect(mail.html).not.toMatch(/boodschap op het kaartje/i);
-  expect(mail.html).toMatch(/€(\u00a0|&nbsp;| )89/);
+  expect(mail.html).toMatch(/€(\u00a0|&nbsp;| )69/);
   await waitForMail((m) => m.type === 'intern_nieuwe_bestelling' && m.subject === mail.subject.replace('Bedankt voor je bestelling', 'Nieuwe betaalde bestelling'));
 });
 

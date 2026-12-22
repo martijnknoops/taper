@@ -192,7 +192,8 @@ describe('Gelato live-client', () => {
     const order = await paidOrder();
     await generatePrintFile(order.id, 'test');
     vi.resetModules();
-    vi.doMock('@/lib/integrations/print', () => ({
+    vi.doMock('@/lib/integrations/print', async (original) => ({
+      ...(await original<typeof import('@/lib/integrations/print')>()),
       printProvider: () => ({
         partner: 'gelato',
         mode: 'draft',

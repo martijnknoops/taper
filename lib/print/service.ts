@@ -4,8 +4,8 @@ import { getDb } from '@/db/client';
 import { orderItems, orders, payments, printJobs, type Order } from '@/db/schema';
 import { env } from '@/lib/env';
 import { heldByOrder } from '@/lib/gift-cards/ledger';
-import { printProvider, type PrintCall, type PrintOrderInput } from '@/lib/integrations/print';
-import { mapGelatoStatus, quoteMethods } from '@/lib/integrations/print/gelato-body';
+import { asPartner, mapPrinterStatus, PARTNER_NAMES, printProvider, printProviderFor, shipmentMethods, type PrintCall, type PrintOrderInput, type PrintProvider } from '@/lib/integrations/print';
+import { mapGelatoStatus } from '@/lib/integrations/print/gelato-body';
 import { productKey, productUid } from '@/lib/integrations/print/products';
 import { storage } from '@/lib/integrations/storage';
 import { sendInternalPrinterError } from '@/lib/orders/notifications';
@@ -13,6 +13,7 @@ import { logEvent } from '@/lib/orders/service';
 import { canTransition, isPaidStatus, type Actor, type OrderStatus } from '@/lib/orders/status';
 import { transition } from '@/lib/orders/transition';
 import { renderPosterPdf } from './pdf';
+import { renderPosterPng } from './png';
 import { orientationOf } from '@/lib/poster/types';
 
 /**
@@ -65,12 +66,26 @@ async function load(orderId: string) {
 
 // ---------- print file ----------
 
+/** Gelato gets a vector PDF with bleed; Printumo only accepts images and crops itself, so a PNG without bleed. */
+const FILE_TYPE = { gelato: 'pdf', printumo: 'png' } as const;
+
+async function renderFor(partner: PrintProvider['partner'], item: Awaited<ReturnType<typeof load>>['item'], title: string) {
+  if (partner === 'printumo') {
+    const { bytes, widthPx, heightPx } = await renderPosterPng(item.posterConfig, item.format, title);
+    return { bytes, contentType: 'image/png', size: { bleedMm: 0, widthPx, heightPx } };
+  }
+  const bleedMm = env().PRINT_BLEED_MM;
+  const { bytes, widthPt, heightPt } = await renderPosterPdf(item.posterConfig, item.format, bleedMm, title);
+  return { bytes, contentType: 'application/pdf', size: { bleedMm, widthPt, heightPt } };
+}
+
 export async function generatePrintFile(orderId: string, actorLabel: string, actor: Actor = 'system'): Promise<{ key: string; bytes: number }> {
   const { order, item } = await load(orderId);
   await assertPrintable(order);
-  const pdf = await renderPosterPdf(item.posterConfig, item.format, env().PRINT_BLEED_MM, `Taper ${order.number}`);
-  const key = `bestellingen/${order.number}/poster-${Date.now()}.pdf`;
-  await storage().put(key, pdf.bytes, 'application/pdf');
+  const partner = printProvider().partner;
+  const file = await renderFor(partner, item, `Taper ${order.number}`);
+  const key = `bestellingen/${order.number}/poster-${Date.now()}.${FILE_TYPE[partner]}`;
+  await storage().put(key, file.bytes, file.contentType);
   const db = await getDb();
   await db.update(orders).set({ printFileKey: key, printFileCreatedAt: new Date(), updatedAt: new Date() }).where(eq(orders.id, orderId));
   await logEvent(db, {
@@ -78,24 +93,24 @@ export async function generatePrintFile(orderId: string, actorLabel: string, act
     type: 'printbestand',
     actor: actorLabel,
     reason: 'Printbestand gemaakt',
-    data: { key, bytes: pdf.bytes.length, format: item.format, bleedMm: env().PRINT_BLEED_MM, widthPt: pdf.widthPt, heightPt: pdf.heightPt },
+    data: { key, bytes: file.bytes.length, format: item.format, ...file.size },
   });
   if (order.status === 'betaald' && canTransition('betaald', 'printbestand_klaar', actor))
     await transition(orderId, 'printbestand_klaar', actor, { actorLabel, expectFrom: ['betaald'] });
-  return { key, bytes: pdf.bytes.length };
+  return { key, bytes: file.bytes.length };
 }
 
 // ---------- printer calls ----------
 
-async function logCall(orderId: string, action: string, call: PrintCall) {
+async function logCall(provider: PrintProvider, orderId: string, action: string, call: PrintCall) {
   const db = await getDb();
   const [row] = await db
     .insert(printJobs)
     .values({
       orderId,
-      partner: 'gelato',
+      partner: provider.partner,
       action,
-      mode: printProvider().mode,
+      mode: provider.mode,
       externalId: call.externalId,
       status: call.ok ? call.status : `fout: ${call.status}`,
       trackingUrl: call.trackingUrl,
@@ -115,8 +130,11 @@ async function handleFailure(order: Order, action: string, call: PrintCall, jobI
   await sendInternalPrinterError(order, `${action}: ${call.error ?? 'onbekende fout'}`, jobId);
 }
 
-async function buildInput(order: Order, item: Awaited<ReturnType<typeof load>>['item']): Promise<PrintOrderInput> {
+async function buildInput(partner: PrintProvider['partner'], order: Order, item: Awaited<ReturnType<typeof load>>['item']): Promise<PrintOrderInput> {
   if (!order.printFileKey) throw new PrintFlowError('Maak eerst het printbestand.');
+  // The file may date from before a switch of printer.
+  if (!order.printFileKey.endsWith(`.${FILE_TYPE[partner]}`))
+    throw new PrintFlowError(`Het printbestand is niet voor ${PARTNER_NAMES[partner]} gemaakt (nodig: ${FILE_TYPE[partner].toUpperCase()}). Klik eerst op "Printbestand opnieuw maken".`);
   const key = productKey(item.format, item.paper, item.frame, orientationOf(item.posterConfig));
   return {
     orderNumber: order.number,
@@ -128,16 +146,16 @@ async function buildInput(order: Order, item: Awaited<ReturnType<typeof load>>['
   };
 }
 
-/** Quote, then a DRAFT order (orderType "draft"). Never a real order. */
+/** Quote, then a DRAFT order (Gelato: orderType "draft"; Printumo: a sandbox order, it has no drafts). Never a real order. */
 export async function createDraftOrder(orderId: string, actorLabel: string, actor: Actor = 'system'): Promise<{ ok: boolean; message: string }> {
   const { order, item } = await load(orderId);
   await assertPrintable(order);
   if (order.status !== 'printbestand_klaar') throw new PrintFlowError(`Een conceptorder kan alleen vanuit "printbestand klaar" (nu: ${order.status}).`);
   const provider = printProvider();
-  const input = await buildInput(order, item);
+  const input = await buildInput(provider.partner, order, item);
 
   const quote = await provider.quote(input);
-  const quoteJob = await logCall(orderId, 'quote', quote);
+  const quoteJob = await logCall(provider, orderId, 'quote', quote);
   if (!quote.ok) {
     await handleFailure(order, 'offerte', quote, quoteJob.id, actorLabel);
     return { ok: false, message: `Offerte mislukt: ${quote.error}` };
@@ -146,24 +164,27 @@ export async function createDraftOrder(orderId: string, actorLabel: string, acto
   // The method the customer saw the delivery period for, as long as Gelato still offers it. Otherwise we leave it out and
   // Gelato takes the cheapest one, the same rule as cheapestMethod().
   const promised = order.deliveryEstimate?.shipmentMethodUid;
-  const shipmentMethodUid = quoteMethods(quote.response).some((m) => m.uid === promised) ? promised : null;
+  const shipmentMethodUid = shipmentMethods(provider.partner, quote.response).some((m) => m.uid === promised) ? promised : null;
   const draft = await provider.createDraft({ ...input, shipmentMethodUid });
-  const job = await logCall(orderId, 'draft', draft);
+  const job = await logCall(provider, orderId, 'draft', draft);
   if (!draft.ok || !draft.externalId) {
     await handleFailure(order, 'conceptorder', { ...draft, error: draft.error ?? 'geen order-id ontvangen' }, job.id, actorLabel);
     return { ok: false, message: `Conceptorder mislukt: ${draft.error ?? 'geen order-id ontvangen'}` };
   }
+  const kind = provider.partner === 'printumo' ? 'Sandbox-order bij Printumo' : 'Conceptorder';
+  const warnings = draft.warnings?.length ? ` Waarschuwing van de drukker: ${draft.warnings.join('; ')}` : '';
   await transition(orderId, 'bij_drukker_concept', 'print', {
     actorLabel,
-    reason: provider.mode === 'mock' ? 'Dry-run: conceptorder niet echt verstuurd' : `Conceptorder ${draft.externalId}`,
-    data: { externalId: draft.externalId, mode: provider.mode },
+    reason: provider.mode === 'mock' ? 'Dry-run: conceptorder niet echt verstuurd' : `${kind} ${draft.externalId}.${warnings}`.replace(/\.$/, ''),
+    data: { externalId: draft.externalId, mode: provider.mode, partner: provider.partner, ...(warnings ? { warnings: draft.warnings } : {}) },
     expectFrom: ['printbestand_klaar'],
   });
   void actor;
-  return { ok: true, message: provider.mode === 'mock' ? 'Dry-run: het volledige verzoek staat hieronder, er is niets verstuurd.' : `Conceptorder ${draft.externalId} aangemaakt.` };
+  return { ok: true, message: provider.mode === 'mock' ? 'Dry-run: het volledige verzoek staat hieronder, er is niets verstuurd.' : `${kind} ${draft.externalId} aangemaakt.${warnings}` };
 }
 
-async function latestExternalId(orderId: string): Promise<string | null> {
+/** The order at the printer, and the printer it was sent to: not necessarily the one that is active now. */
+async function latestDraft(orderId: string) {
   const db = await getDb();
   const [job] = await db
     .select()
@@ -171,20 +192,22 @@ async function latestExternalId(orderId: string): Promise<string | null> {
     .where(and(eq(printJobs.orderId, orderId), eq(printJobs.action, 'draft'), isNotNull(printJobs.externalId)))
     .orderBy(desc(printJobs.createdAt))
     .limit(1);
-  return job?.externalId ?? null;
+  return job ? { externalId: job.externalId!, mode: job.mode, provider: printProviderFor(asPartner(job.partner)) } : null;
 }
 
 /** Turns the draft into a real (paid) order at the printer. Only via the admin button, only with PRINT_MODE=live. */
 export async function confirmDraftOrder(orderId: string, actorLabel: string): Promise<{ ok: boolean; message: string }> {
   const { order } = await load(orderId);
   await assertPrintable(order);
-  const provider = printProvider();
+  const draft = await latestDraft(orderId);
+  const provider = draft?.provider ?? printProvider();
+  if (provider.partner === 'printumo') throw new PrintFlowError('Printumo kent geen conceptorders: er is niets om te bevestigen.');
   if (provider.mode !== 'live' || env().modes.print !== 'live') throw new PrintFlowError('Bevestigen kan alleen met PRINT_MODE=live en een Gelato-sleutel.');
   if (order.status !== 'bij_drukker_concept') throw new PrintFlowError('Er is geen conceptorder om te bevestigen.');
-  const externalId = await latestExternalId(orderId);
-  if (!externalId) throw new PrintFlowError('Geen order-id van de drukker gevonden.');
+  if (!draft) throw new PrintFlowError('Geen order-id van de drukker gevonden.');
+  const { externalId } = draft;
   const call = await provider.confirmDraft(externalId);
-  const job = await logCall(orderId, 'confirm', call);
+  const job = await logCall(provider, orderId, 'confirm', call);
   if (!call.ok) {
     await handleFailure(order, 'bevestigen', call, job.id, actorLabel);
     return { ok: false, message: `Bevestigen mislukt: ${call.error}` };
@@ -197,15 +220,19 @@ export async function confirmDraftOrder(orderId: string, actorLabel: string): Pr
 export async function refreshPrintStatus(orderId: string, actorLabel: string): Promise<{ ok: boolean; message: string }> {
   const { order } = await load(orderId);
   await assertPrintable(order);
-  const externalId = await latestExternalId(orderId);
-  if (!externalId) return { ok: false, message: 'Er is nog geen order bij de drukker.' };
-  const call = await printProvider().getStatus(externalId);
-  const job = await logCall(orderId, 'status', call);
+  const draft = await latestDraft(orderId);
+  if (!draft) return { ok: false, message: 'Er is nog geen order bij de drukker.' };
+  const { provider, externalId } = draft;
+  // A really sent order may not get an invented status because the key or PRINT_MODE is gone.
+  if (draft.mode !== 'mock' && provider.mode === 'mock')
+    return { ok: false, message: `Deze order staat bij ${PARTNER_NAMES[provider.partner]}, maar die koppeling is nu niet actief. Kijk bij Beheer → Systeem.` };
+  const call = await provider.getStatus(externalId);
+  const job = await logCall(provider, orderId, 'status', call);
   if (!call.ok) {
     await logEvent(await getDb(), { orderId, type: 'drukker', actor: actorLabel, reason: `Status ophalen mislukt: ${call.error}`, data: { jobId: job.id } });
     return { ok: false, message: `Status ophalen mislukt: ${call.error}` };
   }
-  return applyPrinterStatus(order, mapGelatoStatus(call.status), call.trackingUrl, actorLabel, call.status);
+  return applyPrinterStatus(order, mapPrinterStatus(provider.partner, call.status), call.trackingUrl, actorLabel, call.status);
 }
 
 async function applyPrinterStatus(order: Order, target: OrderStatus | null, trackingUrl: string | null, actorLabel: string, raw: string) {
@@ -251,8 +278,11 @@ export async function simulatePrinterStatus(orderId: string, raw: 'in_production
   if (printProvider().mode !== 'mock') throw new PrintFlowError('Simuleren kan alleen in nepmodus.');
   const { order } = await load(orderId);
   await assertPrintable(order);
+  const draft = await latestDraft(orderId);
+  const provider = draft?.provider ?? printProvider();
+  if (provider.mode !== 'mock' || (draft && draft.mode !== 'mock')) throw new PrintFlowError('Simuleren kan niet: deze order is echt naar de drukker gestuurd.');
   const trackingUrl = raw === 'shipped' || raw === 'delivered' ? `https://example.test/track/${order.number}` : null;
-  await logCall(orderId, 'status', {
+  await logCall(provider, orderId, 'status', {
     ok: true,
     request: { simulatie: true },
     response: { simulatie: true, fulfillmentStatus: raw, trackingUrl },

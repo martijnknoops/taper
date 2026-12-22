@@ -221,11 +221,11 @@ test('de bon blijft van toepassing bij een poster met lijst', async ({ page }) =
   const { code } = await buy(page, '20');
   await toCheckout(page);
   await apply(page, code);
-  await expect(total(page)).toHaveText('€ 25');
+  await expect(total(page)).toHaveText('€ 19');
   await page.getByRole('link', { name: /Terug naar je ontwerp/ }).click();
   await page.getByTestId('bestand').setInputFiles('tests/fixtures/loop-10k.gpx');
   await page.getByRole('group', { name: 'Lijst' }).getByRole('button', { name: 'Zwart hout' }).click();
   await page.getByRole('button', { name: 'Bestellen' }).click();
   await expect(page.getByTestId('korting')).toContainText(code);
-  await expect(total(page)).toHaveText('€ 69');
+  await expect(total(page)).toHaveText('€ 49');
 });

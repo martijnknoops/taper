@@ -1,4 +1,5 @@
 import type { Address } from '@/db/schema';
+import type { PrintPartner } from '@/lib/env';
 
 export interface PrintItem {
   itemReferenceId: string;
@@ -29,16 +30,18 @@ export interface PrintCall {
   request: unknown;
   response: unknown;
   externalId: string | null;
-  /** Provider status in our words (see mapGelatoStatus). */
+  /** Provider status in our words (see mapPrinterStatus). */
   status: string;
   trackingUrl: string | null;
   error: string | null;
   /** true when we don't know whether the provider received it (time-out, network error, 5xx). */
   uncertain: boolean;
+  /** Remarks of the printer on an accepted order (Printumo). */
+  warnings?: string[];
 }
 
 export interface PrintProvider {
-  readonly partner: 'gelato';
+  readonly partner: PrintPartner;
   readonly mode: 'mock' | 'draft' | 'live';
   /** Price and delivery time only; never creates an order. */
   quote(input: QuoteInput, timeoutMs?: number): Promise<PrintCall>;

@@ -223,6 +223,30 @@ Eerst migratie `0007_fase18_cadeaubonnen` uitvoeren (stap 3) en in Beheer → In
 - [ ] Beheer → Cadeaubonnen: mail opnieuw sturen, adres van de ontvanger wijzigen, saldo corrigeren met reden, bon uitschakelen.
 - [ ] `/contact`: een bericht per onderwerp. Mail naar Taper, kopie naar de afzender, en zichtbaar in Beheer → Contactaanvragen.
 
+## Printumo testen op de preview (22 december 2026)
+
+Alleen een test. De live winkel blijft op Gelato: op productie wordt `PRINT_PARTNER=printumo` genegeerd.
+
+1. Printumo → Stores → API → API Keys: sleutel maken met **Sandbox mode** aangevinkt.
+2. Vercel → Environment Variables, alleen **Preview**, liefst alleen voor de branch `printumo/2026-12-22`:
+   `PRINT_PARTNER=printumo`, `PRINT_MODE=draft`, `PRINTUMO_API_KEY=<sandbox-sleutel>` (**geheim**) en `PRINTUMO_SANDBOX=true`.
+   Met die laatste bevestig jij dat het een sandbox-sleutel is; zonder blijft het een dry-run. Opnieuw deployen.
+3. Beheer → Systeem: "Drukker (Printumo)" staat op `draft` en er zijn geen waarschuwingen.
+4. **Let op:** na een geslaagde (test)betaling gaat de order vanzelf naar Printumo, zoals het concept bij Gelato. Bestel in mat, met en
+   zonder lijst. Zijdeglans wordt geweigerd ("Printumo heeft geen zijdeglans").
+5. In de bestelling: PNG nakijken, order-id begint met `sandbox-`, "Status ophalen bij drukker". Kijk bij "Aanroepen" of het antwoord van
+   de statusaanvraag een echte status bevat (het adres en de veldnaam daarvan zijn een aanname, zie `docs/beslissingen.md`).
+
+**Open als Printumo echt de drukker wordt:**
+
+- [ ] TODO Martijn: naturel hout is nu `framing_id` 14 (Oak Nature). Bevestigen.
+- [ ] TODO Martijn: zijdeglans bestaat niet bij Printumo. Weghalen uit de winkel, of niet overstappen?
+- [ ] Teksten aanpassen: privacybeleid (noemt Gelato), papier (nu 200 g/m²) en levertijd.
+- [ ] Webhook bouwen: `X-Printumo-Signature` is een HMAC-SHA256 over de ruwe body met de API-sleutel, in hex. Printumo probeert maar één
+      keer, dus daarnaast regelmatig zelf de status ophalen. De sandbox stuurt geen webhooks.
+- [ ] Echte orders toelaten (`PRINT_MODE=live`): Printumo kent geen concepten, dus de controle vóór het drukken moet dan in het beheer
+      gebeuren, vóór het versturen.
+
 ## Productiedatabase (eenmalig)
 
 Productie krijgt een eigen Supabase-project, los van de preview (beslist 21 december 2026). Zo raakt testen op de preview

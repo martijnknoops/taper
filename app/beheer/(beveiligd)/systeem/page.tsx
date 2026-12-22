@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { requireAdmin } from '@/lib/admin/auth';
 import { env } from '@/lib/env';
+import { PARTNER_NAMES } from '@/lib/integrations/print';
 import { recentPageViews } from '@/lib/analytics/service';
 import { bypassApplies, webhookUrl, redactUrl } from '@/lib/webhooks';
 import { databaseLabelText, describeDatabaseUrl, supabaseProjectRef } from '@/lib/db-label';
@@ -22,7 +23,7 @@ export default async function SystemPage() {
     ['Winkel', 'SHOP_MODE', e.modes.shop, true],
     ['Betalingen (Mollie)', 'PAYMENTS_MODE', e.modes.payments, !!e.MOLLIE_API_KEY],
     ['Mails (Resend)', 'EMAIL_MODE', e.modes.email, !!e.RESEND_API_KEY],
-    ['Drukker (Gelato)', 'PRINT_MODE', e.modes.print, !!e.GELATO_API_KEY],
+    [`Drukker (${PARTNER_NAMES[e.printPartner]})`, 'PRINT_MODE', e.modes.print, e.printPartner === 'printumo' ? !!e.PRINTUMO_API_KEY : !!e.GELATO_API_KEY],
     ['AI-verhaal (Claude)', 'AI_MODE', e.modes.ai, !!e.ANTHROPIC_API_KEY],
     ['Beheerlogin (Supabase)', '–', e.modes.auth, !!e.NEXT_PUBLIC_SUPABASE_ANON_KEY],
     ['Bestandsopslag (Supabase)', '–', e.modes.storage, !!e.SUPABASE_SERVICE_ROLE_KEY],
@@ -72,6 +73,10 @@ export default async function SystemPage() {
             Contactformulier:{' '}
             {e.CONTACT_EMAIL ??
               `terugval op interne meldingen (${e.ADMIN_NOTIFY_EMAIL ?? 'niet ingesteld: er gaat geen mail naar Taper'})`}
+          </li>
+          <li data-testid="drukker-actief">
+            Actieve drukker: {PARTNER_NAMES[e.printPartner]}
+            {e.printPartner === 'printumo' && ' (test, alleen op de preview; de live winkel gebruikt altijd Gelato)'}
           </li>
           <li>Nep-betaalpagina /dev/betaling: {e.mockCheckoutAllowed ? 'beschikbaar' : 'niet beschikbaar'}</li>
           <li>CRON_SECRET (dagelijkse taak voor geplande cadeaubonnen, alleen op productie): {e.CRON_SECRET ? 'ingesteld' : 'niet ingesteld'}</li>

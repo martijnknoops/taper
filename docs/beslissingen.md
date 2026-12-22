@@ -1149,3 +1149,44 @@ De melding wordt dan bv. "Je poster past niet: er staat te veel tekst op. Maak d
 "Raster, één kaartje per etappe": dan past alles." Het raster wordt alleen voorgesteld als het echt past (dezelfde berekening
 als de poster, `gridWouldFit` in `lib/poster/fit.ts`), alleen bij etappes in Zone 2 op één kaart, en de editor en de server
 geven dezelfde tekst. De regels van fase 17 blijven zoals ze waren. Alternatief: het minimum voor de kaart verlagen (niet gekozen).
+
+## Printumo als testdrukker op de preview (22 december 2026)
+
+**2026-12-22: De API-documentatie van Printumo is niet zelf gelezen.**
+`printumo.com` is vanuit de container niet bereikbaar (firewall) en een zoekmachine toont de API-pagina niet. Alles is gebouwd op de
+samenvatting in `docs/opdrachten/printumo-preview-2026-12-22.md`. Twee dingen staan daar niet in en zijn een aanname, na te kijken met de
+eerste sandbox-order: het adres van de order zelf (`GET /orders/{order_id}`) en de veldnaam van de status daarin (`status`). Klopt dat
+niet, dan zie je dat in het beheer bij "Aanroepen" en verandert er niets aan de bestelling. Alternatief: wachten tot de documentatie
+leesbaar is.
+
+**2026-12-22: `PRINTUMO_SANDBOX=true` is verplicht.**
+Bij Printumo is elke order met een gewone sleutel echt, en na een betaling verstuurt de winkel de order vanzelf. In wat we van de
+documentatie hebben, staat geen manier om vooraf na te gaan of een sleutel een sandbox-sleutel is. Daarom drie sloten: nooit op productie,
+nooit zonder `PRINTUMO_SANDBOX=true` (anders dry-run), en een order-id dat niet met `sandbox-` begint geeft "drukker onzeker" plus een
+interne mail. Dat laatste is een alarm achteraf: het houdt een echte order niet tegen. Alternatief: alleen op de sleutel vertrouwen; één
+kopieerfout kost dan geld.
+
+**2026-12-22: PNG met `@resvg/resvg-js`, niet met `sharp`.**
+`sharp` zoekt lettertypes via het systeem (fontconfig). Op Vercel staan onze lettertypes daar niet, en dan drukt hij stilletjes een ander
+lettertype. resvg krijgt rechtstreeks de bestanden uit `public/fonts` en gebruikt nooit systeemlettertypes. Nieuw pakket (licentie MPL-2.0),
+geen externe dienst. Gemeten op 50 × 70: ongeveer 1 seconde, ongeveer 1 MB, piek 0,5 GB geheugen; Vercel geeft standaard 2 GB en 300 seconden (https://vercel.com/docs/functions/limitations). Vergeleken met
+de PDF op alle formaten, staand en liggend, in drie lettertypes: gemiddeld hoogstens 0,4 % verschil, alleen randpixels en een paar
+pixels in de letterafstand (`npx tsx scripts/png-vergelijking.ts`, beelden in `docs/review/printumo/`, niet in Git).
+Alternatieven: `sharp` met een eigen fontconfig (breekbaar), of een browser op de server (zwaar).
+
+**2026-12-22: De link naar het printbestand gaat rechtstreeks naar Supabase.**
+De ondertekende link wijst naar Supabase Storage, niet naar de preview. De Vercel-login zit er dus niet tussen. Bij ongeveer 1 MB is 30
+seconden ruim genoeg. Met een echte download getest is dat nog niet.
+
+**2026-12-22: Een bestelling blijft bij de drukker waar ze naartoe ging.**
+Status ophalen en bevestigen volgen `print_jobs.partner`, niet `PRINT_PARTNER`. Is die koppeling uit, dan zegt het beheer dat in plaats van
+een verzonnen status te tonen; dat geldt nu ook voor Gelato, en simuleren kan niet meer op een order die echt verstuurd is. Een PDF van
+vóór een omschakeling gaat niet naar Printumo (en een PNG niet naar Gelato): eerst "Printbestand opnieuw maken".
+
+**2026-12-22: Verzendkost van Printumo alleen in de log.**
+`GET /shipping_profiles` wordt opgevraagd en het antwoord staat volledig bij "Aanroepen". De vorm van dat antwoord kennen we niet, dus de
+code leest er geen bedrag uit. De klant ziet de algemene levertermijn; bij het afrekenen wordt Printumo niet opgeroepen.
+
+**2026-12-22: Een onbekende waarde in `PRINT_PARTNER` stopt de site niet.**
+Een tikfout geeft Gelato en een waarschuwing. Bij de andere schakelaars geeft een foute waarde een fout; hier zou dat de live winkel
+kunnen platleggen.

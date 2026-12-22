@@ -12,5 +12,5 @@ export async function GET(req: Request, ctx: { params: Promise<{ key: string[] }
   if (!ok) return new Response('Link ongeldig of verlopen', { status: 403 });
   const data = await mockStorageProvider.get(key);
   if (!data) return new Response('Niet gevonden', { status: 404 });
-  return new Response(Buffer.from(data), { headers: { 'Content-Type': 'application/pdf', 'Cache-Control': 'private, no-store' } });
+  return new Response(Buffer.from(data), { headers: { 'Content-Type': key.endsWith('.png') ? 'image/png' : 'application/pdf', 'Cache-Control': 'private, no-store' } });
 }

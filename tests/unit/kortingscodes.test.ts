@@ -333,7 +333,7 @@ describe('Gelato: elke bestelling blijft een concept, ook als alles live staat',
       }
     };
     for (const d of ['app', 'lib', 'components', 'scripts']) walk(d);
-    expect(callers.sort()).toEqual(['app/beheer/actions.ts', 'lib/integrations/print/live.ts', 'lib/integrations/print/mock.ts', 'lib/integrations/print/types.ts', 'lib/print/service.ts']);
+    expect(callers.sort()).toEqual(['app/beheer/actions.ts', 'lib/integrations/print/live.ts', 'lib/integrations/print/mock.ts', 'lib/integrations/print/printumo.ts', 'lib/integrations/print/types.ts', 'lib/print/service.ts']);
   });
 });
 

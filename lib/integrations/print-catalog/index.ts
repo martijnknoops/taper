@@ -10,7 +10,7 @@ export type { AttributeFilters, RequestFailure, CatalogInfo, CatalogProduct, Cat
 /** Live only with a Gelato key and PRINT_MODE draft or live; otherwise example data (lib/env.ts: no key = mock). */
 export function catalogProvider(): CatalogProvider {
   const e = env();
-  if (e.modes.print !== 'mock' && e.GELATO_API_KEY) return createGelatoCatalog(e.GELATO_API_KEY);
+  if (e.printModes.gelato !== 'mock' && e.GELATO_API_KEY) return createGelatoCatalog(e.GELATO_API_KEY);
   return mockCatalogProvider;
 }
 

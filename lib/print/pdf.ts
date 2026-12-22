@@ -13,7 +13,7 @@ import { FORMATS, type Format } from '@/lib/pricing';
  * - Colours in sRGB: Gelato recommends sRGB for posters (support.gelato.com, "design requirements for PDF uploads").
  * Docs: https://pdfkit.org/docs/text.html#fonts , https://github.com/alafr/SVG-to-PDFKit
  */
-const FONT_FILES: Record<string, string> = {
+export const FONT_FILES = {
   archivo800: 'ArchivoCondensed-800.ttf',
   archivo700: 'ArchivoCondensed-700.ttf',
   fraunces700: 'Fraunces-700.ttf',
@@ -23,12 +23,13 @@ const FONT_FILES: Record<string, string> = {
   inter400: 'Inter-400.ttf',
   inter700: 'Inter-700.ttf',
   montserrat700: 'Montserrat-700.ttf',
-};
+} as const;
+export type FontFileKey = keyof typeof FONT_FILES;
 
 const MM_TO_PT = 72 / 25.4;
 
 /** Maps an SVG font-family + weight + style to one of our embedded font files. */
-export function fontKey(family: string, weight: number, italic: boolean): string {
+export function fontKey(family: string, weight: number, italic: boolean): FontFileKey {
   const f = family.toLowerCase();
   if (f.includes('archivo')) return weight >= 800 ? 'archivo800' : 'archivo700';
   if (f.includes('fraunces')) return italic ? 'fraunces600i' : 'fraunces700';
@@ -81,7 +82,7 @@ export async function renderPosterPdf(config: PosterConfig, format: Format, blee
     assumePt: false,
     fontCallback: (family: string) => {
       const name = family.replace(/['"]/g, '').trim();
-      return FONT_FILES[name.replace(/^TPF-/, '')] ? name : 'TPF-inter400';
+      return name.replace(/^TPF-/, '') in FONT_FILES ? name : 'TPF-inter400';
     },
     warningCallback: (w: string) => console.warn(`[pdf] ${w}`),
   });

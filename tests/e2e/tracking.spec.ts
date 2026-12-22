@@ -125,9 +125,9 @@ test('betaald: precies één purchase, ook na herladen, zonder persoonsgegevens 
   expect(purchase!.ecommerce).toEqual({
     transaction_id: number,
     currency: 'EUR',
-    value: 89,
+    value: 69,
     shipping: 0,
-    items: [{ item_id: 'poster-30x40-zwart-mat', item_name: 'Poster 30 × 40 cm', item_brand: 'Taper', item_category: 'Poster', item_variant: 'Zwart hout, mat', price: 89, quantity: 1 }],
+    items: [{ item_id: 'poster-30x40-zwart-mat', item_name: 'Poster 30 × 40 cm', item_brand: 'Taper', item_category: 'Poster', item_variant: 'Zwart hout, mat', price: 69, quantity: 1 }],
   });
 
   // The whole funnel was recorded, each event once, in order.

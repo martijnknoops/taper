@@ -52,6 +52,7 @@ schakelaar ook zegt. De effectieve modus staat in het beheer onder "Systeem".
 | `PAYMENTS_MODE` | `mock`, `test`, `live` | Nep-betaalpagina `/dev/betaling` met knoppen betaald, mislukt, verlopen, geannuleerd |
 | `EMAIL_MODE` | `mock`, `live` | Mails komen in `.data/outbox/` en in het beheer onder "Uitgaande mails" |
 | `PRINT_MODE` | `mock`, `draft`, `live` | Dry-run: het volledige Gelato-verzoek wordt gelogd, niets verstuurd |
+| `PRINT_PARTNER` | `gelato`, `printumo` | Gelato. Printumo is een test op de preview (sandbox-sleutel en `PRINTUMO_SANDBOX=true` nodig); op productie altijd Gelato |
 | `AI_MODE` | `mock`, `live` | Het sjabloonverhaal uit de testpagina |
 | `ANALYTICS_MODE` | `off`, `live` | Uit. `live` = eigen telling van paginabezoeken, zonder cookies |
 | Supabase-sleutels | – | Dev-login en bestanden in `.data/files/` |

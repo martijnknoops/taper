@@ -626,3 +626,29 @@ Opdracht `docs/opdrachten/max-9-routes-2026-12-21.md`.
   de melding stelt het raster voor waar het past, nooit bij onderdelen, een raster of één route, en wie het raster kiest kan bestellen.
 - Voorbeeldposters: `npx tsx scripts/max9-review.ts` maakt `docs/review/max-9/` (niet in Git): `raster-staand.png`,
   `raster-liggend.png`, `kaart-staand.png`, `kaart-liggend.png`, `stijlen-raster.png`, `stijlen-kaart.png`.
+
+## Printumo als testdrukker, alleen op de preview – klaar (22 december 2026)
+
+Opdracht `docs/opdrachten/printumo-preview-2026-12-22.md`, branch `printumo/2026-12-22` (vanaf `prijzen/2026-12-22`, niet naar `main`).
+
+**Klaar**
+- `PRINT_PARTNER` kiest Gelato (standaard) of Printumo. Op productie wint altijd Gelato. Printumo werkt alleen met `PRINT_MODE=draft`,
+  een sleutel én `PRINTUMO_SANDBOX=true`; anders dry-run met een waarschuwing.
+- Printbestand als PNG (300 dpi, zonder afloop) uit dezelfde tekening als de PDF. Gelato krijgt nog altijd de PDF.
+- Order, status en track-en-trace bij Printumo; zijdeglans geweigerd vóór de aanroep; order-id zonder `sandbox-` geeft een alarm.
+- Een bestelling blijft bij de drukker waar ze naartoe ging. Het beheer noemt de juiste drukker.
+- Geen migratie nodig.
+
+**Getest**
+- `npm test`: 509 groen (nieuw: `tests/unit/printumo.test.ts`). Typecheck en lint schoon.
+- Browsertests, volledige reeks, ook voor de nieuwe prijzen: na aanpassing van vier oude bedragen in drie testbestanden (`tracking`,
+  `bestellen`, `cadeaubon`) alles groen, 35 overgeslagen (zoals voordien). De reeks liep in drie groepen; die drie bestanden zijn na de
+  aanpassing volledig opnieuw gedraaid. De winkel zelf rekende al juist.
+- PNG en PDF vergeleken op beide formaten, staand en liggend, in drie lettertypes: hoogstens 0,4 % verschil.
+
+**Niet getest**
+- De echte API van Printumo: de documentatie was vanuit de container niet bereikbaar en er is geen sleutel. Zie `docs/beslissingen.md`
+  voor de twee aannames.
+
+**Open (Martijn)**
+- Sleutel en variabelen op de preview, en daarna een testbestelling: `docs/lancering.md`, "Printumo testen op de preview".
