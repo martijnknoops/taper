@@ -3,28 +3,28 @@ import { formatEuro, frameSurchargeCents, frameSurchargeText, fromMollieAmount, 
 
 describe('prijzen (briefing punt 5)', () => {
   it('posters en ingelijste posters', () => {
-    // Price brief 14 December 2026.
-    expect(unitPriceCents({ format: '30x40', paper: 'mat', frame: 'geen' })).toBe(4500);
-    expect(unitPriceCents({ format: '30x40', paper: 'mat', frame: 'zwart' })).toBe(8900);
-    expect(unitPriceCents({ format: '50x70', paper: 'mat', frame: 'geen' })).toBe(5500);
-    expect(unitPriceCents({ format: '50x70', paper: 'mat', frame: 'eiken' })).toBe(14900);
+    // Prices of 22 December 2026 (docs/opdrachten/prijzen-2026-12-22.md).
+    expect(unitPriceCents({ format: '30x40', paper: 'mat', frame: 'geen' })).toBe(3900);
+    expect(unitPriceCents({ format: '30x40', paper: 'mat', frame: 'zwart' })).toBe(6900);
+    expect(unitPriceCents({ format: '50x70', paper: 'mat', frame: 'geen' })).toBe(4900);
+    expect(unitPriceCents({ format: '50x70', paper: 'mat', frame: 'eiken' })).toBe(9900);
   });
   it('zijdeglans kost hetzelfde als mat, zonder regel "+ € 0" in het overzicht', () => {
-    expect(unitPriceCents({ format: '50x70', paper: 'zijdeglans', frame: 'wit' })).toBe(14900);
+    expect(unitPriceCents({ format: '50x70', paper: 'zijdeglans', frame: 'wit' })).toBe(9900);
     const b = priceBreakdown({ format: '30x40', paper: 'zijdeglans', frame: 'geen' });
-    expect(b.totalCents).toBe(4500);
+    expect(b.totalCents).toBe(3900);
     expect(b.lines).toHaveLength(1);
   });
   it('meerdere routes kosten hetzelfde als één route, zonder extra regel', () => {
     const b = priceBreakdown({ format: '50x70', paper: 'mat', frame: 'zwart', multiRoute: true });
-    expect(b.totalCents).toBe(14900);
+    expect(b.totalCents).toBe(9900);
     expect(b.lines.map((l) => l.label)).toEqual(['Poster 50 × 70 cm, ingelijst (zwart hout)']);
   });
-  it('meerprijs van een lijst, berekend uit de prijzen: + € 44 en + € 94', () => {
-    expect(frameSurchargeCents('30x40')).toBe(4400);
-    expect(frameSurchargeCents('50x70')).toBe(9400);
-    expect(frameSurchargeText('30x40')).toBe('+\u00a0€\u00a044');
-    expect(frameSurchargeText('50x70')).toBe('+\u00a0€\u00a094');
+  it('meerprijs van een lijst, berekend uit de prijzen: + € 30 en + € 50', () => {
+    expect(frameSurchargeCents('30x40')).toBe(3000);
+    expect(frameSurchargeCents('50x70')).toBe(5000);
+    expect(frameSurchargeText('30x40')).toBe('+\u00a0€\u00a030');
+    expect(frameSurchargeText('50x70')).toBe('+\u00a0€\u00a050');
   });
   it('verzending naar België en Nederland is inbegrepen', () => {
     expect(priceBreakdown({ format: '30x40', paper: 'mat', frame: 'geen' }, 'BE').shippingCents).toBe(0);

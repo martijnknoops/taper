@@ -65,7 +65,7 @@ is:
   (de test wordt dan: de juiste prijs en een geslaagde bestelling);
 - `tests/unit/zone3-geparkeerd.test.ts`: "de Zone 3-prijzen blijven null" (alleen zolang Zone 3 geparkeerd is);
 - `tests/unit/meerdere-routes.test.ts`: `expect(PRICES.multiRouteSurcharge).toBe(0)` (als de meerprijs ooit verandert);
-- `tests/e2e/zone3-routes.spec.ts`: `expectPriceToFollow(...)` op de plaatsen met Zone 3, en de verwachte `€ 45` bij meerdere routes.
+- `tests/e2e/zone3-routes.spec.ts`: `expectPriceToFollow(...)` op de plaatsen met Zone 3, en de verwachte `€ 39` bij meerdere routes.
 
 Een poster met Zone 3 én meerdere routes kost dan de Zone 3-prijs plus de meerprijs (`priceBreakdown` toont beide regels).
 
@@ -77,14 +77,14 @@ of een prijsafspraak **letterlijk** en moeten bij een wijziging meegenomen worde
 | Plaats | Wat | Wanneer aanpassen |
 | --- | --- | --- |
 | `lib/pricing.ts` | alle bedragen | altijd |
-| `components/editor/Editor.tsx` | "incl. btw, verzending inbegrepen naar België en Nederland"; "Prijs volgt" bij `null`; meerprijs van een lijst ("Een lijst kost + € 44 …", berekend) | als verzending niet meer inbegrepen is |
+| `components/editor/Editor.tsx` | "incl. btw, verzending inbegrepen naar België en Nederland"; "Prijs volgt" bij `null`; meerprijs van een lijst ("Een lijst kost + € 30 …", berekend) | als verzending niet meer inbegrepen is |
 | `components/site/PriceTable.tsx`, `app/(site)/zone-2/page.tsx`, `app/(site)/zone-3/page.tsx` | prijzen en meerprijs lijst (berekend), "Verzending inbegrepen naar België en Nederland", "Mat of zijdeglans: zelfde prijs", meerdere routes "zelfde prijs als één route" | tekst over verzending als die niet meer inbegrepen is; de rest volgt automatisch |
 | `lib/structured-data.ts` | korte feiten: "incl. btw en verzending naar België en Nederland" | als verzending niet meer inbegrepen is |
 | `components/checkout/CheckoutForm.tsx`, `emails/OrderMails.tsx` | "inbegrepen" bij verzending als het bedrag 0 is | volgt automatisch |
 | `app/(site)/verzending-en-retour/page.tsx` | "België/Nederland: inbegrepen in de prijs" (of het bedrag) | volgt automatisch (juridische tekst: Martijn beslist) |
 | `app/(site)/voorwaarden/page.tsx` | "Verzending naar België en Nederland is inbegrepen in de prijs" | bij een verzendprijs |
 | `tests/unit/pricing.test.ts` | verwachte bedragen per combinatie | altijd mee bijwerken |
-| `tests/e2e/editor.spec.ts`, `tests/e2e/bestellen.spec.ts`, `kortingscodes.spec.ts`, `cadeaubon.spec.ts`, `etalage.spec.ts`, `paginas.spec.ts`, `zone3-routes.spec.ts` | verwachte prijzen (€ 45, € 89, € 149, + € 44, + € 94, € 45,00) | altijd mee bijwerken |
+| `tests/e2e/editor.spec.ts`, `tests/e2e/bestellen.spec.ts`, `kortingscodes.spec.ts`, `cadeaubon.spec.ts`, `etalage.spec.ts`, `paginas.spec.ts`, `zone3-routes.spec.ts` | verwachte prijzen (€ 39, € 69, € 99, + € 30, + € 50, € 39,00) | altijd mee bijwerken |
 | `tests/unit/payments.test.ts`, `kortingscodes.test.ts`, `tracking.test.ts`, `print.test.ts` | verwachte bedragen van testbestellingen | altijd mee bijwerken |
 | `docs/briefing-taper-zone2.md`, `STAPPENPLAN.md` | prijzen in de briefing | niet aanpassen (document van Martijn) |
 

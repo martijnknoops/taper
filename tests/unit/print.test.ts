@@ -125,7 +125,7 @@ describe('Gelato dry-run', () => {
 
   it('prijsopdracht 14 december: lijst + zijdeglans wordt aanvaard, kost evenveel als mat en gaat naar het juiste Gelato-product', async () => {
     const order = await paidOrder('eiken', 'zijdeglans', '50x70');
-    expect(order.totalCents).toBe(14900); // same as 50 × 70 mat framed
+    expect(order.totalCents).toBe(9900); // same as 50 × 70 mat framed
     await runAfterPaid(order.id);
     expect(await statusOf(order.id)).toBe('bij_drukker_concept');
     const draft = (await jobsOf(order.id)).find((j) => j.action === 'draft')!;

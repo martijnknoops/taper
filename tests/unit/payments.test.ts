@@ -47,7 +47,7 @@ describe('bestellen', () => {
   it('berekent de prijs op de server, niet in de browser', async () => {
     const data = checkoutSchema.parse(checkoutInput());
     const order = await createOrder(data);
-    expect(order.totalCents).toBe(14900); // 50x70 ingelijst 149, zijdeglans zonder meerprijs
+    expect(order.totalCents).toBe(9900); // 50x70 ingelijst 99, zijdeglans zonder meerprijs
     expect(order.status).toBe('concept');
     expect(order.number).toMatch(/^TP-\d{4}-\d{5}$/);
     expect(order.email).toBe('koper@voorbeeld.test');
@@ -72,7 +72,7 @@ describe('bestellen', () => {
     expect(checkoutUrl).toContain('/dev/betaling?id=tr_mock_');
     const db = await db0();
     const [mp] = await db.select().from(mockPayments).where(eq(mockPayments.id, payment.molliePaymentId));
-    expect(mp).toMatchObject({ amountValue: '149.00', amountCurrency: 'EUR', description: `Taper bestelling ${order.number}`, metadata: { orderId: order.id } });
+    expect(mp).toMatchObject({ amountValue: '99.00', amountCurrency: 'EUR', description: `Taper bestelling ${order.number}`, metadata: { orderId: order.id } });
     expect(mp!.webhookUrl).toBe('http://localhost:3000/api/webhooks/mollie');
     expect(mp!.redirectUrl).toContain(`/bestelling/${order.number}?t=`);
   });

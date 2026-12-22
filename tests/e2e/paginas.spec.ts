@@ -84,7 +84,7 @@ test('homepage: nieuwe inleiding; korte feiten in vier alinea\'s met de leverter
   await expect(page.locator('main')).not.toContainText('Cadeau-klaar en ingelijst als je wil.');
   // Top block: four short facts as a list; the full short facts are lower on the page, under "In het kort".
   await expect(page.getByTestId('home-feiten').locator('li')).toHaveText([
-    'Vanaf € 45',
+    'Vanaf € 39',
     '30 × 40 of 50 × 70 cm',
     'Met of zonder houten lijst',
     'Gratis geleverd in België en Nederland, binnen 14 dagen',
@@ -168,7 +168,7 @@ test('levering, retour en garantie: geen herroepingsrecht, wel garantie en een n
 
 test('formaten tonen de echte prijzen en lijsten uit lib/pricing.ts', async ({ page }) => {
   await page.goto('/formaten');
-  await expect(page.getByTestId('prijstabel')).toContainText('€ 45');
+  await expect(page.getByTestId('prijstabel')).toContainText('€ 39');
   for (const s of ['Zwart hout', 'Naturel hout', 'Wit hout', 'staand of liggend']) await expect(page.locator('main')).toContainText(s);
 });
 
@@ -176,7 +176,7 @@ test('prijsopdracht 14 december: meerprijs van een lijst, geen meerprijs voor zi
   for (const path of ['/formaten', '/zone-2']) {
     await page.goto(path);
     const main = page.locator('main');
-    for (const s of ['€ 45', '€ 55', '€ 89', '€ 149', '+ € 44', '+ € 94', 'Groot formaat, klaar om op te hangen.']) await expect(main, path).toContainText(s);
+    for (const s of ['€ 39', '€ 49', '€ 69', '€ 99', '+ € 30', '+ € 50', 'Groot formaat, klaar om op te hangen.']) await expect(main, path).toContainText(s);
     const text = (await main.innerText()).replace(/\s+/g, ' ');
     expect(text, path).not.toMatch(/\+ ?€ ?5\b|digita(al|le versie|le print)|prijs volgt|cadeauverpakking/i);
   }

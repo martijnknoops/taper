@@ -3,8 +3,9 @@
  * Source: docs/briefing-taper-zone2.md, point 5 (voorlopige prijzen, incl. btw en levering in België).
  *
  * Prices are provisional and may change after quotes from the print partner.
- * Changing them is Martijn's decision (CLAUDE.md, point 7). Last change: price brief of 14 December 2026
- * (docs/opdrachten/prijzen-2026-12-14.md): € 45 / € 55, framed € 89 / € 149, zijdeglans and several routes at no extra cost.
+ * Changing them is Martijn's decision (CLAUDE.md, point 7). Last change: 22 December 2026, € 39 / € 49, framed € 69 / € 99,
+ * based on the costs of Printumo and for the preview only. With Gelato, 50 × 70 framed is sold at a loss: see
+ * docs/opdrachten/prijzen-2026-12-22.md before this goes to main. Zijdeglans and several routes at no extra cost.
  */
 
 export type Format = '30x40' | '50x70';
@@ -32,9 +33,9 @@ export const PAPERS: Record<Paper, { label: string }> = {
 };
 
 export const PRICES = {
-  poster: { '30x40': 4500, '50x70': 5500 } satisfies Record<Format, number>,
+  poster: { '30x40': 3900, '50x70': 4900 } satisfies Record<Format, number>,
   /** One price per format for every frame colour (zwart, wit, eik). */
-  framed: { '30x40': 8900, '50x70': 14900 } satisfies Record<Format, number>,
+  framed: { '30x40': 6900, '50x70': 9900 } satisfies Record<Format, number>,
   /** Mat or zijdeglans is a choice of finish, not of price (Martijn, 14 December 2026); also with a frame. */
   zijdeglansSurcharge: 0 as number,
   /**

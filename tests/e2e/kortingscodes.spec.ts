@@ -31,7 +31,7 @@ async function toCheckout(page: Page) {
   await expect(page.getByTestId('poster-preview')).toContainText('50:00');
   await page.getByRole('button', { name: 'Bestellen' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Bestellen');
-  await expect(total(page)).toHaveText('€ 45');
+  await expect(total(page)).toHaveText('€ 39');
 }
 
 async function fillAndAccept(page: Page) {
@@ -53,21 +53,21 @@ test('code → € 1 → betaling mislukt (code weer vrij) → opnieuw betalen �
   await codeField(page).fill('TAPER-2222-2222');
   await page.getByRole('button', { name: 'Toepassen' }).click();
   await expect(page.locator('#discountCode-err')).toContainText('Deze kortingscode kennen we niet');
-  await expect(total(page)).toHaveText('€ 45');
+  await expect(total(page)).toHaveText('€ 39');
 
   // Enter applies the code; it does not order.
   await codeField(page).fill(code.toLowerCase());
   await codeField(page).press('Enter');
-  await expect(page.getByTestId('korting')).toHaveText(new RegExp(`Kortingscode ${code}\\s*-€\\s44`));
+  await expect(page.getByTestId('korting')).toHaveText(new RegExp(`Kortingscode ${code}\\s*-€\\s38`));
   await expect(total(page)).toHaveText('€ 1');
-  await expect(page.getByTestId('overzicht')).toContainText('€ 45');
+  await expect(page.getByTestId('overzicht')).toContainText('€ 39');
   await page.screenshot({ path: `test-results/kortingscode-afrekenen-${info.project.name}.png`, fullPage: true });
   expect(page.url()).not.toContain('TAPER');
 
   await page.getByRole('button', { name: 'Betalen (€ 1)' }).click();
   await expect(page.getByRole('heading', { name: 'Nep-betaalpagina' })).toBeVisible();
   await expect(page.getByText('€ 1,00')).toBeVisible();
-  await expect(page.getByText('45,00 euro - 44,00 euro korting')).toBeVisible();
+  await expect(page.getByText('39,00 euro - 38,00 euro korting')).toBeVisible();
   const payUrl = page.url();
 
   await page.goto('/beheer/kortingscodes');
@@ -87,7 +87,7 @@ test('code → € 1 → betaling mislukt (code weer vrij) → opnieuw betalen �
   await expect(page.getByTestId('prijs')).toContainText('€ 1');
   await expect(page.locator('body')).not.toContainText(tester);
   const mail = await waitForMail((m) => m.to === email && m.type === 'bestelbevestiging');
-  expect(mail.text.replace(/\s+/g, ' ')).toContain(`Kortingscode ${code}: -€ 44`);
+  expect(mail.text.replace(/\s+/g, ' ')).toContain(`Kortingscode ${code}: -€ 38`);
   expect(mail.html).not.toContain(tester);
 
   await page.goto('/beheer/kortingscodes');
@@ -116,7 +116,7 @@ test('lijst kiezen laat de code vervallen, met een melding', async ({ page }) =>
   await page.getByRole('group', { name: 'Lijst' }).getByRole('button', { name: 'Zwart hout' }).click();
   await page.getByRole('button', { name: 'Bestellen' }).click();
   await expect(page.locator('#discountCode-err')).toHaveText('Je kortingscode is vervallen: ze geldt alleen voor een poster zonder lijst.');
-  await expect(total(page)).toHaveText('€ 89');
+  await expect(total(page)).toHaveText('€ 69');
   await codeField(page).fill(code);
   await page.getByRole('button', { name: 'Toepassen' }).click();
   await expect(page.locator('#discountCode-err')).toHaveText('Deze kortingscode geldt alleen voor een poster zonder lijst.');
@@ -127,7 +127,7 @@ test('code ingevuld maar niet toegepast: eerst € 1 tonen, dan pas betalen', as
   await toCheckout(page);
   await fillAndAccept(page);
   await codeField(page).fill(code);
-  await page.getByRole('button', { name: 'Betalen (€ 45)' }).click();
+  await page.getByRole('button', { name: 'Betalen (€ 39)' }).click();
   await expect(total(page)).toHaveText('€ 1');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Bestellen');
   await page.getByRole('button', { name: 'Betalen (€ 1)' }).click();

@@ -68,7 +68,7 @@ test('triatlon als drie losse bestanden: onderdelen, wissels, totaal en geen ruw
   await expect(poster(page).locator('g[data-multi="kaart"]')).toHaveAttribute('data-legs', '3');
   await expect(page.getByTestId('bron')).toContainText('3 onderdelen');
   // Several routes: same price as one route (Martijn, 17 December 2026), no surcharge and no "Prijs volgt".
-  await expect(page.getByTestId('prijs')).toHaveText('€ 45');
+  await expect(page.getByTestId('prijs')).toHaveText('€ 39');
   await expect(page.getByTestId('prijs-volgt-uitleg')).toHaveCount(0);
 
   if (!etalage()) {
@@ -204,7 +204,7 @@ test('staand en liggend: de poster en het formaat volgen de keuze', async ({ pag
   expect(await ratio()).toBeGreaterThan(1);
   // Zone 3 has no price yet; several routes in Zone 2 cost the same as one route (17 December 2026).
   if (ZONE3_ENABLED) await expectPriceToFollow(page);
-  else await expect(page.getByTestId('prijs')).toHaveText('€ 45');
+  else await expect(page.getByTestId('prijs')).toHaveText('€ 39');
 });
 
 test('pagina Zone 3, menu en startpagina', async ({ page }) => {

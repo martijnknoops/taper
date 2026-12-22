@@ -62,20 +62,20 @@ test('foutmeldingen bij een verkeerd of te kort bestand', async ({ page }) => {
 
 test('opties: stijl, toon, formaat en lijst veranderen poster en prijs', async ({ page }) => {
   await page.goto('/maak');
-  await expect(page.getByTestId('prijs')).toHaveText('€ 45');
+  await expect(page.getByTestId('prijs')).toHaveText('€ 39');
   await expect(page.getByText('incl. btw, verzending inbegrepen naar België en Nederland')).toBeVisible();
   // The digital version has no price: hidden, not "volgt" (price brief 14 December 2026).
   await expect(page.getByRole('group', { name: 'Formaat' }).getByRole('button', { name: /Digitaal/ })).toHaveCount(0);
-  await expect(page.getByTestId('lijst-meerprijs')).toHaveText('Een lijst kost + € 44 bij 30 × 40 cm.');
+  await expect(page.getByTestId('lijst-meerprijs')).toHaveText('Een lijst kost + € 30 bij 30 × 40 cm.');
   await page.getByRole('group', { name: 'Lijst' }).getByRole('button', { name: 'Naturel hout' }).click();
-  await expect(page.getByTestId('prijs')).toHaveText('€ 89');
+  await expect(page.getByTestId('prijs')).toHaveText('€ 69');
   await page.getByRole('group', { name: 'Formaat' }).getByRole('button', { name: '50 × 70 cm' }).click();
-  await expect(page.getByTestId('prijs')).toHaveText('€ 149');
-  await expect(page.getByTestId('lijst-meerprijs')).toHaveText('Een lijst kost + € 94 bij 50 × 70 cm. Groot formaat, klaar om op te hangen.');
+  await expect(page.getByTestId('prijs')).toHaveText('€ 99');
+  await expect(page.getByTestId('lijst-meerprijs')).toHaveText('Een lijst kost + € 50 bij 50 × 70 cm. Groot formaat, klaar om op te hangen.');
   // Zijdeglans costs the same as mat: no "+ € 5" anywhere.
   await expect(page.getByRole('group', { name: 'Papier' }).getByRole('button', { name: 'Zijdeglans', exact: true })).toBeVisible();
   await page.getByRole('group', { name: 'Papier' }).getByRole('button', { name: 'Zijdeglans', exact: true }).click();
-  await expect(page.getByTestId('prijs')).toHaveText('€ 149');
+  await expect(page.getByTestId('prijs')).toHaveText('€ 99');
 
   await page.getByRole('group', { name: 'Stijl' }).getByRole('button', { name: 'Nachtblauw' }).click();
   await expect(page.getByTestId('poster-preview').locator('svg rect').first()).toHaveAttribute('fill', '#111a2e');
