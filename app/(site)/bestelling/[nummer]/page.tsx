@@ -86,7 +86,7 @@ export default async function BestellingPage({
                     {delivery}
                   </p>
                 )}
-                <p className="muted">Status: {STATUS_LABELS[s]}</p>
+                <p className="muted">Status: {s === 'wacht_op_bevestiging' ? 'we kijken je poster na voor hij gedrukt wordt' : STATUS_LABELS[s]}</p>
                 {purchase && <PushEvent event={purchaseEvent(purchase)} />}
                 {order.trackingUrl && (
                   <a className="btn" href={order.trackingUrl} rel="noopener noreferrer" target="_blank">

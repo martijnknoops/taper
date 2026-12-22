@@ -1,6 +1,6 @@
 import { withAllowedCollection } from '@/lib/poster/collection';
 import type { PosterConfig } from '@/lib/poster/types';
-import type { ProductChoice } from '@/lib/pricing';
+import { PAPER, type ProductChoice } from '@/lib/pricing';
 
 /**
  * The design travels from the editor to the checkout in sessionStorage (this browser tab only).
@@ -27,7 +27,8 @@ export function loadDesign(): StoredDesign | null {
     if (!raw) return null;
     const d = JSON.parse(raw) as StoredDesign;
     // A stored Zone 3 design while Zone 3 is parked becomes Zone 2 (the server refuses Zone 3 anyway).
-    return { ...d, config: withAllowedCollection(d.config) };
+    // The same for zijdeglans, which is no longer for sale; the overview shows the paper before the customer pays.
+    return { config: withAllowedCollection(d.config), product: { ...d.product, paper: PAPER } };
   } catch {
     return null;
   }

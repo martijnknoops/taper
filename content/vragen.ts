@@ -1,4 +1,5 @@
 import { GENERAL_DELIVERY } from '@/lib/delivery';
+import { activePrinter } from '@/lib/printer-info';
 
 /**
  * The questions and answers on /vragen (phase 13: moved here from the page). The page and the FAQPage structured
@@ -12,7 +13,8 @@ export interface Faq {
   answer: AnswerPart[];
 }
 
-const QUESTIONS: Faq[] = [
+/** A function: paper and delivery depend on the printer of this deployment. */
+const questions = (): Faq[] => [
   {
     question: 'Hoe werkt het?',
     answer: ['Je uploadt je route, kiest een stijl, leest het voorgestelde verhaal na en past aan wat je wil. Na je akkoord en betaling printen en versturen wij de poster.'],
@@ -40,12 +42,15 @@ const QUESTIONS: Faq[] = [
     answer: ['Taper stelt het verhaal voor op basis van de cijfers uit je bestand. Je kiest de toon en past elk woord zelf aan. Er komt niets op de poster dat je niet hebt gezien.'],
   },
   { question: 'Welke lijsten zijn er?', answer: ['Zwart hout, naturel hout en wit hout, voor 30 × 40 en 50 × 70 cm.'] },
+  { question: 'Op welk papier wordt mijn poster gedrukt?', answer: [`Op ${activePrinter().paper}, voor elk formaat, met of zonder lijst.`] },
   {
     question: 'Hoe snel wordt mijn poster geleverd?',
     // The general delivery time appears by itself once GENERAL_DELIVERY is filled in (lib/delivery.ts).
     answer: [
       ...(GENERAL_DELIVERY ? [`${GENERAL_DELIVERY.text} `] : []),
-      'Elke poster wordt na je betaling speciaal voor jou gemaakt. Vul je bij het bestellen je adres in, dan vragen we de verwachte leverperiode op bij onze drukker. We leveren in België en Nederland.',
+      'Elke poster wordt na je betaling speciaal voor jou gemaakt. ',
+      ...(activePrinter().quotesDelivery ? ['Vul je bij het bestellen je adres in, dan vragen we de verwachte leverperiode op bij onze drukker. '] : []),
+      'We leveren in België en Nederland.',
     ],
   },
   {
@@ -74,7 +79,8 @@ const SHOWCASE_GIFT_ANSWER: AnswerPart[] = [
 ];
 
 export function faq(etalage: boolean): Faq[] {
-  return etalage ? QUESTIONS.map((q, i) => (i === QUESTIONS.length - 1 ? { ...q, answer: SHOWCASE_GIFT_ANSWER } : q)) : QUESTIONS;
+  const all = questions();
+  return etalage ? all.map((q, i) => (i === all.length - 1 ? { ...q, answer: SHOWCASE_GIFT_ANSWER } : q)) : all;
 }
 
 /** The answer as plain text, exactly as it reads on the page. */

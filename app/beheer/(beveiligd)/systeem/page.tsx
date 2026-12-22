@@ -79,7 +79,7 @@ export default async function SystemPage() {
             {e.printPartner === 'printumo' && ' (test, alleen op de preview; de live winkel gebruikt altijd Gelato)'}
           </li>
           <li>Nep-betaalpagina /dev/betaling: {e.mockCheckoutAllowed ? 'beschikbaar' : 'niet beschikbaar'}</li>
-          <li>CRON_SECRET (dagelijkse taak voor geplande cadeaubonnen, alleen op productie): {e.CRON_SECRET ? 'ingesteld' : 'niet ingesteld'}</li>
+          <li>CRON_SECRET (dagelijkse taken voor geplande cadeaubonnen en de status bij Printumo, alleen op productie): {e.CRON_SECRET ? 'ingesteld' : 'niet ingesteld'}</li>
           <li>Bypass van Vercel in de webhook-URL: {bypassApplies(e) ? 'ja' : 'nee'}</li>
           <li>
             Webhook Mollie: <code className="break-all">{redactUrl(webhookUrl('/api/webhooks/mollie', e))}</code>
@@ -87,6 +87,10 @@ export default async function SystemPage() {
           <li>
             Webhook Gelato (zet je zelf in het Gelato-dashboard, met je eigen geheimen in plaats van ***):{' '}
             <code className="break-all">{redactUrl(webhookUrl('/api/webhooks/gelato', e))}</code>
+          </li>
+          <li data-testid="webhook-printumo">
+            Webhook Printumo ({e.printModes.printumo === 'mock' ? 'staat uit: Printumo is hier niet gekoppeld' : 'gecontroleerd met de API-sleutel; de sandbox stuurt geen webhooks'}):{' '}
+            <code className="break-all">{redactUrl(webhookUrl('/api/webhooks/printumo', e))}</code>
           </li>
         </ul>
       </div>

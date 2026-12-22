@@ -1,0 +1,51 @@
+import { createHmac } from 'node:crypto';
+import { env } from '@/lib/env';
+import { checkPrintumoOrders, handlePrinterWebhook } from '@/lib/print/service';
+import { safeEqual } from '@/lib/security/tokens';
+import { etalageNotFound, isEtalage } from '@/lib/site-mode';
+
+/**
+ * Printumo webhook (order status updates).
+ * Security: `X-Printumo-Signature` is the HMAC-SHA256 of the RAW body with the API key as key, in hex. Anything else is a
+ * 401, also when Printumo is not connected here (no key, no sandbox confirmation, or production).
+ * We never trust the payload: it only tells us WHICH order to check, the status is fetched from the API. Printumo tries
+ * once, so the daily task (app/api/cron/printumo) covers what is missed.
+ * Source: https://printumo.com/api-docs, as summarised on 22 December 2026 in
+ * docs/opdrachten/printumo-vervolg-2026-12-22.md (the page itself is not reachable from this container).
+ */
+export async function POST(req: Request) {
+  if (isEtalage()) return etalageNotFound();
+  const e = env();
+  const raw = Buffer.from(await req.arrayBuffer());
+  const given = (req.headers.get('x-printumo-signature') ?? '').trim().toLowerCase();
+  if (e.printModes.printumo === 'mock' || !e.PRINTUMO_API_KEY) return new Response('', { status: 401 });
+  if (!safeEqual(given, createHmac('sha256', e.PRINTUMO_API_KEY).update(raw).digest('hex'))) return new Response('', { status: 401 });
+  try {
+    let known = false;
+    for (const id of orderIds(raw.toString('utf8'))) if ((await handlePrinterWebhook(id, 'printumo')) === 'verwerkt') known = true;
+    // A genuine message about an order we do not recognise by its id: check all open orders instead of missing it.
+    if (!known) await checkPrintumoOrders('printumo-webhook');
+  } catch (err) {
+    console.error('[printumo-webhook]', err instanceof Error ? err.message : err);
+  }
+  return new Response('', { status: 200 });
+}
+
+type Json = Record<string, unknown>;
+const isObject = (v: unknown): v is Json => typeof v === 'object' && v !== null && !Array.isArray(v);
+
+/**
+ * ASSUMPTION: which field holds our order is not in the summary we have, so the likely ones are tried, at the top level
+ * and one level down (e.g. `data`). Check with the first real webhook (docs/lancering.md).
+ */
+function orderIds(body: string): string[] {
+  let json: unknown;
+  try {
+    json = JSON.parse(body);
+  } catch {
+    return [];
+  }
+  if (!isObject(json)) return [];
+  const found = [json, ...Object.values(json).filter(isObject)].flatMap((o) => [o.api_image_order_id, o.id]);
+  return [...new Set(found.filter((v) => typeof v === 'string' || typeof v === 'number').map(String))];
+}

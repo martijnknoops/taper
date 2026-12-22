@@ -2,6 +2,8 @@ import type { Metadata } from 'next';
 import { pageMetadata } from '@/lib/page-meta';
 import Link from 'next/link';
 import { isEtalage } from '@/lib/site-mode';
+import { activePrinter } from '@/lib/printer-info';
+import { env } from '@/lib/env';
 import { trackingDisclosed } from '@/lib/tracking/disclosure';
 import { CompanyDetails, ContactEmail, H, LegalPage, Todo } from '@/components/legal/Legal';
 
@@ -11,7 +13,8 @@ export const metadata: Metadata = pageMetadata('/privacy');
  * Draft privacy policy. Describes the data flows as they are in the code (phase 12):
  * - route files: parsed in the browser only (components/editor, lib/route); only the trimmed, simplified route is stored
  *   with an order (lib/orders/validation.ts);
- * - Gelato gets name, delivery address, e-mail and optional phone (lib/integrations/print/gelato-body.ts);
+ * - the active printer (lib/printer-info.ts) gets name, delivery address, e-mail and optional phone
+ *   (lib/integrations/print/gelato-body.ts, printumo-body.ts);
  * - Anthropic gets computed facts, tone, place and the optional note (app/api/verhaal/route.ts), never name or address;
  * - Mollie gets amount, description with the order number, redirect and webhook URL (lib/orders/checkout.ts).
  * Complaint authority: https://www.gegevensbeschermingsautoriteit.be (Belgium).
@@ -22,8 +25,10 @@ export const metadata: Metadata = pageMetadata('/privacy');
 export default function PrivacyPage() {
   const winkel = !isEtalage(); // gift cards and the contact form for everybody (phase 18) only exist in the shop
   const tracking = trackingDisclosed();
+  const printer = activePrinter();
+  const gelato = env().printPartner === 'gelato';
   return (
-    <LegalPage title="Privacybeleid" updated="21 december 2026">
+    <LegalPage title="Privacybeleid" updated="22 december 2026">
       <p>We verzamelen zo weinig mogelijk gegevens en gebruiken ze alleen om je poster te maken en te versturen.</p>
 
       <H>1. Verantwoordelijke</H>
@@ -101,9 +106,20 @@ export default function PrivacyPage() {
           <strong>Mollie</strong> (betalingen): het bedrag en je bestelnummer; je betaalgegevens geef je rechtstreeks bij Mollie in.
         </li>
         <li>
-          <strong>Gelato en zijn productiepartner</strong> (drukken en verzenden): naam, leveradres, e-mail, eventueel je telefoonnummer en
-          het printbestand. Vul je bij het bestellen je adres in, dan vragen we met alleen je land, postcode en gemeente de verwachte
-          leverperiode op. De gegevens van een betaalde bestelling gaan ook naar de productiepartner die je poster voor Gelato drukt en verstuurt.
+          {gelato ? (
+            <>
+              <strong>{printer.name} en zijn productiepartner</strong> (drukken en verzenden): naam, leveradres, e-mail, eventueel je
+              telefoonnummer en het printbestand. Vul je bij het bestellen je adres in, dan vragen we met alleen je land, postcode en
+              gemeente de verwachte leverperiode op. De gegevens van een betaalde bestelling gaan ook naar de productiepartner die je
+              poster voor {printer.name} drukt en verstuurt.
+            </>
+          ) : (
+            <>
+              <strong>{printer.name}</strong> (drukken en verzenden, een bedrijf uit Nederland): naam, leveradres, e-mail, eventueel je
+              telefoonnummer en het printbestand, pas nadat je betaald hebt.{' '}
+              <Todo>nakijken aan wie {printer.name} je gegevens doorgeeft, zoals productiepartners en vervoerders</Todo>
+            </>
+          )}
         </li>
         <li>
           <strong>Resend</strong> (verzenden van onze mails): je e-mailadres en de inhoud van de mail.
@@ -127,16 +143,27 @@ export default function PrivacyPage() {
       </ul>
       <p>We verkopen je gegevens nooit en gebruiken ze niet voor reclame van anderen.</p>
       <p>
-        Met Supabase, Vercel, Gelato, Mollie en Resend werken we met hun standaard verwerkersovereenkomst.{' '}
+        Met Supabase, Vercel, {gelato && `${printer.name}, `}Mollie en Resend werken we met hun standaard verwerkersovereenkomst.{' '}
+        {!gelato && (
+          <>
+            <Todo>nakijken of {printer.name} een verwerkersovereenkomst aanbiedt</Todo>{' '}
+          </>
+        )}
         <Todo>verwerkersovereenkomsten met elke dienst afsluiten en bevestigen</Todo>
       </p>
 
       <H>5. Doorgifte buiten de Europese Unie</H>
       <p>
         Sommige van deze diensten zijn gevestigd buiten de EU of werken met onderaannemers buiten de EU (bijvoorbeeld in de Verenigde
-        Staten). Dat kan gelden voor Gelato, Resend, Supabase, Vercel, Anthropic{tracking ? ', Google en Meta' : ''}. Per dienst moet nog nagekeken worden op welke
+        Staten). Dat kan gelden voor {gelato && `${printer.name}, `}Resend, Supabase, Vercel, Anthropic{tracking ? ', Google en Meta' : ''}. Per dienst moet nog nagekeken worden op welke
         grond dat gebeurt (bijvoorbeeld een adequaatheidsbesluit of modelcontractbepalingen):{' '}
         <Todo>doorgiftemechanisme per dienst laten nakijken</Todo>.
+        {!gelato && (
+          <>
+            {' '}
+            {printer.name} levert vanuit Nederland. <Todo>nakijken of {printer.name} gegevens buiten de EU verwerkt</Todo>
+          </>
+        )}
       </p>
 
       <H>6. Hoe lang we gegevens bewaren</H>

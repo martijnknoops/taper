@@ -1,15 +1,17 @@
-import { and, desc, eq, isNotNull } from 'drizzle-orm';
+import { and, asc, desc, eq, exists, inArray, isNotNull, lt } from 'drizzle-orm';
 import { assertWinkel } from '@/lib/site-mode';
 import { getDb } from '@/db/client';
 import { orderItems, orders, payments, printJobs, type Order } from '@/db/schema';
 import { env } from '@/lib/env';
 import { heldByOrder } from '@/lib/gift-cards/ledger';
 import { asPartner, mapPrinterStatus, PARTNER_NAMES, printProvider, printProviderFor, shipmentMethods, type PrintCall, type PrintOrderInput, type PrintProvider } from '@/lib/integrations/print';
+import type { PrintPartner } from '@/lib/env';
+import { printumoRefusal } from '@/lib/integrations/print/printumo-body';
 import { mapGelatoStatus } from '@/lib/integrations/print/gelato-body';
 import { productKey, productUid } from '@/lib/integrations/print/products';
 import { storage } from '@/lib/integrations/storage';
 import { sendInternalPrinterError } from '@/lib/orders/notifications';
-import { logEvent } from '@/lib/orders/service';
+import { isBeingPlaced, logEvent, OrderBusyError, PLACING } from '@/lib/orders/service';
 import { canTransition, isPaidStatus, type Actor, type OrderStatus } from '@/lib/orders/status';
 import { transition } from '@/lib/orders/transition';
 import { renderPosterPdf } from './pdf';
@@ -21,6 +23,7 @@ import { orientationOf } from '@/lib/poster/types';
  * - Nothing ever goes to the printer unless the order is paid: assertPrintable() runs before EVERY call.
  * - A printer error or time-out is never retried automatically: status drukker_onzeker + internal mail.
  * - A draft only becomes a real order via the confirm button in /beheer, and only with PRINT_MODE=live.
+ * - Printumo has no drafts: the order waits (wacht_op_bevestiging) and nothing is sent until that button is clicked.
  * - Every call is logged in print_jobs (request and response, never the key).
  */
 
@@ -106,21 +109,19 @@ async function logCall(provider: PrintProvider, orderId: string, action: string,
   const db = await getDb();
   const [row] = await db
     .insert(printJobs)
-    .values({
-      orderId,
-      partner: provider.partner,
-      action,
-      mode: provider.mode,
-      externalId: call.externalId,
-      status: call.ok ? call.status : `fout: ${call.status}`,
-      trackingUrl: call.trackingUrl,
-      request: call.request as object,
-      response: call.response as object,
-      error: call.error,
-    })
+    .values({ orderId, partner: provider.partner, action, mode: provider.mode, ...outcome(call) })
     .returning();
   return row!;
 }
+
+const outcome = (call: PrintCall) => ({
+  externalId: call.externalId,
+  status: call.ok ? call.status : `fout: ${call.status}`,
+  trackingUrl: call.trackingUrl,
+  request: call.request as object,
+  response: call.response as object,
+  error: call.error,
+});
 
 /** On an uncertain outcome: drukker_onzeker + internal mail. Never a retry. */
 async function handleFailure(order: Order, action: string, call: PrintCall, jobId: string, actorLabel: string) {
@@ -146,13 +147,14 @@ async function buildInput(partner: PrintProvider['partner'], order: Order, item:
   };
 }
 
-/** Quote, then a DRAFT order (Gelato: orderType "draft"; Printumo: a sandbox order, it has no drafts). Never a real order. */
+/** Gelato: quote, then a DRAFT order (orderType "draft"). Printumo: only marks the order as waiting for confirmation. Never a real order. */
 export async function createDraftOrder(orderId: string, actorLabel: string, actor: Actor = 'system'): Promise<{ ok: boolean; message: string }> {
   const { order, item } = await load(orderId);
   await assertPrintable(order);
   if (order.status !== 'printbestand_klaar') throw new PrintFlowError(`Een conceptorder kan alleen vanuit "printbestand klaar" (nu: ${order.status}).`);
   const provider = printProvider();
   const input = await buildInput(provider.partner, order, item);
+  if (provider.partner === 'printumo') return awaitConfirmation(order, provider, input, actorLabel);
 
   const quote = await provider.quote(input);
   const quoteJob = await logCall(provider, orderId, 'quote', quote);
@@ -171,16 +173,107 @@ export async function createDraftOrder(orderId: string, actorLabel: string, acto
     await handleFailure(order, 'conceptorder', { ...draft, error: draft.error ?? 'geen order-id ontvangen' }, job.id, actorLabel);
     return { ok: false, message: `Conceptorder mislukt: ${draft.error ?? 'geen order-id ontvangen'}` };
   }
-  const kind = provider.partner === 'printumo' ? 'Sandbox-order bij Printumo' : 'Conceptorder';
-  const warnings = draft.warnings?.length ? ` Waarschuwing van de drukker: ${draft.warnings.join('; ')}` : '';
   await transition(orderId, 'bij_drukker_concept', 'print', {
     actorLabel,
-    reason: provider.mode === 'mock' ? 'Dry-run: conceptorder niet echt verstuurd' : `${kind} ${draft.externalId}.${warnings}`.replace(/\.$/, ''),
-    data: { externalId: draft.externalId, mode: provider.mode, partner: provider.partner, ...(warnings ? { warnings: draft.warnings } : {}) },
+    reason: provider.mode === 'mock' ? 'Dry-run: conceptorder niet echt verstuurd' : `Conceptorder ${draft.externalId}`,
+    data: { externalId: draft.externalId, mode: provider.mode, partner: provider.partner },
     expectFrom: ['printbestand_klaar'],
   });
   void actor;
-  return { ok: true, message: provider.mode === 'mock' ? 'Dry-run: het volledige verzoek staat hieronder, er is niets verstuurd.' : `${kind} ${draft.externalId} aangemaakt.${warnings}` };
+  return { ok: true, message: provider.mode === 'mock' ? 'Dry-run: het volledige verzoek staat hieronder, er is niets verstuurd.' : `Conceptorder ${draft.externalId} aangemaakt.` };
+}
+
+// ---------- Printumo: confirm first, then order ----------
+
+/** The print file is ready to be checked. Not one call to Printumo, also not for shipping costs. */
+async function awaitConfirmation(order: Order, provider: PrintProvider, input: PrintOrderInput, actorLabel: string) {
+  const refusal = printumoRefusal(input);
+  if (refusal) {
+    const job = await logCall(provider, order.id, 'draft', refusal);
+    await handleFailure(order, 'klaarzetten', refusal, job.id, actorLabel);
+    return { ok: false, message: `Klaarzetten mislukt: ${refusal.error}` };
+  }
+  await transition(order.id, 'wacht_op_bevestiging', 'print', {
+    actorLabel,
+    reason: 'Printbestand klaar om na te kijken. Er is nog niets naar Printumo gestuurd',
+    expectFrom: ['printbestand_klaar'],
+  });
+  return { ok: true, message: 'Klaar om na te kijken. Er is nog niets naar Printumo gestuurd.' };
+}
+
+/** Longer than any function on Vercel can run (300 s): a claim older than this belongs to a crashed attempt. */
+const CLAIM_MAX_MS = 10 * 60_000;
+const SHIPPING_COST_TIMEOUT_MS = 5000;
+
+/**
+ * One attempt at a time. The claim is a print_jobs row, written under the lock of the order row, so a double click or a
+ * second tab finds it (or the new status) and stops. changeStatus() refuses to cancel while it is there.
+ */
+async function claimPlacing(orderId: string, provider: PrintProvider): Promise<string> {
+  const db = await getDb();
+  return db.transaction(async (tx) => {
+    const [current] = await tx.select({ status: orders.status }).from(orders).where(eq(orders.id, orderId)).for('update');
+    if (current?.status !== 'wacht_op_bevestiging') throw new PrintFlowError('Deze bestelling wacht niet (meer) op bevestiging.');
+    if (await isBeingPlaced(tx, orderId)) throw new OrderBusyError();
+    const [job] = await tx.insert(printJobs).values({ orderId, partner: provider.partner, action: 'confirm', mode: provider.mode, status: PLACING }).returning();
+    return job!.id;
+  });
+}
+
+/**
+ * An attempt that never finished (crash, time-out of the function): we do not know whether Printumo has the order, so
+ * drukker_onzeker and an internal mail, never a second attempt.
+ */
+export async function closeStalePlacing(orderId?: string): Promise<number> {
+  const db = await getDb();
+  const error = 'De vorige poging is afgebroken. Kijk bij Printumo na of de order bestaat';
+  const stale = await db
+    .select()
+    .from(printJobs)
+    .where(and(eq(printJobs.status, PLACING), lt(printJobs.createdAt, new Date(Date.now() - CLAIM_MAX_MS)), orderId ? eq(printJobs.orderId, orderId) : undefined));
+  for (const job of stale) {
+    const { order } = await load(job.orderId);
+    // First the status, then the claim (see placePrintumoOrder).
+    await handleFailure(order, 'bevestigen', { ok: false, request: null, response: null, externalId: null, status: 'onzeker', trackingUrl: null, error, uncertain: true }, job.id, 'systeem');
+    await db.update(printJobs).set({ status: 'fout: onzeker', error }).where(eq(printJobs.id, job.id));
+  }
+  return stale.length;
+}
+
+/** The confirm button for Printumo: this places the order. */
+async function placePrintumoOrder(orderId: string, actorLabel: string): Promise<{ ok: boolean; message: string }> {
+  await closeStalePlacing(orderId);
+  const { order, item } = await load(orderId);
+  await assertPrintable(order);
+  if (order.status !== 'wacht_op_bevestiging') throw new PrintFlowError('Deze bestelling wacht niet (meer) op bevestiging.');
+  const provider = printProvider();
+  if (provider.partner !== 'printumo')
+    throw new PrintFlowError('Printumo is nu niet de actieve drukker. Zet de status terug op "Printbestand klaar" om bij Gelato te drukken.');
+  const input = await buildInput('printumo', order, item);
+  const jobId = await claimPlacing(orderId, provider);
+
+  // Only for the log (Beheer → Aanroepen); the order goes on without it.
+  await logCall(provider, orderId, 'quote', await provider.quote(input, SHIPPING_COST_TIMEOUT_MS));
+
+  const answer = await provider.createDraft(input);
+  const call = answer.ok && !answer.externalId ? { ...answer, ok: false, error: 'geen order-id ontvangen', uncertain: true } : answer;
+  // First the status, then the claim: if we crash in between, the order can never be sent a second time.
+  const release = async () => (await getDb()).update(printJobs).set(outcome(call)).where(eq(printJobs.id, jobId));
+  if (!call.ok) {
+    await handleFailure(order, 'bevestigen', call, jobId, actorLabel);
+    await release();
+    return { ok: false, message: `Bevestigen mislukt: ${call.error}` };
+  }
+  const warnings = call.warnings?.length ? ` Waarschuwing van de drukker: ${call.warnings.join('; ')}` : '';
+  const text = provider.mode === 'mock' ? 'Dry-run: order niet echt naar Printumo gestuurd' : `Sandbox-order ${call.externalId} geplaatst bij Printumo${warnings && `.${warnings}`}`;
+  await transition(orderId, 'in_productie', 'print', {
+    actorLabel,
+    reason: text,
+    data: { externalId: call.externalId, mode: provider.mode, partner: provider.partner, ...(warnings ? { warnings: call.warnings } : {}) },
+    expectFrom: ['wacht_op_bevestiging'],
+  });
+  await release();
+  return { ok: true, message: `${text}.` };
 }
 
 /** The order at the printer, and the printer it was sent to: not necessarily the one that is active now. */
@@ -189,19 +282,23 @@ async function latestDraft(orderId: string) {
   const [job] = await db
     .select()
     .from(printJobs)
-    .where(and(eq(printJobs.orderId, orderId), eq(printJobs.action, 'draft'), isNotNull(printJobs.externalId)))
+    .where(and(eq(printJobs.orderId, orderId), inArray(printJobs.action, ['draft', 'confirm']), isNotNull(printJobs.externalId)))
     .orderBy(desc(printJobs.createdAt))
     .limit(1);
   return job ? { externalId: job.externalId!, mode: job.mode, provider: printProviderFor(asPartner(job.partner)) } : null;
 }
 
-/** Turns the draft into a real (paid) order at the printer. Only via the admin button, only with PRINT_MODE=live. */
+/**
+ * Only via the admin button. Gelato: turns the draft into a real (paid) order, only with PRINT_MODE=live.
+ * Printumo: places the order, for now only with a sandbox key (lib/env.ts).
+ */
 export async function confirmDraftOrder(orderId: string, actorLabel: string): Promise<{ ok: boolean; message: string }> {
   const { order } = await load(orderId);
   await assertPrintable(order);
+  if (order.status === 'wacht_op_bevestiging') return placePrintumoOrder(orderId, actorLabel);
   const draft = await latestDraft(orderId);
   const provider = draft?.provider ?? printProvider();
-  if (provider.partner === 'printumo') throw new PrintFlowError('Printumo kent geen conceptorders: er is niets om te bevestigen.');
+  if (provider.partner === 'printumo') throw new PrintFlowError('Deze bestelling wacht niet (meer) op bevestiging.');
   if (provider.mode !== 'live' || env().modes.print !== 'live') throw new PrintFlowError('Bevestigen kan alleen met PRINT_MODE=live en een Gelato-sleutel.');
   if (order.status !== 'bij_drukker_concept') throw new PrintFlowError('Er is geen conceptorder om te bevestigen.');
   if (!draft) throw new PrintFlowError('Geen order-id van de drukker gevonden.');
@@ -220,7 +317,8 @@ export async function confirmDraftOrder(orderId: string, actorLabel: string): Pr
 export async function refreshPrintStatus(orderId: string, actorLabel: string): Promise<{ ok: boolean; message: string }> {
   const { order } = await load(orderId);
   await assertPrintable(order);
-  const draft = await latestDraft(orderId);
+  // An id from before the order was put back belongs to an earlier attempt.
+  const draft = order.status === 'wacht_op_bevestiging' ? null : await latestDraft(orderId);
   if (!draft) return { ok: false, message: 'Er is nog geen order bij de drukker.' };
   const { provider, externalId } = draft;
   // A really sent order may not get an invented status because the key or PRINT_MODE is gone.
@@ -259,15 +357,62 @@ async function applyPrinterStatus(order: Order, target: OrderStatus | null, trac
   return { ok: true, message: `Status bij de drukker: ${raw}.` };
 }
 
-/** Gelato webhook: we only use it as a trigger and always fetch the real status ourselves. */
-export async function handlePrinterWebhook(externalId: string): Promise<'onbekend' | 'verwerkt'> {
+/** Webhook of a printer: we only use it as a trigger and always fetch the real status ourselves. */
+export async function handlePrinterWebhook(externalId: string, partner: PrintPartner = 'gelato'): Promise<'onbekend' | 'verwerkt'> {
   assertWinkel();
   if (!/^[A-Za-z0-9_-]{1,100}$/.test(externalId)) return 'onbekend';
   const db = await getDb();
-  const [job] = await db.select().from(printJobs).where(eq(printJobs.externalId, externalId)).limit(1);
+  const [job] = await db.select().from(printJobs).where(and(eq(printJobs.externalId, externalId), eq(printJobs.partner, partner))).limit(1);
   if (!job) return 'onbekend';
-  await refreshPrintStatus(job.orderId, 'gelato-webhook');
+  await refreshPrintStatus(job.orderId, `${partner}-webhook`);
   return 'verwerkt';
+}
+
+const CHECK_BUDGET_MS = 240_000;
+
+/**
+ * Fetches the status of every order at Printumo that is not delivered or cancelled yet. Printumo sends each webhook only
+ * once, so the daily task (app/api/cron/printumo) does this too. One by one, the longest untouched first; what does not
+ * fit in the time is for the next run.
+ */
+export async function checkPrintumoOrders(actorLabel: string): Promise<{ checked: number; failed: number; skipped: number }> {
+  assertWinkel();
+  const result = { checked: 0, failed: 0, skipped: 0 };
+  if (printProviderFor('printumo').mode === 'mock') return result;
+  await closeStalePlacing();
+  const db = await getDb();
+  const open = await db
+    .select({ id: orders.id, number: orders.number })
+    .from(orders)
+    .where(
+      and(
+        inArray(orders.status, ['bij_drukker_concept', 'in_productie', 'verzonden', 'drukker_onzeker']),
+        exists(
+          db
+            .select({ id: printJobs.id })
+            .from(printJobs)
+            .where(and(eq(printJobs.orderId, orders.id), eq(printJobs.partner, 'printumo'), isNotNull(printJobs.externalId))),
+        ),
+      ),
+    )
+    .orderBy(asc(orders.updatedAt));
+  const end = Date.now() + CHECK_BUDGET_MS;
+  for (const o of open) {
+    if (Date.now() > end) {
+      result.skipped++;
+      continue;
+    }
+    try {
+      // Put back and sent to Gelato afterwards: then it is no longer an order at Printumo.
+      if ((await latestDraft(o.id))?.provider.partner !== 'printumo') continue;
+      if ((await refreshPrintStatus(o.id, actorLabel)).ok) result.checked++;
+      else result.failed++;
+    } catch (e) {
+      result.failed++;
+      console.error(`[printumo] status van ${o.number} niet opgehaald:`, e instanceof Error ? e.message : e);
+    }
+  }
+  return result;
 }
 
 /**

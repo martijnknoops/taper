@@ -232,20 +232,34 @@ Alleen een test. De live winkel blijft op Gelato: op productie wordt `PRINT_PART
    `PRINT_PARTNER=printumo`, `PRINT_MODE=draft`, `PRINTUMO_API_KEY=<sandbox-sleutel>` (**geheim**) en `PRINTUMO_SANDBOX=true`.
    Met die laatste bevestig jij dat het een sandbox-sleutel is; zonder blijft het een dry-run. Opnieuw deployen.
 3. Beheer → Systeem: "Drukker (Printumo)" staat op `draft` en er zijn geen waarschuwingen.
-4. **Let op:** na een geslaagde (test)betaling gaat de order vanzelf naar Printumo, zoals het concept bij Gelato. Bestel in mat, met en
-   zonder lijst. Zijdeglans wordt geweigerd ("Printumo heeft geen zijdeglans").
-5. In de bestelling: PNG nakijken, order-id begint met `sandbox-`, "Status ophalen bij drukker". Kijk bij "Aanroepen" of het antwoord van
-   de statusaanvraag een echte status bevat (het adres en de veldnaam daarvan zijn een aanname, zie `docs/beslissingen.md`).
+4. Codes nakijken op je eigen computer, met de sandbox-sleutel lokaal ingevuld: `npx tsx scripts/printumo-check.ts`. Dat leest alleen.
+   Het adres van de lijst met codes kennen we niet; vindt het script niets, zoek het dan op https://printumo.com/api-docs en probeer
+   `--pad=/...`. Geef de uitkomst door.
+5. Bestel een poster met en een zonder lijst. Na de (test)betaling staat de bestelling op **"Wacht op bevestiging"** en is er nog niets
+   naar Printumo gestuurd. Kijk de PNG na, typ het bestelnummer en klik op "Bevestigen en naar Printumo sturen".
+6. Het order-id begint met `sandbox-`. Klik op "Status ophalen bij drukker" en kijk bij "Aanroepen" of het antwoord een echte status
+   bevat (het adres en de veldnaam daarvan zijn een aanname, zie `docs/beslissingen.md`).
 
-**Open als Printumo echt de drukker wordt:**
+## Overstap naar Printumo
 
-- [ ] TODO Martijn: naturel hout is nu `framing_id` 14 (Oak Nature). Bevestigen.
-- [ ] TODO Martijn: zijdeglans bestaat niet bij Printumo. Weghalen uit de winkel, of niet overstappen?
-- [ ] Teksten aanpassen: privacybeleid (noemt Gelato), papier (nu 200 g/m²) en levertijd.
-- [ ] Webhook bouwen: `X-Printumo-Signature` is een HMAC-SHA256 over de ruwe body met de API-sleutel, in hex. Printumo probeert maar één
-      keer, dus daarnaast regelmatig zelf de status ophalen. De sandbox stuurt geen webhooks.
-- [ ] Echte orders toelaten (`PRINT_MODE=live`): Printumo kent geen concepten, dus de controle vóór het drukken moet dan in het beheer
-      gebeuren, vóór het versturen.
+Nog niet beslist. Productie blijft Gelato zolang de code dat afdwingt. Dit moet er gebeuren als je echt overstapt:
+
+- [ ] **Sandbox-test geslaagd**, met de statusvelden en de codes nagekeken (zie hierboven).
+- [ ] **Code aanpassen (aparte opdracht):** in `lib/env.ts` Printumo toelaten op productie, en in `lib/integrations/print/printumo.ts` de
+      eis dat het order-id met `sandbox-` begint omdraaien. Nu wordt elke echte order als alarm gemeld.
+- [ ] **Productiesleutel:** aparte API-sleutel zonder Sandbox mode, alleen in Vercel → Production (**geheim**). Vanaf dan is elke
+      bevestiging een echte, betalende order. Kijk ook na hoe auto-pay bij Printumo staat.
+- [ ] TODO: nakijken op printumo.com of een sandbox-sleutel aan een voorvoegsel te herkennen is. Dan kan de code een verkeerde sleutel
+      vooraf weigeren; nu merken we het pas aan het order-id, dus na het versturen.
+- [ ] **Webhook instellen bij Printumo:** de URL staat in Beheer → Systeem. De handtekening gebruikt de API-sleutel, er is geen extra
+      geheim. Kijk bij de eerste echte melding na of de bestelling herkend wordt (de naam van het veld is een aanname).
+- [ ] **`CRON_SECRET`** staat op productie: Printumo probeert een webhook maar één keer, de dagelijkse taak vangt de rest op.
+- [ ] **Prijzen** nakijken: ze zijn op Printumo berekend, zie `docs/opdrachten/prijzen-2026-12-22.md`.
+- [ ] **Lijst:** navragen bij Printumo of de poster al in de lijst zit. Tot dan staat er op /formaten een gele "[in te vullen]" en nergens
+      "klaar om op te hangen" (`lib/printer-info.ts`).
+- [ ] **Privacybeleid** laten nakijken door een jurist: verwerkersovereenkomst met Printumo, aan wie ze gegevens doorgeven, en of er iets
+      buiten de EU verwerkt wordt. Dat staat nu geel in de tekst.
+- [ ] Lopende Gelato-bestellingen eerst afwerken, of de Gelato-sleutel laten staan: die bestellingen blijven bij Gelato.
 
 ## Productiedatabase (eenmalig)
 

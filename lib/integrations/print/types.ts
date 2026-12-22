@@ -45,6 +45,7 @@ export interface PrintProvider {
   readonly mode: 'mock' | 'draft' | 'live';
   /** Price and delivery time only; never creates an order. */
   quote(input: QuoteInput, timeoutMs?: number): Promise<PrintCall>;
+  /** Gelato: a draft, not printed yet. Printumo has no drafts: an order that is real at once, so only after the confirm button. */
   createDraft(input: PrintOrderInput): Promise<PrintCall>;
   /** Turns a draft into a real order. Only allowed when mode === 'live' (checked by the caller AND here). */
   confirmDraft(externalId: string): Promise<PrintCall>;

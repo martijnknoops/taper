@@ -40,7 +40,7 @@ Vaste waarden: `print_type_id` 1 (Fine art paper print), `market_id` 3, `passepa
 | Geen lijst | `framing_id` | 2 |
 | Zwart | `framing_id` | 6 (Black Wood) |
 | Wit | `framing_id` | 18 (White Wood) |
-| Naturel hout | `framing_id` | 14 (Oak Nature), **nog te bevestigen door Martijn** |
+| Naturel hout | `framing_id` | 14 (Oak Nature) |
 
 - Liggend heeft geen eigen code: een afbeelding die breder is dan hoog, wordt liggend gedrukt.
 - **Zijdeglans:** Printumo biedt voor dit product alleen mat aan. Martijn heeft nog niet beslist of zijdeglans weg mag. Verberg

@@ -1,5 +1,6 @@
 import { env, type PrintPartner } from '@/lib/env';
 import type { OrderStatus } from '@/lib/orders/status';
+import { PRINTER_INFO } from '@/lib/printer-info';
 import { mapGelatoStatus, quoteMethods, type ShipmentMethod } from './gelato-body';
 import { createGelatoPrint } from './live';
 import { mockPrintProvider } from './mock';
@@ -9,7 +10,7 @@ import type { PrintProvider } from './types';
 
 export type { PrintProvider, PrintOrderInput, PrintCall, PrintItem, QuoteInput } from './types';
 
-export const PARTNER_NAMES: Record<PrintPartner, string> = { gelato: 'Gelato', printumo: 'Printumo' };
+export const PARTNER_NAMES: Record<PrintPartner, string> = { gelato: PRINTER_INFO.gelato.name, printumo: PRINTER_INFO.printumo.name };
 
 /** The printer new orders go to (PRINT_PARTNER). */
 export function printProvider(): PrintProvider {
@@ -20,7 +21,7 @@ export function printProvider(): PrintProvider {
 export function printProviderFor(partner: PrintPartner): PrintProvider {
   const e = env();
   const mode = e.printModes[partner];
-  if (partner === 'printumo') return mode === 'draft' && e.PRINTUMO_API_KEY ? createPrintumoPrint(e.PRINTUMO_API_KEY) : mockPrintumoProvider;
+  if (partner === 'printumo') return mode !== 'mock' && e.PRINTUMO_API_KEY ? createPrintumoPrint(e.PRINTUMO_API_KEY, mode) : mockPrintumoProvider;
   return mode !== 'mock' && e.GELATO_API_KEY ? createGelatoPrint(e.GELATO_API_KEY, mode) : mockPrintProvider;
 }
 

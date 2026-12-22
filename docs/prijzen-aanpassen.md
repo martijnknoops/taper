@@ -22,13 +22,12 @@ Nederland op € 6,95."_ De agent doet de rest en toont je een tabel met oud en 
    - posterprijzen (los en ingelijst): tussen € 10 en € 500;
    - verzendkosten en cadeauverpakking: tussen € 0 en € 50 (cadeauverpakking mag `null` zijn: nog niet te koop);
    - digitale versie: tussen € 1 en € 50, of `null` (nog niet te koop);
-   - meerprijs zijdeglans: tussen € 0 en € 50;
    - Zone 3 (los en ingelijst, `PRICES.zone3`): zelfde grenzen als de posterprijzen (€ 10 tot € 500), of `null`;
    - meerprijs meerdere routes (`PRICES.multiRouteSurcharge`): tussen € 0 en € 50, of `null`.
 
    `null` betekent: nog niet te koop. Voor een poster (Zone 3) toont de editor dan "Prijs volgt" zonder bestelknop, en de
    server weigert de bestelling (`NotForSaleError`). Cadeauverpakking en digitale versie met `null` worden **nergens**
-   getoond (prijsopdracht 14 december 2026). Een meerprijs van `0` (zijdeglans, meerdere routes) geeft geen extra regel en
+   getoond (prijsopdracht 14 december 2026). Een meerprijs van `0` (meerdere routes) geeft geen extra regel en
    geen "+ € 0"; de teksten zeggen dan "zelfde prijs".
 
    Ligt een gevraagde prijs buiten die grenzen, stop dan en vraag Martijn eerst. De grenzen pas je alleen aan op
@@ -56,7 +55,7 @@ Deze blijven `TODO` tot Martijn ze kiest:
   terugkomt. Tot dan blijven ze `null`, en ook met een prijs zou een Zone 3-bestelling geweigerd worden.
 
 Besloten in de prijsopdracht van 14 december 2026 (`docs/opdrachten/prijzen-2026-12-14.md`): verzending naar Nederland
-`0` (inbegrepen), meerprijs zijdeglans `0`, meerprijs meerdere routes `0` (17 december).
+`0` (inbegrepen), meerprijs meerdere routes `0` (17 december). Zijdeglans is sinds 22 december 2026 niet meer te koop.
 
 **Zodra Martijn een Zone 3-prijs kiest**, moeten ook deze testregels mee, want die controleren nu dat de prijs nog open
 is:
@@ -78,7 +77,7 @@ of een prijsafspraak **letterlijk** en moeten bij een wijziging meegenomen worde
 | --- | --- | --- |
 | `lib/pricing.ts` | alle bedragen | altijd |
 | `components/editor/Editor.tsx` | "incl. btw, verzending inbegrepen naar België en Nederland"; "Prijs volgt" bij `null`; meerprijs van een lijst ("Een lijst kost + € 30 …", berekend) | als verzending niet meer inbegrepen is |
-| `components/site/PriceTable.tsx`, `app/(site)/zone-2/page.tsx`, `app/(site)/zone-3/page.tsx` | prijzen en meerprijs lijst (berekend), "Verzending inbegrepen naar België en Nederland", "Mat of zijdeglans: zelfde prijs", meerdere routes "zelfde prijs als één route" | tekst over verzending als die niet meer inbegrepen is; de rest volgt automatisch |
+| `components/site/PriceTable.tsx`, `app/(site)/zone-2/page.tsx`, `app/(site)/zone-3/page.tsx` | prijzen en meerprijs lijst (berekend), "Verzending inbegrepen naar België en Nederland", meerdere routes "zelfde prijs als één route" | tekst over verzending als die niet meer inbegrepen is; de rest volgt automatisch |
 | `lib/structured-data.ts` | korte feiten: "incl. btw en verzending naar België en Nederland" | als verzending niet meer inbegrepen is |
 | `components/checkout/CheckoutForm.tsx`, `emails/OrderMails.tsx` | "inbegrepen" bij verzending als het bedrag 0 is | volgt automatisch |
 | `app/(site)/verzending-en-retour/page.tsx` | "België/Nederland: inbegrepen in de prijs" (of het bedrag) | volgt automatisch (juridische tekst: Martijn beslist) |

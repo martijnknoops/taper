@@ -122,12 +122,15 @@ describe('etalage: alles weigert, niets wordt geopend of geschreven', () => {
     const routes = [
       await import('@/app/api/webhooks/mollie/route'),
       await import('@/app/api/webhooks/gelato/route'),
+      await import('@/app/api/webhooks/printumo/route'),
       await import('@/app/api/verhaal/route'),
       await import('@/app/api/a/route'),
       await import('@/app/dev/betaling/kies/route'),
     ];
     const cron = await import('@/app/api/cron/cadeaubonnen/route');
     expect((await cron.GET(new Request('http://localhost/x'))).status).toBe(404);
+    const cronPrintumo = await import('@/app/api/cron/printumo/route');
+    expect((await cronPrintumo.GET(new Request('http://localhost/x'))).status).toBe(404);
     for (const r of routes) {
       const res = await r.POST(new Request('http://localhost/x', { method: 'POST', body: 'id=tr_abc' }));
       expect(res.status).toBe(404);

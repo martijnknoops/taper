@@ -10,12 +10,14 @@ const fmt = new Intl.DateTimeFormat('nl-BE', { dateStyle: 'short', timeStyle: 'm
 /** Print file + printer section of the order page. */
 export function PrintPanel({ order, jobs }: { order: Order; jobs: PrintJob[] }) {
   // An order that was already sent belongs to that printer, also when another one is active now.
-  const sent = jobs.filter((j) => j.action === 'draft' && j.externalId).sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())[0];
-  const provider = sent && order.status !== 'printbestand_klaar' ? printProviderFor(asPartner(sent.partner)) : printProvider();
+  const sent = jobs.filter((j) => ['draft', 'confirm'].includes(j.action) && j.externalId).sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())[0];
+  const waiting = order.status === 'wacht_op_bevestiging'; // Printumo only
+  const provider = waiting ? printProviderFor('printumo') : sent && order.status !== 'printbestand_klaar' ? printProviderFor(asPartner(sent.partner)) : printProvider();
   const { mode, partner } = provider;
   const printumo = partner === 'printumo';
   const paid = isPaidStatus(order.status);
   const canConfirm = !printumo && mode === 'live' && env().modes.print === 'live' && order.status === 'bij_drukker_concept';
+  const canPlace = env().printPartner === 'printumo';
   return (
     <section className="blk" data-testid="drukker">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -48,11 +50,33 @@ export function PrintPanel({ order, jobs }: { order: Order; jobs: PrintJob[] }) 
             {order.status === 'printbestand_klaar' && (
               <AdminForm action={createDraftAction}>
                 <input type="hidden" name="orderId" value={order.id} />
-                <button className="btn btn-sm">{printumo ? 'Sandbox-order bij Printumo aanmaken' : 'Conceptorder bij drukker aanmaken'}</button>
+                <button className="btn btn-sm">{printumo ? 'Klaarzetten voor bevestiging' : 'Conceptorder bij drukker aanmaken'}</button>
                 <small className="muted">
                   {printumo
-                    ? 'Printumo kent geen concepten: dit werkt alleen met een sandbox-sleutel. Het order-id moet met "sandbox-" beginnen.'
+                    ? 'Er gaat nog niets naar Printumo. Dat gebeurt pas als je bevestigt.'
                     : 'Eerst een offerte, dan een concept. Een concept wordt nog niet geprint.'}
+                </small>
+              </AdminForm>
+            )}
+            {waiting && (
+              <AdminForm action={confirmDraftAction} confirmText="Ik heb het printbestand nagekeken">
+                <input type="hidden" name="orderId" value={order.id} />
+                <p className="m-0 text-[15px]">
+                  Er is nog niets naar Printumo gestuurd. Printumo kent geen concepten: na je bevestiging is de order meteen geplaatst.
+                </p>
+                <div className="fld m-0">
+                  <label htmlFor="nummer">Typ {order.number} om te bevestigen</label>
+                  <input id="nummer" name="nummer" autoComplete="off" disabled={!canPlace} />
+                </div>
+                <button className="btn btn-sm" disabled={!canPlace}>
+                  Bevestigen en naar Printumo sturen
+                </button>
+                <small className="muted">
+                  {!canPlace
+                    ? 'Printumo is nu niet de actieve drukker. Zet de status terug op "Printbestand klaar" om bij Gelato te drukken.'
+                    : mode === 'mock'
+                      ? 'Dry-run: er wordt niets echt verstuurd.'
+                      : 'Test met een sandbox-sleutel: er wordt niets gedrukt.'}
                 </small>
               </AdminForm>
             )}
@@ -70,7 +94,7 @@ export function PrintPanel({ order, jobs }: { order: Order; jobs: PrintJob[] }) 
                 {!canConfirm && <small className="muted">Bevestigen kan alleen met PRINT_MODE=live en een Gelato-sleutel. Dit kost geld.</small>}
               </AdminForm>
             )}
-            {jobs.some((j) => j.externalId) && (
+            {!waiting && jobs.some((j) => j.externalId) && (
               <AdminForm action={refreshPrintStatusAction}>
                 <input type="hidden" name="orderId" value={order.id} />
                 <button className="btn btn-sm btn-alt">Status ophalen bij drukker</button>

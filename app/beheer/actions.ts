@@ -11,8 +11,9 @@ import { env } from '@/lib/env';
 import { authProvider } from '@/lib/integrations/auth';
 import { createDevSession } from '@/lib/integrations/auth/mock';
 import { brusselsDate, createCode, disableCode } from '@/lib/orders/discount';
-import { logEvent } from '@/lib/orders/service';
+import { logEvent, OrderBusyError } from '@/lib/orders/service';
 import { transition } from '@/lib/orders/transition';
+import type { Actor, OrderStatus } from '@/lib/orders/status';
 import { allowedTargets, isOrderStatus } from '@/lib/orders/status';
 import { sendOrderConfirmation, sendPaymentProblem, sendShipped } from '@/lib/orders/notifications';
 import { correctGiftCard, disableGiftCard, giftCardDetail, parseCorrection, setGiftCardRecipient } from '@/lib/gift-cards/admin';
@@ -80,6 +81,21 @@ export async function addNoteAction(_prev: ActionState, form: FormData): Promise
   return done(id, 'Notitie toegevoegd.');
 }
 
+/** Says so when the order moved on in the meantime (another tab, or just being sent to the printer). */
+async function adminTransition(id: string, from: OrderStatus, to: OrderStatus, actorLabel: string, reason: string, ok: string): Promise<ActionState> {
+  try {
+    const { changed } = await transition(id, to, 'admin' satisfies Actor, { actorLabel, reason, expectFrom: [from] });
+    if (changed) return done(id, ok);
+  } catch (e) {
+    if (!(e instanceof OrderBusyError)) throw e;
+    // A crashed attempt would keep the order busy forever.
+    const { closeStalePlacing } = await import('@/lib/print/service');
+    if (!(await closeStalePlacing(id))) return { error: e.message };
+  }
+  revalidatePath(`/beheer/bestellingen/${id}`);
+  return { error: 'De status van deze bestelling is intussen veranderd. Kijk de pagina na en probeer opnieuw.' };
+}
+
 export async function changeStatusAction(_prev: ActionState, form: FormData): Promise<ActionState> {
   const admin = await assertAdmin();
   const id = String(form.get('orderId'));
@@ -89,8 +105,7 @@ export async function changeStatusAction(_prev: ActionState, form: FormData): Pr
   if (reason.length < 3) return { error: 'Een reden is verplicht.' };
   const order = await loadOrder(id);
   if (!allowedTargets(order.status, 'admin').includes(to)) return { error: `Van ${order.status} naar ${to} is niet toegestaan.` };
-  await transition(id, to, 'admin', { actorLabel: adminActor(admin), reason, expectFrom: [order.status] });
-  return done(id, 'Status aangepast.');
+  return adminTransition(id, order.status, to, adminActor(admin), reason, 'Status aangepast.');
 }
 
 export async function cancelOrderAction(_prev: ActionState, form: FormData): Promise<ActionState> {
@@ -100,8 +115,7 @@ export async function cancelOrderAction(_prev: ActionState, form: FormData): Pro
   if (reason.length < 3) return { error: 'Een reden is verplicht.' };
   const order = await loadOrder(id);
   if (!allowedTargets(order.status, 'admin').includes('geannuleerd')) return { error: 'Deze bestelling kan niet (meer) geannuleerd worden.' };
-  await transition(id, 'geannuleerd', 'admin', { actorLabel: adminActor(admin), reason, expectFrom: [order.status] });
-  return done(id, 'Bestelling geannuleerd. Was ze betaald? Betaal dan terug in het Mollie-dashboard en zet daarna de status op terugbetaald.');
+  return adminTransition(id, order.status, 'geannuleerd', adminActor(admin), reason, 'Bestelling geannuleerd. Was ze betaald? Betaal dan terug in het Mollie-dashboard en zet daarna de status op terugbetaald.');
 }
 
 export async function setTrackingAction(_prev: ActionState, form: FormData): Promise<ActionState> {

@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { ContactEmail, H, LegalPage, Todo } from '@/components/legal/Legal';
 import { PRICES, formatEuro } from '@/lib/pricing';
 import { GENERAL_DELIVERY } from '@/lib/delivery';
+import { activePrinter } from '@/lib/printer-info';
 
 export const metadata: Metadata = pageMetadata('/verzending-en-retour');
 
@@ -31,8 +32,9 @@ export default function LeveringPage() {
       <H>Hoe snel?</H>
       <p>
         Elke poster wordt na je betaling speciaal voor jou gemaakt. We kijken de eerste bestellingen zelf na voor ze naar de drukker gaan.{' '}
-        {GENERAL_DELIVERY ? GENERAL_DELIVERY.text : <Todo>algemene levertermijn, te kiezen na &ldquo;Levertijden opvragen&rdquo; in het beheer</Todo>} Vul je
-        bij het bestellen je adres in, dan vragen we de verwachte leverperiode op bij onze drukker. Zodra je poster onderweg is, krijg je een
+        {GENERAL_DELIVERY ? GENERAL_DELIVERY.text : <Todo>algemene levertermijn, te kiezen na &ldquo;Levertijden opvragen&rdquo; in het beheer</Todo>}{' '}
+        {activePrinter().quotesDelivery && 'Vul je bij het bestellen je adres in, dan vragen we de verwachte leverperiode op bij onze drukker. '}
+        Zodra je poster onderweg is, krijg je een
         mail met de track-en-trace-link.
       </p>
 

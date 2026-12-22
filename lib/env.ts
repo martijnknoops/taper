@@ -128,7 +128,7 @@ export interface Env extends RawEnv {
   /** The printer new orders go to. Always gelato on Vercel production. `modes.print` is the mode of this printer. */
   printPartner: PrintPartner;
   /** Effective mode per printer: an existing order keeps talking to the printer it was sent to. */
-  printModes: { gelato: PrintMode; printumo: 'mock' | 'draft' };
+  printModes: Record<PrintPartner, PrintMode>;
   /** Validated GTM container id (GTM-XXXXXXX) or null. */
   gtmId: string | null;
   /** Consent management platform loaded via GTM, for the "Cookie-instellingen" footer link. */
@@ -177,15 +177,16 @@ export function parseEnv(input: Record<string, string | undefined>): Env {
   if (input.PRINT_PARTNER?.trim() && !['gelato', 'printumo'].includes(input.PRINT_PARTNER.trim().toLowerCase()))
     warnings.push('PRINT_PARTNER is niet gelato of printumo: de drukker is Gelato.');
   const sandboxConfirmed = raw.PRINTUMO_SANDBOX?.trim() === 'true';
+  // Printumo: draft and live do the same (it has no drafts, an order is placed on the confirm button), both only with a
+  // confirmed sandbox key and never on production.
   const printModes: Env['printModes'] = {
     gelato: raw.PRINT_MODE !== 'mock' && raw.GELATO_API_KEY ? raw.PRINT_MODE : 'mock',
-    printumo: raw.PRINT_MODE === 'draft' && raw.PRINTUMO_API_KEY && sandboxConfirmed && !production ? 'draft' : 'mock',
+    printumo: raw.PRINT_MODE !== 'mock' && raw.PRINTUMO_API_KEY && sandboxConfirmed && !production ? raw.PRINT_MODE : 'mock',
   };
   const print = printModes[printPartner];
   if (printPartner === 'printumo') {
-    if (raw.PRINT_MODE === 'live') warnings.push('PRINT_MODE=live is niet toegelaten met Printumo: dry-run. Alleen draft kan.');
-    if (raw.PRINT_MODE === 'draft' && !raw.PRINTUMO_API_KEY) warnings.push('PRINT_MODE=draft maar PRINTUMO_API_KEY ontbreekt: dry-run.');
-    if (raw.PRINT_MODE === 'draft' && raw.PRINTUMO_API_KEY && !sandboxConfirmed)
+    if (raw.PRINT_MODE !== 'mock' && !raw.PRINTUMO_API_KEY) warnings.push(`PRINT_MODE=${raw.PRINT_MODE} maar PRINTUMO_API_KEY ontbreekt: dry-run.`);
+    if (raw.PRINT_MODE !== 'mock' && raw.PRINTUMO_API_KEY && !sandboxConfirmed)
       warnings.push('PRINTUMO_SANDBOX=true ontbreekt: dry-run. Zet dit alleen als PRINTUMO_API_KEY een sandbox-sleutel is.');
   } else if (raw.PRINT_MODE !== 'mock' && !raw.GELATO_API_KEY) warnings.push(`PRINT_MODE=${raw.PRINT_MODE} maar GELATO_API_KEY ontbreekt: dry-run.`);
 

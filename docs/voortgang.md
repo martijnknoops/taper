@@ -652,3 +652,29 @@ Opdracht `docs/opdrachten/printumo-preview-2026-12-22.md`, branch `printumo/2026
 
 **Open (Martijn)**
 - Sleutel en variabelen op de preview, en daarna een testbestelling: `docs/lancering.md`, "Printumo testen op de preview".
+
+## Printumo, vervolg – klaar (22 december 2026)
+
+Opdracht `docs/opdrachten/printumo-vervolg-2026-12-22.md`, zelfde branch `printumo/2026-12-22`, niet naar `main`.
+
+**Klaar**
+- Zijdeglans is nergens meer te koop, ook niet bij Gelato. Oude bestellingen blijven leesbaar en werken nog.
+- Papier, lijst en naam van de drukker op /formaten, in de vragen, de korte feiten, de gestructureerde gegevens en het privacybeleid volgen
+  de actieve drukker (`lib/printer-info.ts`). Productie toont Gelato.
+- Printumo krijgt pas iets na bevestiging in het beheer. Nieuwe status "Wacht op bevestiging"; dubbel klikken geeft één order.
+- Webhook voor Printumo met gecontroleerde handtekening, en een dagelijkse statuscontrole (alleen op productie, nu dus nog zonder werk).
+- Beheer → Drukker en Beheer → Systeem aangepast voor Printumo. Script `scripts/printumo-check.ts` om de codes na te kijken.
+- Geen migratie nodig.
+
+**Getest**
+- `npm test`: 523 groen. Typecheck en lint schoon.
+- Browsertests, alle groepen: winkel, tracking, etalage en een nieuwe groep voor Printumo in dry-run (poort 3103). In de winkelgroep zocht
+  één test (`fase13`) nog de papierkeuze; na de aanpassing is dat bestand volledig opnieuw gedraaid en groen.
+
+**Niet getest**
+- De echte API en webhook van Printumo. De aannames staan in `docs/beslissingen.md`.
+
+**Open (Martijn)**
+- `npx tsx scripts/printumo-check.ts` draaien en de uitkomst doorgeven; daarna een testbestelling op de preview.
+- Bij Printumo navragen of een ingelijste poster al in de lijst zit.
+- Voor een echte overstap: `docs/lancering.md`, "Overstap naar Printumo".

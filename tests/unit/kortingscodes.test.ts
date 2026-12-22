@@ -25,7 +25,7 @@ const LABEL = 'Testernaam';
 const FAR = '2099-12-31';
 const newCode = async (expiresOn = FAR) => (await createCode(LABEL, expiresOn, 'beheer:test')).code;
 
-function checkout(discountCode: string, product: { format?: '30x40' | '50x70'; paper?: 'mat' | 'zijdeglans'; frame?: Frame } = {}) {
+function checkout(discountCode: string, product: { format?: '30x40' | '50x70'; frame?: Frame } = {}) {
   const config = demoPosterConfig('half');
   return checkoutSchema.parse({
     design: { config: { ...config, route: { ...config.route, demo: false } }, product: { format: '30x40', paper: 'mat', frame: 'geen', ...product } },
@@ -154,7 +154,7 @@ describe('weigeren', () => {
 describe('bestellen en betalen met een code', () => {
   it('€ 1 bij Mollie, volle prijs en korting bewaard; betaald = gebruikt, en niet nog eens', async () => {
     const code = await newCode();
-    const order = await createOrder(checkout(code.toLowerCase(), { format: '50x70', paper: 'zijdeglans' }));
+    const order = await createOrder(checkout(code.toLowerCase(), { format: '50x70' }));
     expect(order).toMatchObject({ discountCode: code, subtotalCents: 4900, discountCents: 4800, totalCents: 100 });
     expect(await statusOfCode(code)).toBe('in_gebruik');
     await startPayment(order.id);

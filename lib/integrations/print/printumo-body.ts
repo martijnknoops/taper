@@ -22,7 +22,7 @@ const FRAMING_ID: Record<string, number> = {
   'geen-lijst': 2,
   zwart: 6, // Black Wood
   wit: 18, // White Wood
-  eik: 14, // Oak Nature. TODO: to be confirmed by Martijn.
+  eik: 14, // Oak Nature, confirmed by Martijn on 22 December 2026
 };
 
 export const NO_SEMI_GLOSS = 'Printumo heeft geen zijdeglans';

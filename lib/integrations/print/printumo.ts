@@ -19,7 +19,7 @@ const idOf = (v: unknown): string | null => (typeof v === 'string' && v ? v : ty
 
 const NO_CONFIRM = 'Printumo kent geen conceptorders: er is niets om te bevestigen.';
 
-export function createPrintumoPrint(apiKey: string): PrintProvider {
+export function createPrintumoPrint(apiKey: string, mode: 'draft' | 'live' = 'draft'): PrintProvider {
   /** Some network errors quote the header they choke on, so the key is removed from everything we keep. */
   const redact = (s: string) => s.replaceAll(apiKey, '***');
 
@@ -60,11 +60,12 @@ export function createPrintumoPrint(apiKey: string): PrintProvider {
 
   return {
     partner: 'printumo',
-    mode: 'draft',
+    mode,
     /** Printumo has no quote. The shipping profiles are only kept in the log, for the shipping cost. */
     async quote(input, timeoutMs) {
       return printumoRefusal(input) ?? strip(await call('GET', '/shipping_profiles', undefined, timeoutMs));
     },
+    /** Not a draft: this places the order. Called by the confirm button only (lib/print/service.ts). */
     async createDraft(input) {
       const refusal = printumoRefusal(input);
       if (refusal) return refusal;

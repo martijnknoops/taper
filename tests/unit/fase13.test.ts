@@ -157,8 +157,8 @@ describe('fase 13 B: korte feitelijke alinea en llms.txt', () => {
     if (GENERAL_DELIVERY) expect(full.endsWith(GENERAL_DELIVERY.text)).toBe(true);
     const t = shortFactsText(null);
     for (const c of [PRICES.poster['30x40'], PRICES.poster['50x70'], PRICES.framed['30x40'], PRICES.framed['50x70']]) expect(t).toContain(formatEuro(c));
-    // Price brief 14 December 2026: no surcharge for zijdeglans, so none is mentioned.
-    expect(t).toContain('mat of zijdeglans kost hetzelfde');
+    expect(t).not.toMatch(/zijdeglans/i);
+    expect(t).toContain('Elke poster wordt gedrukt op mat Premium-papier van 200 g/m².');
     expect(t).not.toContain('extra');
     expect(t).toContain('België en Nederland');
     expect(t).not.toMatch(/werkdag|dagen|levertijd|review|klanten/i);

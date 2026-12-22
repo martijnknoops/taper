@@ -29,7 +29,7 @@ import {
 import { hasElevation, isFlatRoute } from '@/lib/poster/zone3';
 import { productFor } from '@/lib/poster/product';
 import { allowedCollection, availableCollections } from '@/lib/poster/collection';
-import { FORMATS, FRAMES, PRICES, formatEuro, frameSurchargeText, unitPriceOrNull, type Format, type Frame, type Paper } from '@/lib/pricing';
+import { FORMATS, FRAMES, PAPER, PRICES, formatEuro, frameSurchargeText, unitPriceOrNull, type Format, type Frame } from '@/lib/pricing';
 import { FRAME_LABELS } from '@/lib/frame-labels';
 import { parseGpx } from '@/lib/route/gpx';
 import { DEFAULT_TRIM_M, TRIM_OPTIONS, ZONE3_ELEVATION_WEIGHT, formatDutchDate, processRaw, routeForPoster } from '@/lib/route/process';
@@ -113,8 +113,9 @@ function multiTitle(legs: LoadedLeg[], kind: MultiKind): string {
  * `orderStop`: the visitor text while the order stop is on (null = ordering open). Designing keeps working.
  * `etalage`: showcase (SITE_MODE=etalage): everything stays in the browser, the story comes from the template without
  * any server call, and ordering is not possible yet.
+ * `readyToHang`: whether the active printer delivers frames ready to hang (lib/printer-info.ts).
  */
-export function Editor({ orderStop = null, etalage = false }: { orderStop?: string | null; etalage?: boolean }) {
+export function Editor({ orderStop = null, etalage = false, readyToHang }: { orderStop?: string | null; etalage?: boolean; readyToHang: boolean }) {
   const router = useRouter();
   const [routeMode, setRouteMode] = useState<RouteMode>('een');
   const [multiKind, setMultiKind] = useState<MultiKind>('onderdelen');
@@ -132,7 +133,7 @@ export function Editor({ orderStop = null, etalage = false }: { orderStop?: stri
   const [tone, setTone] = useState<Tone>('nuchter');
   const [storySource, setStorySource] = useState<PosterConfig['storySource']>('sjabloon');
   const [note, setNote] = useState('');
-  const [product, setProduct] = useState<{ format: Format | 'digitaal'; paper: Paper; frame: Frame }>({ format: '30x40', paper: 'mat', frame: 'geen' });
+  const [product, setProduct] = useState<{ format: Format | 'digitaal'; frame: Frame }>({ format: '30x40', frame: 'geen' });
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -357,7 +358,7 @@ export function Editor({ orderStop = null, etalage = false }: { orderStop?: stri
   const physical = product.format !== 'digitaal';
   // In "several routes" the price is that of several routes, also while the files are still being added.
   const choice = useMemo(
-    () => (physical ? { ...productFor({ format: product.format as Format, paper: product.paper, frame: product.frame }, config), multiRoute: routeMode === 'meer' || !!route.multi } : null),
+    () => (physical ? { ...productFor({ format: product.format as Format, paper: PAPER, frame: product.frame }, config), multiRoute: routeMode === 'meer' || !!route.multi } : null),
     [physical, product, config, routeMode, route.multi],
   );
   const priceCents = choice ? unitPriceOrNull(choice) : PRICES.digital;
@@ -382,7 +383,7 @@ export function Editor({ orderStop = null, etalage = false }: { orderStop?: stri
 
   const order = () => {
     if (!canOrder) return;
-    saveDesign({ config, product: { format: product.format as Format, paper: product.paper, frame: product.frame } });
+    saveDesign({ config, product: { format: product.format as Format, paper: PAPER, frame: product.frame } });
     router.push('/bestellen');
   };
 
@@ -768,19 +769,9 @@ export function Editor({ orderStop = null, etalage = false }: { orderStop?: stri
                   {!zone3On && (
                     <p className="muted mb-0 mt-2 text-[13px]" data-testid="lijst-meerprijs">
                       Een lijst kost {frameSurchargeText(product.format as Format)} bij {FORMATS[product.format as Format].label}.
-                      {product.format === '50x70' && product.frame !== 'geen' && <> Groot formaat, klaar om op te hangen.</>}
+                      {product.format === '50x70' && product.frame !== 'geen' && <> {readyToHang ? 'Groot formaat, klaar om op te hangen.' : 'Groot formaat.'}</>}
                     </p>
                   )}
-                  <div className="lab mb-2 mt-4">Papier</div>
-                  <Chips
-                    label="Papier"
-                    value={product.paper}
-                    onChange={(v) => setProduct((p) => ({ ...p, paper: v }))}
-                    items={[
-                      { v: 'mat', label: 'Mat' },
-                      { v: 'zijdeglans', label: PRICES.zijdeglansSurcharge > 0 ? `Zijdeglans (+${formatEuro(PRICES.zijdeglansSurcharge)})` : 'Zijdeglans' },
-                    ]}
-                  />
                 </>
               )}
             </section>

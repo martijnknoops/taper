@@ -3,6 +3,7 @@ import { FORMATS, PRICES, formatEuro, type Country, type Format } from '@/lib/pr
 import { answerText, faq } from '@/content/vragen';
 import { PAGE_META } from '@/lib/page-meta';
 import { isEtalage } from '@/lib/site-mode';
+import { activePrinter } from '@/lib/printer-info';
 import { SITE_URL, SOCIAL_LINKS, absoluteUrl } from '@/lib/site';
 
 /**
@@ -53,8 +54,7 @@ export function organizationJsonLd() {
 }
 
 /**
- * The Zone 2 poster with one offer per size, with and without frame (matte and silk cost the same since the price brief
- * of 14 December 2026; any PRICES.zijdeglansSurcharge would come on top). One shipping rate per delivery country, from
+ * The Zone 2 poster with one offer per size, with and without frame. The paper is that of the active printer (lib/printer-info.ts). One shipping rate per delivery country, from
  * PRICES.shipping (Belgium and the Netherlands: included). Availability MadeToOrder: every poster is printed on order.
  */
 export function zone2ProductJsonLd(path: '/zone-2' | '/formaten', general: GeneralDelivery | null = GENERAL_DELIVERY) {
@@ -93,7 +93,8 @@ export function zone2ProductJsonLd(path: '/zone-2' | '/formaten', general: Gener
     '@id': `${url}#product`,
     name: 'Taper-poster, collectie Zone 2',
     description:
-      'Een poster van je eigen route uit een GPX- of FIT-bestand, met je cijfers en een kort verhaal. Staand of liggend, mat of zijdeglans, zonder lijst of in een houten lijst.',
+      `Een poster van je eigen route uit een GPX- of FIT-bestand, met je cijfers en een kort verhaal. Staand of liggend, op ${activePrinter().paper}, zonder lijst of in een houten lijst.`,
+    material: activePrinter().paper,
     image: absoluteUrl('/opengraph-image'),
     url,
     brand: { '@type': 'Brand', name: 'Taper' },
@@ -130,8 +131,9 @@ export function shortFactsParagraphs(general: GeneralDelivery | null = GENERAL_D
   return [
     'Taper maakt een poster van je eigen route: je uploadt het GPX- of FIT-bestand van je wandeltocht, loop, rit of zwemtocht en krijgt een poster met je route, je cijfers en een kort verhaal. ' +
       'Voor wandelaars, lopers, fietsers en zwemmers, en als cadeau.',
-    'Je kiest 30 × 40 of 50 × 70 cm, staand of liggend, op mat of zijdeglanspapier, zonder lijst of in een houten lijst (zwart, wit of naturel hout).',
-    `Een poster kost ${p('30x40')} (30 × 40) of ${p('50x70')} (50 × 70), ingelijst ${fr('30x40')} of ${fr('50x70')}, incl. btw en verzending naar België en Nederland; ${PRICES.zijdeglansSurcharge > 0 ? `zijdeglans kost ${formatEuro(PRICES.zijdeglansSurcharge)} extra` : 'mat of zijdeglans kost hetzelfde'}.`,
+    'Je kiest 30 × 40 of 50 × 70 cm, staand of liggend, zonder lijst of in een houten lijst (zwart, wit of naturel hout). ' +
+      `Elke poster wordt gedrukt op ${activePrinter().paper}.`,
+    `Een poster kost ${p('30x40')} (30 × 40) of ${p('50x70')} (50 × 70), ingelijst ${fr('30x40')} of ${fr('50x70')}, incl. btw en verzending naar België en Nederland.`,
     'Taper levert in België en Nederland.' + (general ? ` ${general.text}` : ''),
   ];
 }

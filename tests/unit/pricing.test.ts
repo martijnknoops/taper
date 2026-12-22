@@ -9,7 +9,7 @@ describe('prijzen (briefing punt 5)', () => {
     expect(unitPriceCents({ format: '50x70', paper: 'mat', frame: 'geen' })).toBe(4900);
     expect(unitPriceCents({ format: '50x70', paper: 'mat', frame: 'eiken' })).toBe(9900);
   });
-  it('zijdeglans kost hetzelfde als mat, zonder regel "+ € 0" in het overzicht', () => {
+  it('een oude bestelling met zijdeglans blijft leesbaar: zelfde prijs, zonder extra regel', () => {
     expect(unitPriceCents({ format: '50x70', paper: 'zijdeglans', frame: 'wit' })).toBe(9900);
     const b = priceBreakdown({ format: '30x40', paper: 'zijdeglans', frame: 'geen' });
     expect(b.totalCents).toBe(3900);

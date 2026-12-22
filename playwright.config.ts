@@ -13,6 +13,8 @@ const PORT = 3100;
 const TRACKING_PORT = 3101;
 /** Third server for phase 10: production build in showcase mode (SITE_MODE=etalage) with a read-only data folder. */
 const ETALAGE_PORT = 3102;
+/** Fourth server: Printumo as the printer, dry-run (22 December 2026). */
+const PRINTUMO_PORT = 3103;
 const ETALAGE_DATA = '.data/e2e-etalage';
 const executablePath = process.env.PW_CHROMIUM_PATH;
 const launchOptions = executablePath ? { executablePath } : {};
@@ -27,13 +29,14 @@ export default defineConfig({
   reporter: [['list']],
   use: { baseURL: `http://localhost:${PORT}`, trace: 'retain-on-failure', locale: 'nl-BE', launchOptions },
   projects: [
-    { name: 'desktop', testIgnore: /(tracking|etalage|layout)\.spec\.ts/, use: { ...devices['Desktop Chrome'], launchOptions } },
-    { name: 'mobiel', testIgnore: /(tracking|etalage|layout)\.spec\.ts/, use: { ...devices['Pixel 7'], launchOptions } },
+    { name: 'desktop', testIgnore: /(tracking|etalage|layout|printumo)\.spec\.ts/, use: { ...devices['Desktop Chrome'], launchOptions } },
+    { name: 'mobiel', testIgnore: /(tracking|etalage|layout|printumo)\.spec\.ts/, use: { ...devices['Pixel 7'], launchOptions } },
     { name: 'etalage-desktop', testMatch: /(etalage|zone3-routes)\.spec\.ts/, use: { ...devices['Desktop Chrome'], launchOptions, baseURL: `http://localhost:${ETALAGE_PORT}` } },
     { name: 'etalage-mobiel', testMatch: /(etalage|zone3-routes)\.spec\.ts/, use: { ...devices['Pixel 7'], launchOptions, baseURL: `http://localhost:${ETALAGE_PORT}` } },
     // Phase 12: layout audit on 10 viewports in light and dark mode, plus screenshots (tests/e2e/layout.spec.ts).
     { name: 'layout', testMatch: /layout\.spec\.ts/, use: { ...devices['Desktop Chrome'], launchOptions } },
     { name: 'tracking', testMatch: /tracking\.spec\.ts/, use: { ...devices['Desktop Chrome'], launchOptions, baseURL: `http://localhost:${TRACKING_PORT}` } },
+    { name: 'printumo', testMatch: /printumo\.spec\.ts/, use: { ...devices['Desktop Chrome'], launchOptions, baseURL: `http://localhost:${PRINTUMO_PORT}` } },
   ],
   webServer: [
     {
@@ -71,6 +74,25 @@ export default defineConfig({
         TRACKING_MODE: 'live',
         NEXT_PUBLIC_GTM_ID: 'GTM-TEST123',
         NEXT_PUBLIC_CMP: 'cookiebot',
+      },
+    },
+    {
+      command: `npx tsx scripts/e2e-prepare.ts && npx next dev -p ${PRINTUMO_PORT}`,
+      url: `http://localhost:${PRINTUMO_PORT}`,
+      timeout: 180_000,
+      reuseExistingServer: false,
+      env: {
+        TAPER_DATA_DIR: '.data/e2e-printumo',
+        TAPER_NEXT_DIST_DIR: '.next/e2e-printumo',
+        NEXT_PUBLIC_SITE_URL: `http://localhost:${PRINTUMO_PORT}`,
+        ADMIN_NOTIFY_EMAIL: 'intern@taper.test',
+        ADMIN_EMAILS: 'beheer@taper.test',
+        PRINT_PARTNER: 'printumo',
+        // Empty on purpose: always the dry-run, whatever .env.local says.
+        PRINTUMO_API_KEY: '',
+        TRACKING_MODE: 'off',
+        NEXT_PUBLIC_GTM_ID: '',
+        NEXT_PUBLIC_CMP: '',
       },
     },
     {

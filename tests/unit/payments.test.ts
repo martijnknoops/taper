@@ -13,7 +13,7 @@ import { mockPayments } from '@/db/schema';
 function checkoutInput(overrides: Record<string, unknown> = {}) {
   const config = demoPosterConfig('half');
   return {
-    design: { config: { ...config, route: { ...config.route, demo: false } }, product: { format: '50x70', paper: 'zijdeglans', frame: 'eiken' } },
+    design: { config: { ...config, route: { ...config.route, demo: false } }, product: { format: '50x70', paper: 'mat', frame: 'eiken' } },
     email: 'Koper@Voorbeeld.test',
     phone: '',
     billing: { firstName: 'Test', lastName: 'Koper', street: 'Voorbeeldstraat', houseNumber: '5', addition: '', postalCode: '9000', city: 'Gent', country: 'BE' },
@@ -47,7 +47,7 @@ describe('bestellen', () => {
   it('berekent de prijs op de server, niet in de browser', async () => {
     const data = checkoutSchema.parse(checkoutInput());
     const order = await createOrder(data);
-    expect(order.totalCents).toBe(9900); // 50x70 ingelijst 99, zijdeglans zonder meerprijs
+    expect(order.totalCents).toBe(9900); // 50x70 ingelijst 99
     expect(order.status).toBe('concept');
     expect(order.number).toMatch(/^TP-\d{4}-\d{5}$/);
     expect(order.email).toBe('koper@voorbeeld.test');

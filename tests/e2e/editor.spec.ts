@@ -72,10 +72,9 @@ test('opties: stijl, toon, formaat en lijst veranderen poster en prijs', async (
   await page.getByRole('group', { name: 'Formaat' }).getByRole('button', { name: '50 × 70 cm' }).click();
   await expect(page.getByTestId('prijs')).toHaveText('€ 99');
   await expect(page.getByTestId('lijst-meerprijs')).toHaveText('Een lijst kost + € 50 bij 50 × 70 cm. Groot formaat, klaar om op te hangen.');
-  // Zijdeglans costs the same as mat: no "+ € 5" anywhere.
-  await expect(page.getByRole('group', { name: 'Papier' }).getByRole('button', { name: 'Zijdeglans', exact: true })).toBeVisible();
-  await page.getByRole('group', { name: 'Papier' }).getByRole('button', { name: 'Zijdeglans', exact: true }).click();
-  await expect(page.getByTestId('prijs')).toHaveText('€ 99');
+  // Every poster is matte since 22 December 2026: there is no choice of paper.
+  await expect(page.getByRole('group', { name: 'Papier' })).toHaveCount(0);
+  await expect(page.locator('main')).not.toContainText(/zijdeglans/i);
 
   await page.getByRole('group', { name: 'Stijl' }).getByRole('button', { name: 'Nachtblauw' }).click();
   await expect(page.getByTestId('poster-preview').locator('svg rect').first()).toHaveAttribute('fill', '#111a2e');

@@ -15,7 +15,7 @@ import { env, type Env } from '@/lib/env';
  */
 export const BYPASS_PARAM = 'x-vercel-protection-bypass';
 
-export type WebhookPath = '/api/webhooks/mollie' | '/api/webhooks/gelato';
+export type WebhookPath = '/api/webhooks/mollie' | '/api/webhooks/gelato' | '/api/webhooks/printumo';
 
 export function webhookUrl(path: WebhookPath, e: Env = env()): string {
   const url = new URL(path, e.NEXT_PUBLIC_SITE_URL.replace(/\/$/, '') + '/');

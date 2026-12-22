@@ -222,14 +222,13 @@ test.describe('prijsopdracht 14 december: bestellen tot de nepbetaling', () => {
       design: async (p) => {
         await p.getByTestId('bestand').setInputFiles('tests/fixtures/loop-10k.gpx');
         await expect(p.getByTestId('poster-preview')).toContainText('50:00');
-        await expect(p.getByRole('group', { name: 'Papier' }).getByRole('button', { name: 'Mat' })).toHaveAttribute('aria-pressed', 'true');
       },
     });
     await page.getByRole('button', { name: 'Betaald', exact: true }).click();
     await expectPaid(page);
   });
 
-  test('ingelijst 50 × 70 (naturel hout, zijdeglans): € 99, zonder meerprijs voor zijdeglans', async ({ page }) => {
+  test('ingelijst 50 × 70 (naturel hout): € 99, altijd mat', async ({ page }) => {
     await orderUntilPayment(page, {
       total: '€ 99',
       design: async (p) => {
@@ -239,11 +238,10 @@ test.describe('prijsopdracht 14 december: bestellen tot de nepbetaling', () => {
         await p.getByRole('group', { name: 'Lijst' }).getByRole('button', { name: 'Naturel hout' }).click();
         await expect(p.getByTestId('lijst-meerprijs')).toContainText('+ € 50');
         await expect(p.getByTestId('lijst-meerprijs')).toContainText('Groot formaat, klaar om op te hangen.');
-        await p.getByRole('group', { name: 'Papier' }).getByRole('button', { name: 'Zijdeglans', exact: true }).click();
       },
       overview: async (p) => {
-        await expect(p.getByTestId('overzicht')).toContainText('Zijdeglans');
-        await expect(p.getByTestId('overzicht')).not.toContainText('Zijdeglanspapier');
+        await expect(p.getByTestId('overzicht')).toContainText('Mat');
+        await expect(p.getByTestId('overzicht')).not.toContainText(/zijdeglans/i);
       },
     });
   });

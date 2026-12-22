@@ -3,6 +3,7 @@ import { STATUS_LABELS, type OrderStatus } from '@/lib/orders/status';
 const COLOURS: Partial<Record<OrderStatus, string>> = {
   betaald: '#d8f0dc',
   printbestand_klaar: '#d8f0dc',
+  wacht_op_bevestiging: '#ffe9a8',
   bij_drukker_concept: '#dfe8fb',
   in_productie: '#dfe8fb',
   verzonden: '#e4dcf7',

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { PAPER } from '@/lib/pricing';
 import {
   COLLECTIONS,
   LEG_SPORTS,
@@ -151,7 +152,7 @@ export const checkoutSchema = z
     design: z
       .object({
         config: posterConfigSchema,
-        product: z.object({ format: z.enum(['30x40', '50x70']), paper: z.enum(['mat', 'zijdeglans']), frame: z.enum(['geen', 'zwart', 'eiken', 'wit']) }),
+        product: z.object({ format: z.enum(['30x40', '50x70']), paper: z.literal(PAPER, { message: 'Zijdeglans bestaat niet meer: elke poster is mat. Open je ontwerp opnieuw.' }), frame: z.enum(['geen', 'zwart', 'eiken', 'wit']) }),
       })
       .superRefine((d, ctx) => {
         // A poster whose texts do not fit is never ordered, whatever the browser says (phase 17).

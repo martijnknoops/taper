@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { and, eq } from 'drizzle-orm';
 import { getDb } from '@/db/client';
-import { emailLog, orders, payments, printJobs } from '@/db/schema';
+import { emailLog, orderItems, orders, payments, printJobs } from '@/db/schema';
 import { createOrder, startPayment } from '@/lib/orders/checkout';
 import { processMolliePayment } from '@/lib/orders/payments';
 import { runAfterPaid } from '@/lib/orders/pipeline';
@@ -17,10 +17,10 @@ import { createTestOrder } from './helpers';
 
 const MM = 72 / 25.4;
 
-async function paidOrder(frame: 'geen' | 'zwart' | 'eiken' = 'zwart', paper: 'mat' | 'zijdeglans' = 'mat', format: '30x40' | '50x70' = '30x40') {
+async function paidOrder(frame: 'geen' | 'zwart' | 'eiken' = 'zwart', format: '30x40' | '50x70' = '30x40') {
   const config = demoPosterConfig('half');
   const data = checkoutSchema.parse({
-    design: { config: { ...config, route: { ...config.route, demo: false } }, product: { format, paper, frame } },
+    design: { config: { ...config, route: { ...config.route, demo: false } }, product: { format, paper: 'mat', frame } },
     email: 'print@voorbeeld.test',
     billing: { firstName: 'Print', lastName: 'Klant', street: 'Drukstraat', houseNumber: '3', addition: '', postalCode: '2000', city: 'Antwerpen', country: 'BE' },
     isGift: false,
@@ -123,9 +123,10 @@ describe('Gelato dry-run', () => {
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
-  it('prijsopdracht 14 december: lijst + zijdeglans wordt aanvaard, kost evenveel als mat en gaat naar het juiste Gelato-product', async () => {
-    const order = await paidOrder('eiken', 'zijdeglans', '50x70');
-    expect(order.totalCents).toBe(9900); // same as 50 × 70 mat framed
+  it('een bestaande bestelling met zijdeglans: printbestand en status blijven werken, met de juiste Gelato-code', async () => {
+    const order = await paidOrder('eiken', '50x70');
+    // Ordered before 22 December 2026, when zijdeglans was still for sale.
+    await (await getDb()).update(orderItems).set({ paper: 'zijdeglans' }).where(eq(orderItems.orderId, order.id));
     await runAfterPaid(order.id);
     expect(await statusOf(order.id)).toBe('bij_drukker_concept');
     const draft = (await jobsOf(order.id)).find((j) => j.action === 'draft')!;
@@ -133,6 +134,8 @@ describe('Gelato dry-run', () => {
     // "Premium Semi-Glossy Paper Wooden Framed Poster", Ready-to-hang, eik = Wood (natural-wood).
     expect(uid).toBe(GELATO_PRODUCT_UIDS['50x70-zijdeglans-eik']);
     expect(uid).toMatch(/^frame_and_poster_mounted_product_frs_500x700-mm_frc_natural-wood_.*_pt_200-gsm-coated-silk_/);
+    await simulatePrinterStatus(order.id, 'shipped', 'test');
+    expect(await statusOf(order.id)).toBe('verzonden');
   });
 
   it('bevestigen kan niet in nepmodus', async () => {

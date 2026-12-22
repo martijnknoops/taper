@@ -12,9 +12,7 @@ const LIMITS = {
   poster: { min: 10 * EUR, max: 500 * EUR },
   shippingAndGiftWrap: { min: 0, max: 50 * EUR },
   digital: { min: 1 * EUR, max: 50 * EUR },
-  /** Not named in the phase 9 brief; same bounds as shipping so a typo (e.g. 5000 for € 5) is caught too. */
-  surcharge: { min: 0, max: 50 * EUR },
-  /** Phase 11: surcharge for several routes on one print. Same bounds as the other surcharges (not set by Martijn yet). */
+   /** Phase 11: surcharge for several routes on one print. Same bounds as shipping (not set by Martijn yet). */
   multiRoute: { min: 0, max: 50 * EUR },
 };
 
@@ -29,7 +27,6 @@ describe('prijsgrenzen (bewaakt een tikfout bij een prijswijziging)', () => {
     const all = [
       ...Object.values(PRICES.poster),
       ...Object.values(PRICES.framed),
-      PRICES.zijdeglansSurcharge,
       ...Object.values(PRICES.shipping),
       ...(PRICES.digital === null ? [] : [PRICES.digital]),
       ...(PRICES.giftWrap === null ? [] : [PRICES.giftWrap]),
@@ -71,11 +68,6 @@ describe('prijsgrenzen (bewaakt een tikfout bij een prijswijziging)', () => {
     }
   });
 
-  it('meerprijs zijdeglans tussen € 0 en € 50', () => {
-    expect(PRICES.zijdeglansSurcharge).toBeGreaterThanOrEqual(LIMITS.surcharge.min);
-    expect(PRICES.zijdeglansSurcharge).toBeLessThanOrEqual(LIMITS.surcharge.max);
-  });
-
   it('Zone 3: elke posterprijs (los en ingelijst) tussen € 10 en € 500, of null (nog niet te koop)', () => {
     for (const v of zone3Prices())
       if (v !== null) {
@@ -111,7 +103,7 @@ describe('prijsgrenzen (bewaakt een tikfout bij een prijswijziging)', () => {
               }
               const b = priceBreakdown(p, 'BE');
               expect(b.totalCents).toBeGreaterThanOrEqual(LIMITS.poster.min);
-              expect(b.totalCents).toBeLessThanOrEqual(LIMITS.poster.max + LIMITS.surcharge.max + LIMITS.multiRoute.max + LIMITS.shippingAndGiftWrap.max);
+              expect(b.totalCents).toBeLessThanOrEqual(LIMITS.poster.max + LIMITS.multiRoute.max + LIMITS.shippingAndGiftWrap.max);
             }
   });
 
@@ -122,11 +114,11 @@ describe('prijsgrenzen (bewaakt een tikfout bij een prijswijziging)', () => {
           for (const country of Object.keys(PRICES.shipping) as Country[]) {
             const b = priceBreakdown({ format, frame, paper }, country);
             expect(b.totalCents).toBeGreaterThanOrEqual(LIMITS.poster.min);
-            expect(b.totalCents).toBeLessThanOrEqual(LIMITS.poster.max + LIMITS.surcharge.max + LIMITS.shippingAndGiftWrap.max);
+            expect(b.totalCents).toBeLessThanOrEqual(LIMITS.poster.max + LIMITS.shippingAndGiftWrap.max);
           }
   });
 
-  it('prijsopdracht 14 december: zijdeglans kost evenveel als mat, met en zonder lijst', () => {
+  it('oude bestellingen met zijdeglans houden een prijs, dezelfde als mat', () => {
     for (const format of formats)
       for (const frame of Object.keys(FRAMES) as Frame[])
         for (const multiRoute of [false, true]) {
@@ -136,7 +128,7 @@ describe('prijsgrenzen (bewaakt een tikfout bij een prijswijziging)', () => {
         }
   });
 
-  it('prijsopdracht 14 december: lijst + zijdeglans wordt aanvaard en koppelt aan "Premium Semi-Glossy Paper Wooden Framed Poster"', () => {
+  it('oude bestellingen met lijst + zijdeglans blijven gekoppeld aan "Premium Semi-Glossy Paper Wooden Framed Poster"', () => {
     for (const format of formats)
       for (const frame of ['zwart', 'wit', 'eiken'] as const)
         for (const orientation of ['staand', 'liggend'] as const) {

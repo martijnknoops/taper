@@ -73,7 +73,8 @@ Claude Code leest of wijzigt `.env.local` nooit; dat doe je zelf.
 
 - `npm test` draait zonder netwerk en zonder sleutels, op een database in het geheugen.
 - `npm run test:e2e` start zelf een server op poort 3100 met een eigen datamap (`.data/e2e`) en de seed-data, en een
-  tweede server op poort 3101 met Google Tag Manager aan (test-ID, `.data/e2e-tracking`) voor de tracking-tests.
+  tweede server op poort 3101 met Google Tag Manager aan (test-ID, `.data/e2e-tracking`) voor de tracking-tests. Een aparte server op poort 3103
+  draait met Printumo als drukker (dry-run).
   Aanvragen naar Google worden in die tests onderschept en geblokkeerd.
   Op je Mac installeer je de browser eenmalig met `npx playwright install chromium`.
   In de dev container zit de browser al in het image (`/opt/ms-playwright`, zie `.devcontainer/Dockerfile`), omdat de

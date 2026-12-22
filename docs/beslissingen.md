@@ -1190,3 +1190,44 @@ code leest er geen bedrag uit. De klant ziet de algemene levertermijn; bij het a
 **2026-12-22: Een onbekende waarde in `PRINT_PARTNER` stopt de site niet.**
 Een tikfout geeft Gelato en een waarschuwing. Bij de andere schakelaars geeft een foute waarde een fout; hier zou dat de live winkel
 kunnen platleggen.
+
+## Printumo, vervolg (22 december 2026)
+
+**2026-12-22: Zijdeglans is niet meer te koop, ook niet bij Gelato (Martijn).**
+Elke nieuwe poster is mat; de server weigert zijdeglans. De waarde blijft wel in de code en de database bestaan, met de Gelato-codes, zodat
+oudere bestellingen leesbaar blijven en hun printbestand en status blijven werken. Een ontwerp met zijdeglans dat nog in een open
+browsertab zit, wordt mat; de klant ziet "Mat" in het overzicht vóór het betalen.
+
+**2026-12-22: Naturel hout is bij Printumo Oak Nature, `framing_id` 14 (bevestigd door Martijn).**
+Op de site blijft het "naturel hout".
+
+**2026-12-22: Teksten over de drukker staan op één plek, `lib/printer-info.ts`.**
+Naam, papier, lijst en soort printbestand per drukker. De site toont altijd de drukker van die omgeving, dus productie toont Gelato.
+
+**2026-12-22: "Klaar om op te hangen" staat er niet bij Printumo.**
+Volgens printumo.com hebben hun lijsten klemmen aan de achterkant waarmee je de print zelf in de lijst plaatst. Of de poster al ingelijst
+aankomt, is dus onzeker. /formaten toont daar een gele "[in te vullen]". Gelezen via een zoekmachine, want de site zelf is vanuit de
+container niet bereikbaar. Alternatief: de belofte laten staan; dat is een claim die misschien niet klopt.
+
+**2026-12-22: Nieuwe status "Wacht op bevestiging" in plaats van "Conceptorder bij drukker" hergebruiken.**
+Bij "Conceptorder" staat er iets bij de drukker, hier nog niets. Eén status voor beide zou in het beheer verwarren. Geen migratie nodig: de
+status is een tekstveld. De klant ziet "we kijken je poster na voor hij gedrukt wordt".
+
+**2026-12-22: Eén order per bevestiging, met een slot in de database.**
+Bij het klikken zet Taper eerst een regel "bezig" in `print_jobs`, terwijl de bestelling op slot staat. Een tweede klik of tab ziet die regel
+en stopt, en annuleren kan dan ook even niet. Breekt de poging af, dan wordt ze na 10 minuten "drukker onzeker" met een interne mail (bij de
+volgende klik of de dagelijkse taak), nooit een tweede poging. Weigert Printumo duidelijk (bv. een foute postcode), dan blijft de bestelling
+wachten en mag je opnieuw bevestigen.
+
+**2026-12-22: `PRINT_MODE=draft` en `live` doen bij Printumo hetzelfde.**
+Er zijn geen concepten, en de knop is de controle. Beide werken alleen met `PRINTUMO_SANDBOX=true` en nooit op productie. Of je aan de sleutel
+zelf kan zien dat het een sandbox-sleutel is, weten we niet; zie `docs/lancering.md`.
+
+**2026-12-22: Webhook van Printumo: het veld met het ordernummer is een aanname.**
+De handtekening is bekend, de inhoud van de melding niet. De code zoekt in `api_image_order_id` en `id`. Herkent ze niets in een echte
+melding, dan kijkt ze alle open Printumo-bestellingen na. De inhoud zelf wordt nooit geloofd.
+
+**2026-12-22: De dagelijkse controle draait alleen op productie.**
+Vercel voert geplande taken niet uit op een preview. Nu doet ze dus nog niets; op de preview gebruik je "Status ophalen bij drukker".
+
+**Nog in te vullen:** de uitkomst van `scripts/printumo-check.ts` (codes van formaten en lijsten), zodra Martijn die heeft.

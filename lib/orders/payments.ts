@@ -81,5 +81,5 @@ export async function processMolliePayment(molliePaymentId: string): Promise<{ o
 }
 
 function isPaidLike(s: string) {
-  return ['printbestand_klaar', 'bij_drukker_concept', 'in_productie', 'verzonden', 'geleverd', 'drukker_onzeker'].includes(s);
+  return ['printbestand_klaar', 'wacht_op_bevestiging', 'bij_drukker_concept', 'in_productie', 'verzonden', 'geleverd', 'drukker_onzeker'].includes(s);
 }

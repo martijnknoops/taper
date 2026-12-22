@@ -1,5 +1,5 @@
 /**
- * Fresh local data for the end-to-end tests: empties .data/e2e (or .data/e2e-tracking), migrates and seeds.
+ * Fresh local data for the end-to-end tests: empties .data/e2e (or .data/e2e-tracking, .data/e2e-printumo), migrates and seeds.
  * With TAPER_SFEER_VOORBEELD=1 it also makes example mood photos (plain colour areas, clearly not real photos) in
  * public/sfeer/voorbeeld/ (not in Git), through the same script that processes Martijn's photos (phase 13).
  */
@@ -37,8 +37,8 @@ async function exampleMoodPhotos() {
 
 async function main() {
   const dir = env().dataDir;
-  if (!dir.endsWith(path.join('.data', 'e2e')) && !dir.endsWith(path.join('.data', 'e2e-tracking')))
-    throw new Error('e2e-prepare draait alleen op .data/e2e of .data/e2e-tracking');
+  if (!['e2e', 'e2e-tracking', 'e2e-printumo'].some((d) => dir.endsWith(path.join('.data', d))))
+    throw new Error('e2e-prepare draait alleen op .data/e2e, .data/e2e-tracking of .data/e2e-printumo');
   fs.rmSync(dir, { recursive: true, force: true });
   await seed();
   // TEST values, only so the tests can buy a gift card. The real minimum and maximum are Martijn's choice in /beheer.

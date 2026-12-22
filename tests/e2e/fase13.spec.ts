@@ -118,7 +118,7 @@ test.describe('editor: alle opties zichtbaar in de stappen', () => {
     const headings = await page.locator('main h2').allTextContents();
     expect(headings).toEqual(['1. Je route', '2. Stijl', '3. Je verhaal', '4. Teksten', '5. Kaart en route', '6. Formaat en afwerking']);
     for (const s of ['route', 'stijl', 'verhaal', 'teksten', 'kaart', 'formaat']) await expect(page.locator(`[data-stap="${s}"] h2 + p.muted`)).toBeVisible();
-    const groups = ['Stijl', 'Lettertype', 'Kaartachtergrond', 'Toon', 'Kleur van de route', 'Lijndikte', 'Plaats van de titel', 'Formaat', 'Richting', 'Lijst', 'Papier'];
+    const groups = ['Stijl', 'Lettertype', 'Kaartachtergrond', 'Toon', 'Kleur van de route', 'Lijndikte', 'Plaats van de titel', 'Formaat', 'Richting', 'Lijst'];
     for (const g of groups) await expect(page.getByRole('group', { name: g, exact: true }), g).toBeVisible();
     for (const t of ['Afstand', 'Tijd', 'Tempo of snelheid', 'Hoogtemeters', 'Markeringen: start, snelste en zwaarste km', 'Kilometermarkers', 'Hoogteprofiel', 'Verhaal op de poster tonen'])
       await expect(page.getByLabel(t, { exact: true }), t).toBeVisible();
