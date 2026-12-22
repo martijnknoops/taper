@@ -1,3 +1,9 @@
+export interface EmailAttachment {
+  filename: string;
+  content: Uint8Array;
+  contentType: string;
+}
+
 export interface OutgoingEmail {
   to: string;
   subject: string;
@@ -7,6 +13,7 @@ export interface OutgoingEmail {
   type: string;
   idempotencyKey: string;
   replyTo?: string;
+  attachments?: EmailAttachment[];
 }
 
 export interface EmailProvider {

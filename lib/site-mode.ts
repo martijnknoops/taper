@@ -28,7 +28,7 @@ export function etalageNotFound(): Response {
 }
 
 /** Paths that do not exist in showcase mode (shop, order pages, admin, dev tools, API). */
-export const ETALAGE_BLOCKED_PREFIXES = ['/bestellen', '/bestelling', '/beheer', '/dev', '/api'] as const;
+export const ETALAGE_BLOCKED_PREFIXES = ['/bestellen', '/bestelling', '/cadeaubon', '/beheer', '/dev', '/api'] as const;
 
 export function isBlockedInEtalage(pathname: string): boolean {
   return ETALAGE_BLOCKED_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`));

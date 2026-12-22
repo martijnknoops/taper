@@ -1,7 +1,10 @@
 import { and, eq, sql } from 'drizzle-orm';
 import { getDb, type Db } from '@/db/client';
 import { orderCounters, orderEvents, orders, type Order } from '@/db/schema';
-import { assertTransition, type Actor, type OrderStatus } from './status';
+import { syncGiftCardWithOrder } from '@/lib/gift-cards/ledger';
+import { formatEuro } from '@/lib/pricing';
+import { syncCodeWithOrder } from './discount';
+import { MOLLIE_ACTOR, assertTransition, type Actor, type OrderStatus } from './status';
 
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
 type DbOrTx = Db | Tx;
@@ -87,12 +90,31 @@ export async function changeStatus(
       reason: opts.reason ?? null,
       data: opts.data,
     });
+    if (!(await syncCodeWithOrder(tx, updated!)))
+      await logEvent(tx, {
+        orderId,
+        type: 'betaling',
+        actor: 'systeem',
+        reason: `Betaald met kortingscode ${updated!.discountCode}, maar die hoorde niet meer bij deze bestelling: nakijken of ze twee keer gebruikt is.`,
+      });
+    const gift = await syncGiftCardWithOrder(tx, updated!);
+    // Without Mollie the card is the only proof of payment: no full cover, no `betaald` (this rolls everything back).
+    if (actor === 'giftcard' && (!gift.ok || !updated!.giftCardCode || updated!.totalCents !== 0)) throw new Error('De cadeaubon dekt deze bestelling niet.');
+    if (!gift.ok)
+      await logEvent(tx, {
+        orderId,
+        type: 'betaling',
+        actor: 'systeem',
+        reason: `Betaald, maar cadeaubon ${updated!.giftCardCode} heeft te weinig saldo voor ${formatEuro(updated!.giftCardCents)}: nakijken in Beheer → Cadeaubonnen.`,
+      });
+    if (gift.releasedCents)
+      await logEvent(tx, { orderId, type: 'betaling', actor: 'systeem', reason: `${formatEuro(gift.releasedCents)} teruggezet op cadeaubon ${updated!.giftCardCode}` });
     return { changed: true, order: updated!, from };
   });
 }
 
 export function actorLabel(actor: Actor): string {
-  return { mollie: 'mollie-webhook', system: 'systeem', print: 'drukker', admin: 'beheer', customer: 'klant' }[actor];
+  return { mollie: MOLLIE_ACTOR, system: 'systeem', print: 'drukker', admin: 'beheer', customer: 'klant', giftcard: 'cadeaubon' }[actor];
 }
 
 export async function getOrder(id: string): Promise<Order | null> {

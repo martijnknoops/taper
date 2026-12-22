@@ -1,6 +1,7 @@
 import type { MetadataRoute } from 'next';
 import { env } from '@/lib/env';
 import { indexingAllowed } from '@/lib/seo';
+import { SITE_URL } from '@/lib/site';
 
 /**
  * While the shop does not really sell (test version or showcase), crawling is ALLOWED, so search engines can see the
@@ -12,10 +13,9 @@ export const dynamic = 'force-dynamic';
 
 export default function robots(): MetadataRoute.Robots {
   const e = env();
-  const base = e.NEXT_PUBLIC_SITE_URL.replace(/\/$/, '');
   if (!indexingAllowed(e)) return { rules: { userAgent: '*', allow: '/' } };
   return {
     rules: { userAgent: '*', allow: '/', disallow: ['/beheer', '/dev', '/api', '/bestelling', '/bestellen'] },
-    sitemap: `${base}/sitemap.xml`,
+    sitemap: `${SITE_URL}/sitemap.xml`,
   };
 }

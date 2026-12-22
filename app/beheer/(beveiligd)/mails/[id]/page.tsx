@@ -20,6 +20,14 @@ export default async function MailPreviewPage({ params }: { params: Promise<{ id
       <p className="muted">
         Aan {m.recipient} · {m.type} · {m.status}
       </p>
+      {m.type === 'cadeaubon' && m.giftCardId && (
+        <p>
+          Bijlage:{' '}
+          <a href={`/beheer/cadeaubonnen/${m.giftCardId}/pdf`} target="_blank">
+            cadeaubon-taper.pdf
+          </a>
+        </p>
+      )}
       {m.previewHtml ? (
         <>
           {/* sandbox without permissions: no scripts, no navigation from the mail content */}

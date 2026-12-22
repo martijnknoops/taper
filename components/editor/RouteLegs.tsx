@@ -105,6 +105,7 @@ export function RouteLegs({
                       </option>
                     ))}
                   </select>
+                  {leg.sport === 'anders' && <small>Niet herkend in je bestand? Kies de sport zelf.</small>}
                 </div>
               </div>
             </div>
@@ -122,13 +123,13 @@ export function RouteLegs({
                 Einde inkorten
               </label>
               <span className="ml-auto flex gap-1.5">
-                <button type="button" className="chip min-h-9 px-3 text-sm" onClick={() => move(i, i - 1)} disabled={i === 0} aria-label={`${leg.name} omhoog`}>
+                <button type="button" className="chip min-w-11 justify-center px-3 text-sm" onClick={() => move(i, i - 1)} disabled={i === 0} aria-label={`${leg.name} omhoog`}>
                   ↑
                 </button>
-                <button type="button" className="chip min-h-9 px-3 text-sm" onClick={() => move(i, i + 1)} disabled={i === legs.length - 1} aria-label={`${leg.name} omlaag`}>
+                <button type="button" className="chip min-w-11 justify-center px-3 text-sm" onClick={() => move(i, i + 1)} disabled={i === legs.length - 1} aria-label={`${leg.name} omlaag`}>
                   ↓
                 </button>
-                <button type="button" className="chip min-h-9 px-3 text-sm" onClick={() => onRemove(leg.id)} aria-label={`${leg.name} verwijderen`}>
+                <button type="button" className="chip px-3 text-sm" onClick={() => onRemove(leg.id)} aria-label={`${leg.name} verwijderen`}>
                   Verwijder
                 </button>
               </span>

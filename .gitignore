@@ -14,3 +14,17 @@ test-results/
 # Build/test artefacts
 tsconfig.tsbuildinfo
 *.log
+
+# Mood photos: originals (with EXIF/GPS) never in Git; example photos for the browser tests are generated
+public/sfeer/origineel/
+# Originals dropped straight into public/sfeer/ (not processed, may carry metadata): only the processed files go in Git
+public/sfeer/*.jpg
+public/sfeer/*.jpeg
+public/sfeer/*.png
+public/sfeer/*.heic
+public/sfeer/*.tif
+public/sfeer/*.tiff
+public/sfeer/voorbeeld/
+
+# Review images (phase 17), made with: npx tsx scripts/poster-review.ts
+docs/review/

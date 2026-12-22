@@ -1,5 +1,5 @@
 import { buildDraftOrderBody, buildQuoteBody, CONFIRM_BODY, GELATO_BASE_URL } from './gelato-body';
-import type { PrintCall, PrintOrderInput, PrintProvider } from './types';
+import type { PrintCall, PrintProvider, QuoteInput } from './types';
 
 /**
  * Gelato Order API v4 over HTTPS with header X-API-KEY.
@@ -10,14 +10,14 @@ import type { PrintCall, PrintOrderInput, PrintProvider } from './types';
 const TIMEOUT_MS = 20_000;
 
 export function createGelatoPrint(apiKey: string, mode: 'draft' | 'live'): PrintProvider {
-  async function call(method: 'GET' | 'POST' | 'PATCH', path: string, body?: unknown): Promise<PrintCall> {
+  async function call(method: 'GET' | 'POST' | 'PATCH', path: string, body?: unknown, timeoutMs = TIMEOUT_MS): Promise<PrintCall> {
     const request = { method, url: `${GELATO_BASE_URL}${path}`, body: body ?? null };
     try {
       const res = await fetch(request.url, {
         method,
         headers: { 'X-API-KEY': apiKey, 'Content-Type': 'application/json' },
         body: body ? JSON.stringify(body) : undefined,
-        signal: AbortSignal.timeout(TIMEOUT_MS),
+        signal: AbortSignal.timeout(timeoutMs),
       });
       const text = await res.text();
       let json: Record<string, unknown> | null = null;
@@ -51,7 +51,7 @@ export function createGelatoPrint(apiKey: string, mode: 'draft' | 'live'): Print
     }
   }
 
-  function refuseTodo(input: PrintOrderInput): PrintCall | null {
+  function refuseTodo(input: QuoteInput): PrintCall | null {
     const missing = input.items.filter((i) => !i.productUid).map((i) => i.productKey);
     if (!missing.length) return null;
     return {
@@ -69,8 +69,8 @@ export function createGelatoPrint(apiKey: string, mode: 'draft' | 'live'): Print
   return {
     partner: 'gelato',
     mode,
-    async quote(input) {
-      return refuseTodo(input) ?? call('POST', '/v4/orders:quote', buildQuoteBody(input));
+    async quote(input, timeoutMs) {
+      return refuseTodo(input) ?? call('POST', '/v4/orders:quote', buildQuoteBody(input), timeoutMs);
     },
     async createDraft(input) {
       return refuseTodo(input) ?? call('POST', '/v4/orders', buildDraftOrderBody(input));

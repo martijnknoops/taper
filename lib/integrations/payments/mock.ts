@@ -47,7 +47,7 @@ export const mockPaymentsProvider: PaymentProvider = {
         description: input.description,
         redirectUrl: input.redirectUrl,
         webhookUrl: input.webhookUrl,
-        metadata: { orderId: input.orderId },
+        metadata: input.metadata,
       })
       .returning();
     g.__mockIdem.set(input.idempotencyKey, id);

@@ -5,16 +5,23 @@ import { eq } from 'drizzle-orm';
 import { getDb } from '@/db/client';
 import { emailLog } from '@/db/schema';
 import { env } from '@/lib/env';
-import { emailProvider } from '@/lib/integrations/email';
+import { emailProvider, type EmailAttachment } from '@/lib/integrations/email';
 import { logEvent } from '@/lib/orders/service';
 
-export type EmailType =
-  | 'contact_intern'
-  | 'bestelbevestiging'
-  | 'betaling_mislukt'
-  | 'verzonden'
-  | 'intern_nieuwe_bestelling'
-  | 'intern_drukker_fout';
+export const EMAIL_TYPES = [
+  'contact_intern',
+  'contact_bevestiging',
+  'bestelbevestiging',
+  'betaling_mislukt',
+  'betaling_verlopen',
+  'betaling_geannuleerd',
+  'verzonden',
+  'cadeaubon',
+  'cadeaubon_gepland',
+  'intern_nieuwe_bestelling',
+  'intern_drukker_fout',
+] as const;
+export type EmailType = (typeof EMAIL_TYPES)[number];
 
 export interface SendInput {
   type: EmailType;
@@ -25,6 +32,10 @@ export interface SendInput {
   idempotencyKey: string;
   orderId?: string;
   contactRequestId?: string;
+  giftCardId?: string;
+  /** Default: EMAIL_REPLY_TO. */
+  replyTo?: string;
+  attachments?: EmailAttachment[];
   /** Who triggered it, for the order timeline. */
   actor?: string;
 }
@@ -48,6 +59,7 @@ export async function sendEmail(input: SendInput): Promise<SendResult> {
     .values({
       orderId: input.orderId ?? null,
       contactRequestId: input.contactRequestId ?? null,
+      giftCardId: input.giftCardId ?? null,
       type: input.type,
       recipient: input.to,
       subject: input.subject,
@@ -68,7 +80,8 @@ export async function sendEmail(input: SendInput): Promise<SendResult> {
       text,
       type: input.type,
       idempotencyKey: input.idempotencyKey,
-      replyTo: env().EMAIL_REPLY_TO,
+      replyTo: input.replyTo ?? env().EMAIL_REPLY_TO,
+      attachments: input.attachments,
     });
     const status = provider.mode === 'mock' ? 'mock' : 'verzonden';
     await db.update(emailLog).set({ status, providerId: id }).where(eq(emailLog.id, claimed.id));

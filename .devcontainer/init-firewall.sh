@@ -119,7 +119,9 @@ for domain in \
     "support.cookiebot.com" \
     "cookiefirst.com" \
     "support.cookiefirst.com" \
-    "developers.facebook.com"; do
+    "developers.facebook.com" \
+    "aws-0-eu-west-1.pooler.supabase.com" \
+    "aws-1-eu-west-1.pooler.supabase.com"; do
     ips=$(dig +noall +answer A "$domain" | awk '$4 == "A" {print $5}' || true)
     if [ -z "$ips" ]; then
         echo "WARNING: could not resolve $domain (skipped)"

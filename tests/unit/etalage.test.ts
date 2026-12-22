@@ -15,6 +15,9 @@ vi.mock('next/headers', () => ({
   },
 }));
 
+// As after the real launch; during the soft launch this switch is off (tests/unit/kortingscodes.test.ts).
+vi.mock('@/lib/features', async (orig) => ({ ...(await orig<typeof import('@/lib/features')>()), SEARCH_ENGINES_ALLOWED: true }));
+
 describe('SITE_MODE: validatie', () => {
   it('standaard winkel', () => {
     expect(parseEnv({}).modes.site).toBe('winkel');
@@ -91,6 +94,9 @@ describe('etalage: alles weigert, niets wordt geopend of geschreven', () => {
     await expect(retryPaymentAction(form({ number: 'TP-2026-00001', token: 'x' }))).rejects.toBeInstanceOf(EtalageError);
     const { createOrder, startPayment } = await import('@/lib/orders/checkout');
     await expect(createOrder({} as never)).rejects.toBeInstanceOf(EtalageError);
+    const { buyGiftCardAction, retryGiftCardPaymentAction } = await import('@/app/actions/gift-cards');
+    await expect(buyGiftCardAction({})).rejects.toBeInstanceOf(EtalageError);
+    await expect(retryGiftCardPaymentAction(form({ id: 'x' }))).rejects.toBeInstanceOf(EtalageError);
     await expect(startPayment('00000000-0000-0000-0000-000000000000')).rejects.toBeInstanceOf(EtalageError);
     const { processMolliePayment } = await import('@/lib/orders/payments');
     await expect(processMolliePayment('tr_abc')).rejects.toBeInstanceOf(EtalageError);
@@ -100,7 +106,7 @@ describe('etalage: alles weigert, niets wordt geopend of geschreven', () => {
     const { contactAction } = await import('@/app/actions/public');
     await expect(contactAction({ status: 'idle' }, form({ name: 'A', organisation: 'B', email: 'a@voorbeeld.test' }))).rejects.toBeInstanceOf(EtalageError);
     const { submitContact } = await import('@/lib/contact/service');
-    await expect(submitContact({ name: 'A', organisation: 'B', email: 'a@voorbeeld.test', message: '' })).rejects.toBeInstanceOf(EtalageError);
+    await expect(submitContact({ name: 'A', organisation: 'B', email: 'a@voorbeeld.test', message: '', subject: 'anders' })).rejects.toBeInstanceOf(EtalageError);
   });
 
   it('beheeracties en mails weigeren', async () => {
@@ -120,6 +126,8 @@ describe('etalage: alles weigert, niets wordt geopend of geschreven', () => {
       await import('@/app/api/a/route'),
       await import('@/app/dev/betaling/kies/route'),
     ];
+    const cron = await import('@/app/api/cron/cadeaubonnen/route');
+    expect((await cron.GET(new Request('http://localhost/x'))).status).toBe(404);
     for (const r of routes) {
       const res = await r.POST(new Request('http://localhost/x', { method: 'POST', body: 'id=tr_abc' }));
       expect(res.status).toBe(404);

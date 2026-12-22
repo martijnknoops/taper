@@ -9,7 +9,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 const DATA_DIR = path.join(process.cwd(), '.data', 'e2e-etalage');
 const NOINDEX = 'noindex, nofollow';
-const PAGES = ['/', '/maak', '/zone-2', '/cadeau', '/wedstrijden', '/over', '/vragen', '/voorwaarden', '/privacy', '/cookies', '/verzending-en-retour'];
+const PAGES = ['/', '/maak', '/zone-2', '/cadeau', '/wedstrijden', '/over', '/vragen', '/voorwaarden', '/privacy', '/cookies', '/verzending-en-retour', '/je-route-exporteren', '/contact', '/formaten'];
 
 /** Collects JavaScript errors, console errors, failed responses and every request that leaves the site. */
 function watch(page: Page) {
@@ -59,7 +59,13 @@ test('geen wachtlijst meer, contactformulier vervangen door een korte tekst', as
   }
   await page.goto('/wedstrijden');
   await expect(page.getByTestId('contact-binnenkort')).toHaveText('Contact opnemen kan binnenkort.');
-  await expect(page.getByRole('button', { name: 'Neem contact op' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Versturen' })).toHaveCount(0);
+  // Phase 18 changes nothing here: no gift card form, and the old text.
+  await page.goto('/cadeau');
+  await expect(page.getByText('De cadeaubon komt er binnenkort')).toBeVisible();
+  await expect(page.getByTestId('cadeaubon-formulier')).toHaveCount(0);
+  await page.goto('/contact');
+  await expect(page.locator('form')).toHaveCount(0);
   await expect(page.locator('form')).toHaveCount(0);
 });
 
@@ -68,7 +74,7 @@ test('editor: GPX in de browser, sjabloonverhaal zonder server, "Bestellen kan b
   await page.goto('/maak');
   await page.getByTestId('bestand').setInputFiles('tests/fixtures/loop-10k.gpx');
   await expect(page.getByTestId('poster-preview')).toContainText('50:00');
-  await expect(page.getByTestId('prijs')).toHaveText('€ 39');
+  await expect(page.getByTestId('prijs')).toHaveText('€ 45');
   await expect(page.getByText('voorlopige prijs')).toBeVisible();
   await page.getByRole('group', { name: 'Lijst' }).getByRole('button', { name: 'Zwart hout' }).click();
   await expect(page.getByTestId('prijs')).toHaveText('€ 89');
@@ -162,4 +168,52 @@ test('er wordt niets geschreven: de alleen-lezen datamap blijft leeg', async ({ 
   for (const p of PAGES) await page.goto(p);
   expect(fs.readdirSync(DATA_DIR)).toEqual([]);
   expect((fs.statSync(DATA_DIR).mode & 0o222) === 0).toBe(true); // still without write permission
+});
+
+test('fase 13: sfeerbeelden alleen waar er foto\'s zijn, nooit de testvoorbeelden; noindex blijft; llms.txt en sitemap 404', async ({ page, request }) => {
+  for (const p of ['/', '/zone-2', '/formaten']) {
+    await page.goto(p);
+    // Never the example photos of the browser tests (public/sfeer/voorbeeld/, only with TAPER_SFEER_VOORBEELD in dev).
+    expect(await page.content()).not.toContain('/sfeer/voorbeeld/');
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', NOINDEX);
+    // Structured data and canonical URL are there already, on the real domain.
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', `https://www.taper.be${p === '/' ? '' : p}`);
+  }
+  // Homepage: the two HOME_MIX photos left and right of the poster, each with the AI caption; no separate home block.
+  await page.goto('/');
+  await expect(page.getByTestId('home-mix')).toHaveAttribute('aria-label', 'Taper aan de muur en een voorbeeldposter');
+  expect(await page.getByTestId('home-mix').locator('[data-sfeer]').evaluateAll((els) => els.map((e) => e.getAttribute('data-sfeer')))).toEqual([
+    'zone2-1-de-muur',
+    'zone2-6-watersportbaan',
+  ]);
+  await expect(page.getByTestId('home-mix').getByTestId('ai-bijschrift')).toHaveCount(2);
+  await expect(page.getByTestId('sfeer-home')).toHaveCount(0);
+  // No photos for formaten yet: no block at all (no grey boxes).
+  await page.goto('/formaten');
+  await expect(page.locator('[data-sfeer], [data-testid^="sfeer-"]')).toHaveCount(0);
+  // Martijn's six photos in the /zone-2 gallery, in file name order, loaded from the processed files.
+  await page.goto('/zone-2');
+  const gallery = page.getByTestId('sfeer-zone2').locator('[data-sfeer]');
+  await expect(gallery).toHaveCount(6);
+  // Made with AI: a visible caption under every photo, not only in the alt text.
+  await expect(page.getByTestId('sfeer-zone2').getByTestId('ai-bijschrift')).toHaveCount(6);
+  await expect(page.getByTestId('sfeer-zone2').getByTestId('ai-bijschrift').first()).toHaveText('Impressie, gemaakt met AI');
+  expect(await gallery.evaluateAll((ps) => ps.map((p) => p.getAttribute('data-sfeer')))).toEqual([
+    'zone2-1-de-muur',
+    'zone2-2-koppenberg',
+    'zone2-3-oude-kwaremont',
+    'zone2-4-scheldekaaien',
+    'zone2-5-vesten-brugge',
+    'zone2-6-watersportbaan',
+  ]);
+  const caption = page.getByTestId('sfeer-zone2').getByTestId('ai-bijschrift').first();
+  await caption.scrollIntoViewIfNeeded();
+  await expect(caption).toBeVisible();
+  const first = gallery.first().locator('img');
+  await first.scrollIntoViewIfNeeded();
+  await expect.poll(() => first.evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0)).toBe(true);
+  expect(await first.getAttribute('srcset')).not.toMatch(/-(1600|2048)\.webp/);
+  expect((await request.get('/llms.txt')).status()).toBe(404);
+  expect((await request.get('/sitemap.xml')).status()).toBe(404);
+  expect((await request.get('/robots.txt')).status()).toBe(200);
 });

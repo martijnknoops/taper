@@ -18,6 +18,7 @@ export function designSummary(config: PosterConfig, zone2StyleLabel: string): st
     const z = { ...DEFAULT_ZONE3, ...config.zone3 };
     parts.push(`Zone 3 · ${ZONE3_STYLE_LABELS[z.style]} · ${z.lines} lijnen · ${z.background}`);
   } else parts.push(`Zone 2 · stijl ${zone2StyleLabel}`);
+  if (config.sport) parts.push(config.sport);
   parts.push(orientationOf(config));
   if (config.multi) {
     const names = config.multi.legs.map((l) => l.name).join(', ');

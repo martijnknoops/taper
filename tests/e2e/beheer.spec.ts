@@ -141,6 +141,14 @@ test.describe('met dev-login', () => {
     await login(page);
     await page.goto('/beheer/systeem');
     await expect(page.getByTestId('modi')).toContainText('mock');
+    // Locally (e2e) there is no DATABASE_URL: the page says which database is used, never a URL or password.
+    await expect(page.getByTestId('database-host')).toHaveText('Database: lokale PGlite in .data/ (geen DATABASE_URL)');
+    await expect(page.getByTestId('supabase-project')).toContainText('Supabase-project (login en bestanden): geen');
+    // Mail recipients (21 December 2026): no CONTACT_EMAIL in e2e, so the contact form falls back.
+    await expect(page.getByTestId('ontvanger-intern')).toHaveText('Interne meldingen: intern@taper.test');
+    await expect(page.getByTestId('ontvanger-contact')).toHaveText(
+      'Contactformulier: terugval op interne meldingen (intern@taper.test)',
+    );
   });
 
   test('uitloggen', async ({ page }) => {

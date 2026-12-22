@@ -27,8 +27,13 @@ export type OrderStatus = (typeof ORDER_STATUSES)[number];
  * - system: automatic steps (print file generated, payment started)
  * - print: print provider calls and webhooks
  * - admin: manual action in /beheer (always with a reason)
+ * - giftcard: an order that is paid completely with a gift card, so without Mollie (phase 18, lib/orders/checkout.ts);
+ *   changeStatus() refuses it unless the card really holds the full amount
  */
-export type Actor = 'mollie' | 'system' | 'print' | 'admin' | 'customer';
+export type Actor = 'mollie' | 'system' | 'print' | 'admin' | 'customer' | 'giftcard';
+
+/** Actor label of everything that follows from a Mollie payment status. */
+export const MOLLIE_ACTOR = 'mollie-webhook';
 
 export const STATUS_LABELS: Record<OrderStatus, string> = {
   concept: 'Concept',
@@ -64,6 +69,7 @@ const ADMIN_SYSTEM: readonly Actor[] = ['admin', 'system'];
 const RULES: Record<OrderStatus, readonly Rule[]> = {
   concept: [
     { to: 'wacht_op_betaling', by: ['system', 'customer'] },
+    { to: 'betaald', by: ['giftcard'] },
     { to: 'geannuleerd', by: ADMIN_SYSTEM },
   ],
   wacht_op_betaling: [
@@ -118,7 +124,11 @@ const RULES: Record<OrderStatus, readonly Rule[]> = {
     { to: 'geannuleerd', by: ['admin'] },
     { to: 'terugbetaald', by: ['admin', 'mollie'] },
   ],
-  geannuleerd: [{ to: 'terugbetaald', by: ['admin', 'mollie'] }],
+  geannuleerd: [
+    // Only when the customer stopped the payment, never after a cancellation in /beheer: see canPayAgain() in checkout.ts.
+    { to: 'wacht_op_betaling', by: ['customer'] },
+    { to: 'terugbetaald', by: ['admin', 'mollie'] },
+  ],
   terugbetaald: [],
 };
 

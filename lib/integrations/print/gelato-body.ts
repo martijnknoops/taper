@@ -1,4 +1,6 @@
-import type { PrintOrderInput } from './types';
+import type { Address } from '@/db/schema';
+import { additionText, streetLine } from '@/lib/orders/address';
+import type { PrintOrderInput, QuoteInput } from './types';
 
 /**
  * Builds Gelato Order API v4 bodies. Pure functions: the mock dry-run and the live client send the same thing.
@@ -10,17 +12,26 @@ import type { PrintOrderInput } from './types';
  */
 export const GELATO_BASE_URL = 'https://order.gelatoapis.com';
 
-function splitName(full: string): { firstName: string; lastName: string } {
-  const parts = full.trim().split(/\s+/);
-  if (parts.length === 1) return { firstName: parts[0] ?? '', lastName: parts[0] ?? '' };
-  return { firstName: parts.slice(0, -1).join(' '), lastName: parts[parts.length - 1]! };
+/**
+ * Street, number and box on addressLine1 ("Kerkstraat 12 bus 3"). Only when that is longer than 35 characters, the limit in
+ * Gelato's older v3 reference (https://developers.gelato.com/docs/orders/v3/shipping-address-update/), the box moves to
+ * addressLine2. TODO: the v4 reference is not readable from this container; check a long address in a draft order.
+ */
+const MAX_ADDRESS_LINE = 35;
+
+function addressLines(a: Address): { addressLine1: string; addressLine2?: string } {
+  const line = streetLine(a);
+  const box = additionText(a);
+  if (line.length <= MAX_ADDRESS_LINE || !box) return { addressLine1: line };
+  return { addressLine1: streetLine({ ...a, addition: '' }), addressLine2: box };
 }
 
-function recipient(input: PrintOrderInput) {
+function recipient(input: QuoteInput) {
   const a = input.shippingAddress;
   return {
-    ...splitName(a.name),
-    addressLine1: a.street,
+    firstName: a.firstName,
+    lastName: a.lastName,
+    ...addressLines(a),
     city: a.city,
     postCode: a.postalCode,
     country: a.country,
@@ -41,11 +52,12 @@ export function buildDraftOrderBody(input: PrintOrderInput) {
       files: [{ type: 'default', url: i.fileUrl }],
       quantity: i.quantity,
     })),
+    ...(input.shipmentMethodUid ? { shipmentMethodUid: input.shipmentMethodUid } : {}),
     shippingAddress: recipient(input),
   };
 }
 
-export function buildQuoteBody(input: PrintOrderInput) {
+export function buildQuoteBody(input: QuoteInput) {
   return {
     orderReferenceId: input.orderNumber,
     customerReferenceId: input.orderId,
@@ -61,6 +73,56 @@ export function buildQuoteBody(input: PrintOrderInput) {
 }
 
 export const CONFIRM_BODY = { orderType: 'order' as const };
+
+export interface ShipmentMethod {
+  uid: string;
+  name: string;
+  /** "normal", "standard" or "express" */
+  type: string;
+  price: number | null;
+  currency: string;
+  minDeliveryDays: number | null;
+  maxDeliveryDays: number | null;
+  /** YYYY-MM-DD */
+  minDeliveryDate: string | null;
+  maxDeliveryDate: string | null;
+}
+
+/**
+ * The shipping methods in a quote response (PrintCall.response = { status, body }). We order one product, so there is one
+ * quote; the first one with shipping methods counts. Anything unexpected becomes null, never a guess.
+ * Docs: https://dashboard.gelato.com/docs/orders/v4/quote/
+ */
+export function quoteMethods(response: unknown): ShipmentMethod[] {
+  const body = (response as { body?: { quotes?: unknown } } | null)?.body;
+  const quotes = Array.isArray(body?.quotes) ? (body.quotes as ({ shipmentMethods?: unknown } | null)[]) : [];
+  const list = quotes.map((q) => q?.shipmentMethods).find((m): m is Record<string, unknown>[] => Array.isArray(m) && m.length > 0) ?? [];
+  const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+  const day = (v: unknown) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}/.test(v) && !Number.isNaN(Date.parse(v)) ? v.slice(0, 10) : null);
+  return list
+    .filter((m) => typeof m?.shipmentMethodUid === 'string' && m.shipmentMethodUid !== '')
+    .map((m) => {
+      const from = day(m.minDeliveryDate);
+      const to = day(m.maxDeliveryDate);
+      const validDates = from !== null && to !== null && from <= to;
+      return {
+        uid: m.shipmentMethodUid as string,
+        name: String(m.name ?? ''),
+        type: String(m.type ?? ''),
+        price: num(m.price),
+        currency: String(m.currency ?? ''),
+        minDeliveryDays: num(m.minDeliveryDays),
+        maxDeliveryDays: num(m.maxDeliveryDays),
+        minDeliveryDate: validDates ? from : null,
+        maxDeliveryDate: validDates ? to : null,
+      };
+    });
+}
+
+/** The shipping method Taper uses: the cheapest one, which is also what Gelato takes by default (docs/beslissingen.md). */
+export function cheapestMethod(methods: ShipmentMethod[]): ShipmentMethod | null {
+  return methods.filter((m) => m.price !== null).sort((a, b) => a.price! - b.price!)[0] ?? null;
+}
 
 /** Gelato fulfillment status → our order status (null = no change). */
 export function mapGelatoStatus(s: string | undefined | null):

@@ -11,8 +11,10 @@ test('na betaling: printbestand + dry-run conceptorder, PDF downloaden, gesimule
   await expect(page.getByTestId('poster-preview')).toContainText('50:00');
   await page.getByRole('button', { name: 'Bestellen' }).click();
   await page.getByLabel('E-mailadres').fill(email);
-  await page.locator('#billing\\.name').fill('Druk Klant');
-  await page.locator('#billing\\.street').fill('Drukstraat 9');
+  await page.locator('#billing\\.firstName').fill('Druk');
+  await page.locator('#billing\\.lastName').fill('Klant');
+  await page.locator('#billing\\.street').fill('Drukstraat');
+  await page.locator('#billing\\.houseNumber').fill('9');
   await page.locator('#billing\\.postalCode').fill('9000');
   await page.locator('#billing\\.city').fill('Gent');
   await page.getByLabel(/algemene voorwaarden/).check();

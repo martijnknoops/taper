@@ -7,8 +7,11 @@ export const dynamic = 'force-dynamic';
 
 const NAV = [
   ['/beheer/bestellingen', 'Bestellingen'],
+  ['/beheer/kortingscodes', 'Kortingscodes'],
+  ['/beheer/cadeaubonnen', 'Cadeaubonnen'],
   ['/beheer/mails', 'Uitgaande mails'],
   ['/beheer/contact', 'Contactaanvragen'],
+  ['/beheer/drukker', 'Drukker: productcodes'],
   ['/beheer/instellingen', 'Instellingen'],
   ['/beheer/systeem', 'Systeem'],
 ] as const;

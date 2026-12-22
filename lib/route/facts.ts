@@ -1,4 +1,4 @@
-import type { RouteFacts, RoutePoint } from '@/lib/poster/types';
+import type { PosterSport, RouteFacts, RoutePoint } from '@/lib/poster/types';
 
 /**
  * Computes the facts from a full route (port of stats() in docs/Taper Zone 2.html).
@@ -16,6 +16,7 @@ export function computeFacts(p: RoutePoint[], startDate: string | null = null): 
   let gain = 0;
   let anchor: number | null = null;
   let hasE = false;
+  const kmGains: number[] = new Array<number>(Math.floor(total / 1000)).fill(0);
   for (const q of p) {
     const e = q[2];
     if (e === null || !Number.isFinite(e)) continue;
@@ -23,9 +24,14 @@ export function computeFacts(p: RoutePoint[], startDate: string | null = null): 
     if (anchor === null) anchor = e;
     else if (e - anchor > 2) {
       gain += e - anchor;
+      const km = Math.max(0, Math.ceil(q[3] / 1000) - 1);
+      if (km < kmGains.length) kmGains[km]! += e - anchor;
       anchor = e;
     } else if (e < anchor) anchor = e;
   }
+
+  const steepest = Math.max(0, ...kmGains);
+  const hasSteepest = kmGains.length >= 2 && Math.round(steepest) > 0;
 
   const facts: RouteFacts = {
     distanceM: Math.round(total),
@@ -36,6 +42,8 @@ export function computeFacts(p: RoutePoint[], startDate: string | null = null): 
     kmSplits: [],
     fastestKm: null,
     slowestKm: null,
+    steepestKm: hasSteepest ? kmGains.indexOf(steepest) + 1 : null,
+    steepestKmGainM: hasSteepest ? Math.round(steepest) : null,
     firstHalfSecPerKm: null,
     secondHalfSecPerKm: null,
     date: startDate,
@@ -69,4 +77,9 @@ export function computeFacts(p: RoutePoint[], startDate: string | null = null): 
     facts.secondHalfSecPerKm = (duration - half) / (total / 2000);
   }
   return facts;
+}
+
+/** The chosen sport decides between km/u and min/km; without a choice the estimate from the pace stays. */
+export function factsForSport(facts: RouteFacts, sport: PosterSport | null | undefined): RouteFacts {
+  return sport ? { ...facts, isRide: sport === 'fietsen' } : facts;
 }

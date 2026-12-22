@@ -1,6 +1,6 @@
 import type { Format, Frame, Paper } from '@/lib/pricing';
 
-export const POSTER_STYLES = ['basis', 'nachtrit', 'baanronde', 'bospad', 'ochtendloop'] as const;
+export const POSTER_STYLES = ['basis', 'nachtrit', 'baanronde', 'bospad', 'ochtendloop', 'antraciet'] as const;
 export type PosterStyle = (typeof POSTER_STYLES)[number];
 export const POSTER_FONTS = ['auto', 'sportief', 'klassiek', 'strak'] as const;
 export type PosterFont = (typeof POSTER_FONTS)[number];
@@ -44,7 +44,10 @@ export type MultiKind = (typeof MULTI_KINDS)[number];
 /** Zone 2 with stages: everything on one map, or a grid with one small map per stage. */
 export const MULTI_LAYOUTS = ['kaart', 'raster'] as const;
 export type MultiLayout = (typeof MULTI_LAYOUTS)[number];
-export const LEG_SPORTS = ['zwemmen', 'fietsen', 'lopen', 'anders'] as const;
+/** Sports a customer can choose (phase 15). No skiing or snowboarding: lifts make the numbers misleading. */
+export const POSTER_SPORTS = ['wandelen', 'lopen', 'fietsen', 'zwemmen'] as const;
+export type PosterSport = (typeof POSTER_SPORTS)[number];
+export const LEG_SPORTS = [...POSTER_SPORTS, 'anders'] as const;
 export type LegSport = (typeof LEG_SPORTS)[number];
 
 export interface PosterLeg {
@@ -86,6 +89,9 @@ export interface RouteFacts {
   kmSplits: number[];
   fastestKm: number | null;
   slowestKm: number | null;
+  /** Full km with the most climbing, and how much (phase 15; missing in older orders). Shown for walks. */
+  steepestKm?: number | null;
+  steepestKmGainM?: number | null;
   firstHalfSecPerKm: number | null;
   secondHalfSecPerKm: number | null;
   /** ISO date (YYYY-MM-DD) of the activity start, if the file had times. */
@@ -138,6 +144,8 @@ export interface PosterConfig {
   collection?: Collection;
   orientation?: Orientation;
   zone3?: Zone3Options;
+  /** One route: the sport the customer chose (phase 15). Missing in older orders and the example posters. */
+  sport?: PosterSport;
   multi?: PosterMulti;
   options: PosterOptions;
   texts: PosterTexts;

@@ -1,4 +1,5 @@
-import { FORMATS, FRAMES, PAPERS, type ProductChoice } from '@/lib/pricing';
+import { FORMATS, PAPERS, type ProductChoice } from '@/lib/pricing';
+import { FRAME_LABELS } from '@/lib/frame-labels';
 
 /**
  * dataLayer events for Google Tag Manager in the GA4 e-commerce format (phase 9).
@@ -53,7 +54,7 @@ export function posterItem(product: ProductChoice, unitCents: number, quantity =
     item_name: `Poster ${FORMATS[product.format].label}`,
     item_brand: 'Taper',
     item_category: 'Poster',
-    item_variant: `${FRAMES[product.frame].label}, ${PAPERS[product.paper].label.toLowerCase()}`,
+    item_variant: `${FRAME_LABELS[product.frame]}, ${PAPERS[product.paper].label.toLowerCase()}`,
     price: centsToEuro(unitCents),
     quantity,
   };

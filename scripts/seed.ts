@@ -7,6 +7,7 @@ import { sql } from 'drizzle-orm';
 import { closeDb, getDb } from '@/db/client';
 import { contactRequests, orderEvents, orderItems, orders, payments, type Address } from '@/db/schema';
 import { env } from '@/lib/env';
+import { fullName } from '@/lib/orders/address';
 import { nextOrderNumber } from '@/lib/orders/service';
 import { ORDER_STATUSES, PAID_STATUSES, type OrderStatus } from '@/lib/orders/status';
 import { demoPosterConfig } from '@/lib/poster/demo-config';
@@ -57,7 +58,7 @@ export async function seed() {
   if (env().modes.database !== 'pglite') throw new Error('De seed werkt alleen op de lokale PGlite-database.');
   const db = await getDb();
   await db.execute(
-    sql`TRUNCATE orders, order_items, payments, print_jobs, email_log, order_events, contact_requests, order_counters, rate_limits, page_views, mock_payments RESTART IDENTITY CASCADE`,
+    sql`TRUNCATE orders, order_items, payments, print_jobs, email_log, order_events, contact_requests, order_counters, rate_limits, page_views, mock_payments, gift_cards, gift_card_moves RESTART IDENTITY CASCADE`,
   );
 
   const base = new Date('2026-11-02T09:00:00Z').getTime();
@@ -69,8 +70,11 @@ export async function seed() {
     const price = priceBreakdown(product, country);
     const created = new Date(base + i * 26 * 3600 * 1000);
     const address: Address = {
-      name: `Testklant ${i}`,
-      street: `Voorbeeldstraat ${i}`,
+      firstName: 'Testklant',
+      lastName: `Nummer ${i}`,
+      street: 'Voorbeeldstraat',
+      houseNumber: String(i),
+      addition: i % 5 === 0 ? (country === 'BE' ? 'bus 3' : 'A') : '',
       postalCode: country === 'BE' ? '3500' : '6211 AB',
       city: country === 'BE' ? 'Hasselt' : 'Maastricht',
       country,
@@ -84,9 +88,11 @@ export async function seed() {
         status,
         accessToken: randomToken(),
         email: `testklant${i}@voorbeeld.test`,
-        name: address.name,
+        name: fullName(address),
+        firstName: address.firstName,
+        lastName: address.lastName,
         billingAddress: address,
-        shippingAddress: isGift ? { ...address, name: `Ontvanger ${i}`, street: `Cadeaulaan ${i}` } : address,
+        shippingAddress: isGift ? { ...address, firstName: 'Ontvanger', street: 'Cadeaulaan' } : address,
         isGift,
         giftMessage: isGift ? 'Proficiat met je eerste halve marathon!' : null,
         giftWrap: false,
@@ -102,7 +108,7 @@ export async function seed() {
     await db.insert(orderItems).values({
       orderId: order!.id,
       ...product,
-      posterConfig: demoPosterConfig(demo, { style: (['basis', 'nachtrit', 'baanronde', 'bospad', 'ochtendloop'] as const)[i % 5]! }),
+      posterConfig: demoPosterConfig(demo, { style: (['basis', 'nachtrit', 'baanronde', 'bospad', 'ochtendloop', 'antraciet'] as const)[i % 6]! }),
       unitPriceCents: price.subtotalCents,
     });
     const path = PATHS[status];
@@ -131,7 +137,9 @@ export async function seed() {
   }
 
   await db.insert(contactRequests).values({
-    name: 'Testorganisator',
+    name: 'Test Organisator',
+    firstName: 'Test',
+    lastName: 'Organisator',
     organisation: 'Voorbeeldloop vzw',
     email: 'organisatie@voorbeeld.test',
     message: 'Testbericht: wij organiseren een loop en willen graag een finisherposter.',

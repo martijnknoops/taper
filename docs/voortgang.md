@@ -230,7 +230,7 @@ Opdracht: `docs/opdrachten/fase-11-zone3-meerdere-routes.md`. Branch: `fase-11-z
   achtergrond; optioneel silhouet; versterking die alleen de tekening verandert. Melding bij een vlakke route; zonder
   hoogtegegevens uitleg en een knop "Kies Zone 2" (ook de server weigert Zone 3 zonder hoogte). Nieuwe pagina `/zone-3`,
   "Zone 3" in het menu en de footer, de twee collecties naast elkaar op de startpagina, `/zone-3` in de sitemap.
-- **Meerdere routes:** één of meerdere routes; onderdelen van één wedstrijd of etappes; tot 8 GPX- of FIT-bestanden;
+- **Meerdere routes:** één of meerdere routes; onderdelen van één wedstrijd of etappes; tot 8 GPX- of FIT-bestanden (sinds 21 december 2026: 9);
   een multisport-FIT wordt vanzelf gesplitst; per onderdeel naam, sport, volgorde (slepen, knoppen en pijltjestoetsen),
   inkorten van begin of einde en verwijderen; wissels T1/T2 als de tijden het toelaten; elk onderdeel een eigen kleur;
   etappes in Zone 2 op één kaart of in een raster. Het AI-verhaal krijgt de feiten per onderdeel en het totaal.
@@ -281,3 +281,348 @@ Opdracht: `docs/opdrachten/fase-11b-zone3-parkeren.md`. Zelfde branch: `fase-11-
 - Playwright (desktop, mobiel, etalage-desktop, etalage-mobiel): `/zone-3` geeft 404; zoektest op de HTML van alle
   publieke pagina's; geen links naar Zone 3; editor zonder collectiekeuze, ook via `?collectie=zone3`; meerdere routes en
   staand/liggend werken nog. De Zone 3-tests worden overgeslagen zolang de schakelaar uit staat.
+
+## Fase 12: pagina's, UX-afwerking en testkoppeling – klaar (14 december 2026)
+
+Opdracht: `docs/opdrachten/fase-12-paginas-ux-en-testkoppeling.md`, met de aanvulling van Martijn: de eerste test op de
+preview gebeurt zonder Mollie (nepbetalingen). Branch: `fase-12-paginas-ux-testkoppeling` (niet op `main`).
+
+**Klaar: deel A (pagina's)**
+- Nieuw: `/je-route-exporteren` (Strava en Garmin Connect, met "Laatst gecontroleerd op", tips, geen logo's), `/contact`
+  (e-mail en gegevens van de verkoper, verwijzing naar `/wedstrijden`), `/formaten` (echte gegevens uit `lib/pricing.ts`,
+  onbekende specificaties `[in te vullen]`). Polar, Suunto, COROS, Wahoo, Apple en Komoot zijn weggelaten: hun officiële
+  pagina's waren niet leesbaar (zie beslissingen).
+- "Over mij" in de ik-vorm (wie ik ben, waarom ik loop of fiets, waarom Taper, wat je mag verwachten), de tekst over de
+  naam blijft; persoonlijke feiten en de foto zijn `[in te vullen]` met een voorbeeldzin.
+- Privacybeleid (concept) volgens de echte gegevensstromen: route alleen in de browser, ontvangers per dienst met doel,
+  doorgifte buiten de EU (`[in te vullen]` per dienst), rechten, klacht bij de Gegevensbeschermingsautoriteit, geen
+  wachtlijst.
+- "Levering, retour en garantie" (concept, zelfde adres): geen herroepingsrecht, wel de wettelijke garantie en een gratis
+  nieuwe poster bij een drukfout of beschadiging; termijnen en landen `[in te vullen]`.
+- TODO's tonen als "[in te vullen: …]"; bedrijfsgegevens en het contactadres in `lib/company.ts` (het nooit bevestigde
+  info@taper.be is overal weg). Footer in drie groepen (Shop, Hulp, Taper); sitemap uit dezelfde lijst; link "Hoe krijg ik
+  mijn bestand?" in de editor en in de FAQ. Geen verwijzing naar het gesloten ODR-platform.
+
+**Klaar: deel B (layout)**
+- Automatische layoutcontrole (`tests/e2e/layout.spec.ts`, eigen Playwright-project "layout") op 320, 360, 390, 414, 768,
+  1024, 1280, 1440 en 1920 px en een liggende gsm (844 × 390), in licht én donker, voor alle 15 publieke pagina's, de
+  editor (leeg, één route, meerdere routes, liggend) en de testbanner met een melding.
+- Screenshots van elke pagina op 390, 768 en 1440 px in licht en donker in `test-results/screens/` (niet in Git) en zelf
+  bekeken.
+- Gevonden en hersteld:
+  - menulinks, footerlinks, kleine knoppen (40 px), schakelaars en de knoppen per onderdeel waren te klein om aan te tikken
+    → menu onder 1024 px achter een knop "Menu" (Escape sluit), alles minstens 44 px;
+  - het webadres van de Gegevensbeschermingsautoriteit duwde de privacypagina op 320 px 2 px te breed → lange woorden
+    breken af (`hyphens: auto`, `overflow-wrap`);
+  - "€" en het bedrag kwamen soms op twee regels → vaste spatie;
+  - op een gsm verdween de poster uit beeld tijdens het aanpassen → knop "Bekijk poster" in de bestelbalk;
+  - lijsten op de nieuwe pagina's zonder opsommingstekens, te grote fotoplaats op "Over mij" op een gsm;
+  - `safe-area`-marges op iPhones (`viewport-fit=cover`).
+- Ook getest: geen layoutverschuiving bij het laden (CLS < 0,1 op home, editor en formaten), juiste `type` en
+  `autocomplete` in het contactformulier, het menu met het toetsenbord. Opgemerkt maar niet van ons: het ronde "N"-knopje
+  linksonder op de screenshots is de ontwikkelaarsknop van Next.js en bestaat alleen in `npm run dev`.
+
+**Klaar: deel C (testkoppeling op de preview)**
+- Nepmails op Vercel alleen in de database, zichtbaar in beheer → Uitgaande mails; lokaal ook nog in `.data/outbox/`.
+- Op Vercel schrijft de site niets naar schijf: zonder database, Supabase Storage of `APP_SECRET` volgt een duidelijke fout
+  (en een waarschuwing in beheer → Systeem). Een test zoekt elke schrijfactie in de code en controleert dat ze bewaakt is.
+- Webhook-URL voor Mollie met de bypass van Vercel (`x-vercel-protection-bypass`), alleen op previews, nooit gelogd.
+- Nep-betaalpagina `/dev/betaling` werkt op een preview in winkelmodus, nooit op een productie-deploy; daar kan zonder
+  echte betalingen niemand bestellen. Als de login van Vercel haar webhook-aanroep tegenhoudt, verwerkt ze de betaling
+  rechtstreeks met dezelfde code.
+- Beheer → **Drukker: productcodes**: Gelato-catalogus (alleen lezen) met kandidaten voor alle 32 sleutels, ook liggend;
+  in nepmodus herkenbaar verzonnen voorbeeldgegevens.
+- `npm run db:migrate:remote` leest nu `.env.local` zelf (voorheen niet, dan zou het altijd "DATABASE_URL ontbreekt"
+  melden), gebruikt `DATABASE_MIGRATION_URL` (poort 5432) en weigert de transaction pooler. **Niet uitgevoerd.**
+- `docs/lancering.md`: nieuwe sectie "Testkoppeling op de preview" (Supabase vooraf, variabelen voor Preview met geheim of
+  gewone instelling, migraties, controle, testscenario met nepbetalingen, de latere stap "Mollie testmodus", de
+  Gelato-webhook) en de lijst "In te vullen door Martijn".
+
+**Getest**
+- Vitest: 234 tests groen (was 205). Nieuw: `tests/unit/paginas.test.ts`, `tests/unit/testkoppeling.test.ts` (bypass
+  alleen op previews en nooit in een log, nep-betaalpagina per omgeving, bestellen geweigerd in productie zonder Mollie,
+  branch-URL, waarschuwingen, mail op Vercel zonder bestand maar met voorbeeld in de database, opslag weigert op Vercel,
+  401 op de webhook → toch één keer betaald en één bevestiging, migratie-URL, alle migraties twee keer op een lege
+  database, bewaakte schrijfacties), `tests/unit/catalogus.test.ts` (kandidaten voor alle 32 sleutels, nooit A4 of een
+  verkeerde lijst, de live client alleen naar de product-API met `X-API-KEY`, fout zonder sleutel en zonder herhaling).
+- Playwright: nieuw `tests/e2e/paginas.spec.ts` (footer, links, `[in te vullen]`, Over mij, privacy, levering, formaten,
+  geen ODR), `tests/e2e/layout.spec.ts` (43 tests: layoutcontrole op 10 schermmaten in licht en donker, screenshots,
+  "Bekijk poster", menu op mobiel, CLS, formuliervelden) en `tests/e2e/testkoppeling.spec.ts` (productcodes in nepmodus
+  zonder enige POST, mails uit de database, systeem). De nieuwe pagina's lopen ook mee in de etalagebuild.
+- Laatste volledige run op de eindstand: **265 Playwright-tests groen, 34 bewust overgeslagen, 0 gefaald** (5,9 min).
+  In een eerdere volledige run faalden er 5: vier keer de Zone 3-zoektest, omdat `/formaten` het woord "hoogtelijnen"
+  (een kaartachtergrond van Zone 2) gebruikte (tekst aangepast), en één trackingtest op een time-out onder belasting
+  (apart 8/8 groen, in de laatste run ook groen).
+- `npx next build` slaagt; typecheck en lint schoon.
+
+**Open (voor jou)**
+- De branch pushen en de stappen in `docs/lancering.md`, "Testkoppeling op de preview", volgen.
+- Met de Gelato-sleutel de 8 ingevulde codes controleren en de 24 lijstcodes kiezen in beheer → Drukker: productcodes; Claude Code zet ze daarna in de code.
+- De lijst "In te vullen door Martijn" in `docs/lancering.md`.
+- Juridische concepten laten nakijken.
+
+### Aanvulling 15 december 2026: productcodes van de drukker
+
+**Klaar**
+- Beheer → Drukker: productcodes leest per catalogus de attributen en zoekt met filters (formaten in mm, 200 gsm), in
+  pagina's van 500 tot de laatste: de grens van 1000 producten is weg.
+- Kandidaten voor alle 32 regels, met per kandidaat het papiergewicht. Voor de 24 lijst-regels: Ready-to-hang, Black/White/Wood
+  (niet Dark wood), Premium mat of zijdeglans van 200 gsm. Geen exacte match: dichtstbij, met wat ontbreekt.
+- De 8 codes zonder lijst staan in `lib/integrations/print/products.ts`. Nieuwe knop "Ingevulde codes controleren":
+  afmetingen in mm uit Gelato, controle op exact 300×400 / 500×700 mm, waarschuwing bij "30x40-inch", en de prijs voor
+  België naast je referentieprijs (mat 12,31 / 16,02; zijdeglans 11,72 / 15,27), afwijkingen in rood. Alleen lezen.
+- `lib/pricing.ts` is niet aangepast.
+
+**Getest**
+- `npm test`: 24 bestanden, alle tests groen (nieuw in `tests/unit/catalogus.test.ts`: exacte kandidaat per regel,
+  valstrikken 30x40-inch/170 gsm/Dark wood/zonder Ready-to-hang, filters uit de catalogus, bladeren voorbij 1000,
+  maat- en prijscontrole met een nep-Gelato).
+- `npm run test:e2e`: 264 groen; de tracking-test "betaald: precies één purchase" liep één keer in een time-out onder
+  volle belasting en is apart 8/8 groen.
+- Typecheck en lint schoon.
+
+**Open**
+- Niet live getest: de container heeft geen Gelato-sleutel. De eerste echte controle doe jij op de preview.
+
+### Aanvulling 16 december 2026: HTTP 400 bij "Catalogus ophalen"
+
+**Klaar**
+- Waarschijnlijke oorzaak weggenomen: pagina's van 100 in plaats van 500 (100 werkte eerder wel).
+- Bij een fout: het antwoord van Gelato (max. 500 tekens) en de verzonden aanvraag (URL en body), zonder sleutel of headers.
+- Terugval: een 4xx op de zoekopdracht met filters → dezelfde catalogus zonder filters, pagina per pagina, en in de code
+  filteren. De methode staat per catalogus op het scherm (met de oorspronkelijke fout in een uitklapblok).
+- Nieuw veld "Code handmatig controleren": afmetingen, papier, lijstkleur, assemblage, gsm en de BE-prijs. Alleen lezen.
+- `lib/pricing.ts` en de 8 ingevulde codes zijn niet aangeraakt.
+
+**Getest**
+- `npm test`: 250 groen; nieuw: nagebootste 400 met terugval en foutdetails (zonder sleutel), 400 zonder filters, geen
+  terugval bij 503, handmatige controle (ook ongeldige invoer en 404).
+- `tests/e2e/testkoppeling.spec.ts`: terugval zichtbaar met een voorbeeldcatalogus die op filters 400 geeft; handmatig veld.
+
+**Open**
+- Op de preview opnieuw "Catalogus ophalen". Werkt het filter nu, dan staat er "zoeken met filters bij Gelato"; zo niet,
+  dan staat de foutmelding van Gelato erbij en werkt de terugval.
+
+### Aanvulling 16 december 2026 (2): lijstcodes en "naturel hout"
+
+**Klaar**
+- De 24 lijstcodes staan in `lib/integrations/print/products.ts` (Ready-to-hang, catalogus `mounted-framed-posters`);
+  2 bevestigd, 22 samengesteld en te bevestigen. De 8 codes zonder lijst en `lib/pricing.ts` zijn niet aangeraakt.
+- "Ingevulde codes controleren" gaat alle 32 codes na: bestaat, ProductStatus `activated`, afmetingen, prijs naast de
+  referentie. Rode regels en een samenvatting bovenaan.
+- Kandidatenzoeker: Ready-to-hang = catalogus `mounted-framed-posters`, eik = `natural-wood`, nooit Deactivated,
+  Deprecated of aluminium.
+- Klanttekst: "naturel hout" in plaats van "eiken" (editor, afrekenen, formaten, prijstabel, vragen, beheer, tracking).
+
+**Getest**
+- `npm test`: 257 groen. `npm run test:e2e`: 265 groen. Typecheck en lint schoon.
+
+**Open**
+- Op de preview "Ingevulde codes controleren": elke rode regel doorgeven.
+- Houtsoort van Gelato "Natural wood" nagaan (TODO in `docs/lancering.md`).
+- Keuze: label "Eiken" in `lib/pricing.ts` laten staan (niet meer getoond) of daar ook aanpassen.
+
+## Fase 13: socials, vindbaarheid, sfeerbeelden en opties op MAAK (15 december 2026)
+
+**Klaar**
+- Footer: Instagram-link met eigen SVG-icoon (44 × 44 px, nieuw tabblad, `rel="noopener"`). Facebook klaar in
+  `lib/site.ts`, maar niet getoond zolang de link leeg is.
+- Unieke titel, beschrijving, canonieke URL (`https://www.taper.be`) en Open Graph per pagina (`lib/page-meta.ts`).
+- JSON-LD: Organization (home), Product met prijzen uit `lib/pricing.ts` (/zone-2, /formaten), FAQPage (/vragen, uit
+  dezelfde lijst als de pagina). Geen reviews of sterren.
+- Korte feitelijke alinea bovenaan home, /zone-2, /formaten en /vragen. /wedstrijden noemt België en Nederland en zes
+  bekende wedstrijden als voorbeeld (geen partners).
+- Sitemap en robots op www.taper.be; in de etalage blijft crawlen toegelaten met noindex. `/llms.txt` alleen na de lancering.
+- Sfeerfoto's: map `public/sfeer/` met README, script `npm run sfeer` (WebP/AVIF zonder metadata), blokken op home,
+  /zone-2 (galerij) en /formaten die pas verschijnen als er foto's zijn. Alt-teksten in `content/sfeer.ts`.
+- MAAK: geen "Meer opties" meer, zes open stappen met elk één regel uitleg; verbergregels blijven werken.
+- Noindex blijft: niets aan de etalage- of winkelschakelaars veranderd. `lib/pricing.ts` niet aangepast.
+
+**Getest**
+- `npm test`: alle unittests groen, nieuw `tests/unit/fase13.test.ts` (JSON-LD-vereisten, titels, sitemap/robots,
+  sfeerscript met EXIF/GPS en draaiing, stappen van de editor).
+- `npm run test:e2e`: nieuw `tests/e2e/fase13.spec.ts` (footer, metadata, JSON-LD gelijk aan de pagina, sfeerbeelden met
+  voorbeeldfoto's, alle opties zichtbaar, voorbeeld bereikbaar op 360/390/768 px); etalage zonder sfeerblokken; de
+  layouttests (10 breedtes, licht en donker) lopen nu ook over de pagina's mét voorbeeldfoto's en de nieuwe editor.
+
+**Open (Martijn)**
+- Foto's in `public/sfeer/origineel/` zetten en `npm run sfeer` draaien (of mij de foto's bezorgen), daarna alt-teksten.
+- Voorbeeldwedstrijden goedkeuren (`content/wedstrijden.ts`).
+- Titels en beschrijvingen nalezen (`lib/page-meta.ts`).
+- Na de lancering: Rich Results Test en Search Console (`docs/lancering.md`, punt 8).
+
+## Fase 14: bevindingen uit de testbestellingen en adresvelden – klaar (15 december 2026)
+
+**Klaar**
+- A: elke klantmail en de interne melding gaan hoogstens één keer per bestelling uit, vastgelegd in de database. Een
+  herhaalde betaalmelding verandert niets en krijgt 200.
+- B: "Geannuleerd" heeft een eigen status, bestelpagina en mail; de klant kan later toch nog betalen. Niet als jij de
+  bestelling in het beheer annuleerde.
+- C: legende zegt "Start"; markers die elkaar raken schuiven uit elkaar met een lijntje (voorvertoning en printbestand).
+  De uitleg over het inkorten staat in de editor en op /je-route-exporteren.
+- D en E: Voornaam, Achternaam, Straat, Huisnummer en Bus of toevoeging als aparte velden, ook naar Gelato. Migratie
+  `0003_fase14_naam_en_bus`.
+- Onderweg hersteld: geen printpoging meer na een mislukte betaling; de link "Terug naar je ontwerp" is groot genoeg om
+  aan te tikken.
+
+**Getest**
+- `npm test`: 308 groen, nieuw `tests/unit/fase14.test.ts`. `npm run test:e2e`: 296 groen, 34 overgeslagen (Zone 3
+  geparkeerd, beheer alleen op desktop). De layouttest op 10 breedtes, licht en donker, loopt nu ook over `/bestellen`.
+  Typecheck en lint schoon.
+
+**Open (Martijn)**
+- Na de push, vóór de volgende test: `npm run db:migrate:remote` (zie `docs/lancering.md`, "Database op Supabase").
+- Printbestand van TP-2026-00001 opnieuw bekijken: de echte route is niet lokaal getest, wel een verzonnen marathon.
+- Eén conceptorder met een busnummer nakijken in het Gelato-dashboard.
+
+## Fase 15: sporten, kleuren, slogan en levertijd – klaar (16 december 2026)
+
+**Klaar**
+- A: na het uploaden kies je Wandelen, Lopen, Fietsen of Zwemmen, vooraf ingevuld als het bestand de sport noemt. Wandelen
+  toont geen tempo en geen snelste km. Verhaal, titel en teksten op de site volgen de sport.
+- B: zes kleuren: Krijtwit, Nachtblauw, Kobalt, Bosgroen, Perzik en Antraciet. Oude ontwerpen en bestellingen blijven
+  werken.
+- C: slogan "Elke kilometer verdient een plek." op de site, in de mails en in de deelafbeelding.
+- D: verwachte levering bij het bestellen, in de bevestigingsmail en op de bestelpagina, uit de offerte van Gelato. Knop
+  "Levertijden opvragen" in beheer → Drukker. Migratie `0004_fase15_levertijd`.
+
+**Getest**
+- `npm test`: 350 groen, nieuw `tests/unit/fase15.test.ts` en `tests/unit/levertijd.test.ts`. Typecheck en lint schoon.
+- `npm run test:e2e`: 306 groen, 35 overgeslagen (Zone 3 geparkeerd, beheer alleen op desktop) en 1 fout. Die zat in de
+  nieuwe test zelf (login niet afgewacht); na de aanpassing van die test apart opnieuw gedraaid en groen. De layouttest op
+  10 breedtes, licht en donker, is groen.
+- Niet getest: een echt antwoord van Gelato. Alles liep met nagebootste offertes.
+
+**Open (Martijn)**
+- Na de push, vóór de volgende test: `npm run db:migrate:remote` (`docs/lancering.md`, "Database op Supabase").
+- Beheer → Drukker → "Levertijden opvragen" op de preview, daarna de algemene levertermijn kiezen.
+- Testprint van Antraciet en Kobalt.
+- De briefing (`docs/briefing-taper-zone2.md`, alleen-lezen) noemt nog de oude slogan en vijf stijlen.
+
+## Fase 16: kortingscodes voor de soft launch – klaar (16 december 2026)
+
+**Klaar**
+- A: Beheer → Kortingscodes: codes maken (naam, vervaldatum), kopiëren, uitschakelen en hun status volgen. Veld "Kortingscode"
+  bij het bestellen: één poster zonder lijst voor € 1 in totaal. Volle prijs en korting staan bij het bestellen, op de
+  bestelpagina, in de mails, in het beheer en in de CSV-export. Migratie `0005_fase16_kortingscodes`.
+- B: elke Gelato-order blijft een concept, ook met alles op live; vastgelegd met tests. Het bestellingenoverzicht toont
+  "Kortingscode" met de naam van de tester.
+- C en D: stappen voor de Mollie-test en de checklist "Soft launch (8 testers)" in `docs/lancering.md`.
+- `noindex` blijft nu ook staan als de winkel live is, tot `SEARCH_ENGINES_ALLOWED` op `true` gaat.
+
+**Getest**
+- `npm test`: 376 groen, nieuw `tests/unit/kortingscodes.test.ts`. Typecheck en lint schoon.
+- `npm run test:e2e`: 315 groen, 35 overgeslagen (Zone 3 geparkeerd, beheer alleen op desktop), nieuw
+  `tests/e2e/kortingscodes.spec.ts` op desktop en mobiel. Daarna is alleen nog de uitlijning van het datumveld in het beheer
+  aangepast; de kortingstests zijn toen opnieuw gedraaid.
+- Na toevoeging van migratie `0006`: `npm test` 381 groen en `npm run test:e2e` opnieuw volledig groen. Een eerdere ronde brak af
+  door een crash van de ontwikkelserver van Next.js (beschadigde cache in `.next`); na het wissen van die map was alles groen.
+- Niet getest: echte betalingen bij Mollie, echte orders bij Gelato, en gelijktijdig gebruik van een code op Supabase zelf.
+
+**Open (Martijn)**
+- Migratie `0005` is uitgevoerd op Supabase (16 december 2026, met toestemming).
+- Migratie `0006_fase16_rls` is uitgevoerd op Supabase (16 december 2026, met akkoord) en nadien gecontroleerd.
+- Nog te testen op de preview, na de push (Claude Code kan er niet bij): inloggen, Beheer openen, één testbestelling.
+- Testlijst in `docs/lancering.md`, "Mollie testmodus".
+- Boekhouder: hoe boek je bestellingen van € 1? Martijn vraagt het na; tot dan geen facturen bouwen.
+
+## Fase 17: de poster past altijd, en de route wordt groter – klaar (16 december 2026)
+
+**Klaar**
+- A: vaste voettekstzone; inkorten in de volgorde verhaal (per zin), legende, hoogteprofiel, titel (vanaf 3 regels, tot 75 procent). De editor meldt wat er ingekort is. Past
+  het dan nog niet, dan zegt de editor wat te lang is en is "Bestellen" geblokkeerd, ook op de server.
+- B: staande posters geven de kaart minstens `MIN_MAP_SHARE` van de hoogte (40 procent, gekozen door Martijn) en gebruiken de ruimte rond de
+  route beter. Vergelijkingsblad in `docs/review/fase-17/` (niet in Git; maken met `npx tsx scripts/poster-review.ts`).
+- C: test over 432 combinaties, telkens met en zonder hoogteprofiel (`tests/unit/poster-past.test.ts`), en een PNG-overzicht in
+  `docs/review/fase-17/combinaties/`. Lange titels apart: `docs/review/fase-17/lange-titel-*.png`. Zone 3 werkt nog.
+
+**Getest**
+- `npm test`: 394 groen. `npm run test:e2e`: 319 groen, 35 overgeslagen (zoals voordien). Typecheck en lint schoon.
+- Na de stap "titel kleiner": `npm test` 396 groen en `npm run test:e2e` opnieuw volledig groen.
+- Niet getest: de echte route van Duisburg en een print op papier.
+
+**Open (Martijn)**
+- Een testprint van een staande poster, om de kleinere legende op papier te zien.
+
+## Fase 18: cadeaubon en contactformulier – klaar (17 december 2026)
+
+**Klaar**
+- Kopen op `/cadeau`: bedrag, boodschap, naar de koper of op een gekozen dag rechtstreeks naar de ontvanger (tot 3 maanden vooruit). Na de
+  betaling: code `TAPER-BON-…`, PDF (A5) en mails. Bij een mislukte betaling geen code, en opnieuw betalen kan.
+- Gebruiken in het vak "Kortingscode of cadeaubon": de rest blijft op de bon, het verschil gaat via Mollie. Dekt de bon alles, dan is de
+  bestelling meteen betaald. Bij mislukken, verlopen, annuleren of terugbetalen gaat het bedrag terug op de bon.
+- Beheer → Cadeaubonnen: overzicht, logboek, PDF, mail opnieuw sturen, adres van de ontvanger wijzigen, saldo corrigeren, uitschakelen, en
+  geplande mails nu versturen. Minimum, maximum en geldigheid in Beheer → Instellingen.
+- Dagelijkse taak op Vercel voor geplande bonnen (`vercel.json`, `CRON_SECRET`).
+- Contactformulier voor iedereen op `/contact`, met onderwerp en bestelnummer, Reply-To naar de afzender en een kopie voor de afzender.
+- `docs/lancering.md`: stappen voor Resend, vragen voor de boekhouder, juridische punten, testlijst voor de preview.
+- In de etalage verandert niets.
+
+**Getest**
+- `npm test`: 442 groen. Typecheck, lint en productiebuild slagen.
+- `npm run test:e2e`: 336 groen, 35 overgeslagen, 1 fout: de detailpagina van een bon was op een gsm te breed. Dat is opgelost; daarna zijn alleen
+  de browsertests voor cadeaubon en contact herhaald (18 groen, desktop en mobiel), niet de volledige set.
+- Niet getest: echte mails, echte of Mollie-testbetalingen, de dagelijkse taak op Vercel, en twee klanten tegelijk op de echte database.
+  De lokale database verwerkt alles na elkaar; daar houdt de test met 6 bestellingen tegelijk stand.
+
+**Open (Martijn)**
+- Minimum en maximum van de cadeaubon kiezen.
+- Migratie `0007_fase18_cadeaubonnen` is uitgevoerd op Supabase (17 december 2026, met akkoord van Martijn). Volgens Martijn heeft
+  alleen Preview in Vercel een `DATABASE_URL`, dus dit raakt alleen de preview-database. De database kent nu 8 van de 8 migraties.
+- Browsertests konden op 17 december 2026 niet draaien: de testbrowser van Playwright ontbreekt in de container en de downloadserver
+  (cdn.playwright.dev) is vanuit de container niet bereikbaar. Daarom nog niet gepusht. `npm test`: 444 groen.
+- Geldigheid (nu 2 jaar, beslist op 17 december 2026) en bedenktijd juridisch laten nakijken. "Eén code per bestelling" is bevestigd.
+- "Cadeauverpakking: prijs volgt" en "op een kaartje erbij" zijn weggehaald van `/cadeau`, en de uitgeschakelde cadeauverpakking uit het bestelformulier (17 december 2026). Zie `docs/lancering.md`.
+
+## Fase 19: naam gesplitst, logo in de mails en op de cadeaubon – klaar (18 december 2026)
+
+**Klaar**
+- A: voornaam en familienaam apart in de cadeaubon (koper en ontvanger) en in het contactformulier. Op de bon en in de groet staat de
+  voornaam ("Voor Lotte"), elders de volledige naam. Na de testavond (18 december): in alle mails van de cadeaubon alleen nog de
+  voornamen, en "ontwerp een poster" in plaats van "maak een poster" op de bon en in de mail. Het beheer en de mail naar info@taper.be tonen beide; de CSV van het contactformulier
+  heeft twee kolommen. Het bestelformulier zegt nu ook "Familienaam" in plaats van "Achternaam". Niet gesplitst (zoals gevraagd): de naam van
+  de sporter op de poster en de naam van de tester bij de kortingscodes. Andere plaatsen waar iemand een naam invult: geen gevonden.
+- Migratie `0008_fase19_naam_gesplitst`: nieuwe kolommen, bestaande namen in hun geheel in de voornaam. Geen nieuwe tabellen.
+- B: het logo in de mails was onzichtbaar omdat het van het preview-adres kwam (achter Deployment Protection). Nu het volledige logo als
+  PNG (`public/logo/taper-logo-mail.png`, 2x) van `EMAIL_ASSET_URL`, standaard https://www.taper.be, met `alt="Taper"`. Knoppen
+  gecontroleerd: op de preview naar de preview, in productie naar `NEXT_PUBLIC_SITE_URL`.
+- C: het logo op de cadeaubon-PDF was verkeerd getekend (de gele rand lag boven de letters in plaats van eronder). Opgelost in de
+  vectorversie, het is nu gelijk aan het logo op de site. Geen andere PDF gebruikt het logo.
+- Reviewbeelden in `docs/review/fase-19/` (niet in Git; maken met `npx tsx scripts/cadeaubon-review.ts`): de bon met gewone en met lange
+  namen, en het logo van de site naast dat van de bon (`logo-kaart-voor-fase-19.png` is de oude, foute versie).
+
+**Getest**
+- `npm test`: 463 groen (nieuw: `tests/unit/fase19.test.ts` en uitbreidingen in `cadeaubonnen` en `contact`). Typecheck en lint schoon.
+- `npm run test:e2e`: 347 groen, 35 overgeslagen (zoals voordien), geen fouten. Nieuw: verplichte naamvelden en autocomplete op `/cadeau`,
+  namen in de contactmails en in het beheer.
+- Niet getest: een echte mail in een mailprogramma (kan pas als het logo op www.taper.be staat).
+
+**Open (Martijn)**
+- Migratie `0008_fase19_naam_gesplitst` is uitgevoerd op Supabase (18 december 2026, met akkoord van Martijn). De database kent nu
+  9 van de 9 migraties.
+- Het logo in de mails verschijnt pas als `public/logo/taper-logo-mail.png` op www.taper.be staat, dus na het samenvoegen met `main`.
+
+## Aanvulling 21 december 2026: maximaal 9 routes op één poster – klaar
+
+Opdracht `docs/opdrachten/max-9-routes-2026-12-21.md`.
+
+- `MAX_LEGS` is 9 (was 8). Editor ("max. 9", melding bij te veel bestanden), bestelling, verhaal en teksten volgen vanzelf.
+  De puntengrens (6000 in totaal) blijft: 9 × 666 punten past erin.
+- Een 9e kleur per palet: pruim `#701a75` op licht papier, limoen `#bef264` op donker papier. De kleur volgt nu de lengte
+  van de lijst in plaats van `% 8`, dus route 9 krijgt nooit meer de kleur van route 1.
+- Raster met 9 kaartjes: 3 × 3, staand én liggend (liggend was 4 + 4 + 1). 7 en 8 blijven liggend in 4 kolommen.
+- Eén kaart met 9 etappes: de legende (2 kolommen, 5 rijen) past, behalve op 30 × 40 staand met een titel op twee regels,
+  een naam én een boodschap. Daar blokkeert de editor het bestellen met de gewone uitleg ("Maak de titel … korter").
+  Met 8 etappes paste dat nog net. De regels van fase 17 zijn niet aangepast (zie `docs/beslissingen.md`).
+  Op vraag van Martijn stelt de melding dan ook het raster voor ("Of kies "Raster, één kaartje per etappe": dan past
+  alles."), alleen als het raster echt past; editor en server geven dezelfde tekst.
+- Nieuwe testbestanden `etappe-7.gpx` tot `etappe-9.gpx` (verzonnen, uit `scripts/make-fixtures.ts`; 1 tot 6 ongewijzigd).
+
+**Getest**
+- Vitest: 9 toegelaten en 10 geweigerd in de browser, de editor (`fitLegs`), de bestelling en het verhaal; het sjabloonverhaal
+  met 9 etappes klopt in elke toon; 9 kleuren per palet (contrast ≥ 3:1 en ΔE ≥ 20 onderling én met het papier); 9
+  verschillende kleuren op de poster in alle zes stijlen; raster 3 × 3 staand en liggend; 9 routes in beide formaten, staand
+  en liggend, met en zonder hoogteprofiel: ofwel past alles, ofwel is bestellen geblokkeerd (alleen het geval hierboven);
+  de melding stelt het raster voor waar het past, nooit bij onderdelen, een raster of één route, en wie het raster kiest kan bestellen.
+- Voorbeeldposters: `npx tsx scripts/max9-review.ts` maakt `docs/review/max-9/` (niet in Git): `raster-staand.png`,
+  `raster-liggend.png`, `kaart-staand.png`, `kaart-liggend.png`, `stijlen-raster.png`, `stijlen-kaart.png`.

@@ -2,6 +2,8 @@ import metricsJson from './metrics.json';
 import { collectionOf, zone3Of, ZONE3_LINES, type PosterConfig, type PosterFont, type PosterStyle, type RoutePoint, type Texture, type Zone3Background } from './types';
 import { legColours } from './colours';
 import { AUTO_PEAK, hasElevation, slices, verticalScale } from './zone3';
+import { placeMarkers, type Box } from './markers';
+import { sentencePrefixes } from './sentences';
 import { fmtKm, fmtPace, fmtPer, fmtSpeed, fmtTime } from '@/lib/story/format';
 
 /**
@@ -33,6 +35,7 @@ export const PALETTES: Record<PosterStyle, Palette> = {
   baanronde: { paper: '#2c56b8', ink: '#ffffff', line: '#ffffff', fast: '#ffd23f', slow: '#a9bdf0', mark: '#ffd23f', markInk: '#16213a' },
   bospad: { paper: '#1f3b2d', ink: '#eef3e8', line: '#f2b134', fast: '#f2b134', slow: '#7fa38a', mark: '#f2b134', markInk: '#1f3b2d' },
   ochtendloop: { paper: '#fbe4d6', ink: '#2a1530', line: '#2a1530', fast: '#e0115f', slow: '#eea387', mark: '#e0115f', markInk: '#ffffff' },
+  antraciet: { paper: '#2b2d31', ink: '#f2f1ec', line: '#f25c1f', fast: '#f25c1f', slow: '#8a8d93', mark: '#f25c1f', markInk: '#ffffff' },
 };
 
 /** Zone 3 (phase 11): Taper house colours, ink with yellow as the accent, on light or dark paper. */
@@ -41,12 +44,14 @@ export const ZONE3_PALETTES: Record<Zone3Background, Palette> = {
   donker: { paper: '#16213a', ink: '#eef0f4', line: '#eef0f4', fast: '#eef0f4', slow: '#eef0f4', mark: '#ffd400', markInk: '#16213a' },
 };
 
+/** The keys are stored in designs and orders and never change; only the labels are shown (phase 15). */
 export const STYLE_INFO: Record<PosterStyle, { label: string; font: Exclude<PosterFont, 'auto'>; texture: Exclude<Texture, 'auto'> }> = {
-  basis: { label: 'Basis', font: 'sportief', texture: 'punten' },
-  nachtrit: { label: 'Nachtrit', font: 'strak', texture: 'raster' },
-  baanronde: { label: 'Baanronde', font: 'sportief', texture: 'leeg' },
-  bospad: { label: 'Bospad', font: 'klassiek', texture: 'lijnen' },
-  ochtendloop: { label: 'Ochtendloop', font: 'klassiek', texture: 'lijnen' },
+  basis: { label: 'Krijtwit', font: 'sportief', texture: 'punten' },
+  nachtrit: { label: 'Nachtblauw', font: 'strak', texture: 'raster' },
+  baanronde: { label: 'Kobalt', font: 'sportief', texture: 'leeg' },
+  bospad: { label: 'Bosgroen', font: 'klassiek', texture: 'lijnen' },
+  ochtendloop: { label: 'Perzik', font: 'klassiek', texture: 'lijnen' },
+  antraciet: { label: 'Antraciet', font: 'strak', texture: 'raster' },
 };
 
 interface FontRole {
@@ -158,6 +163,12 @@ export function mix(a: string, b: string, f: number): string {
 
 // ---------- route helpers ----------
 
+/** Like pointAt, but a distance in the part that was cut off (privacy zone) gives the nearest visible end of the route. */
+function nearestPointAt(p: RoutePoint[], dist: number): RoutePoint {
+  if (dist <= p[0]![3]) return p[0]!;
+  return pointAt(p, dist) ?? p[p.length - 1]!;
+}
+
 function pointAt(p: RoutePoint[], dist: number): RoutePoint | null {
   if (!p.length || dist < p[0]![3] || dist > p[p.length - 1]![3]) return null;
   return p.find((q) => q[3] >= dist) ?? null;
@@ -172,7 +183,31 @@ export interface RenderOptions {
   bleedMm?: number;
   /** Accessible title for the <svg>. */
   title?: string;
+  /** Only for the comparison sheet (scripts/poster-review.ts); everything else uses MIN_MAP_SHARE. */
+  minMapShare?: number;
 }
+
+/**
+ * Portrait: the map gets at least this share of the poster height (phase 17). When the texts need more room, they are
+ * shortened in a fixed order (see measurePoster). Chosen by Martijn on 16 December 2026 from the
+ * comparison sheet (npx tsx scripts/poster-review.ts).
+ */
+export const MIN_MAP_SHARE = 0.4;
+/** Smallest font size of the legend and the notes, in poster units (18 = 5.4 mm or 15 pt on 30 x 40 cm). Normal is 25. */
+export const LEGEND_MIN_SIZE = 18;
+const LEGEND_SIZE = 25;
+/** Height of the elevation profile: normal and lowest. */
+export const PROFILE_HEIGHT = 70;
+export const PROFILE_MIN_HEIGHT = 40;
+/** A title of this many lines or more may get smaller when nothing else helps, down to this share of the normal size. */
+export const TITLE_SHRINK_FROM_LINES = 3;
+export const TITLE_MIN_SCALE = 0.75;
+/** Height of the footer zone above the bottom margin. Nothing else comes here. */
+const FOOT_H = 39;
+/** Poster margins: top, sides, bottom. */
+const PT = 70;
+const PS = 70;
+const PB = 50;
 
 /** Paper size in mm for a format and orientation (landscape: width and height swapped). */
 export function posterSizeMm(format: { widthMm: number; heightMm: number }, orientation: 'staand' | 'liggend' = 'staand'): { widthMm: number; heightMm: number } {
@@ -183,14 +218,32 @@ export interface PosterLayout {
   width: number;
   height: number;
   mapHeight: number;
+  /** Where the map (or the Zone 3 drawing) is. */
+  map: Box;
+  /** Zone of the footer "TAPER · ZONE 2": nothing else is drawn here. Landscape: at the bottom of the text column. */
+  foot: Box;
+  /** The texts do not fit, even after shortening: this poster cannot be ordered. */
   overflow: boolean;
+  /** What was shortened automatically to make everything fit, in this order. */
+  shortened: { story: 'nee' | 'ingekort' | 'weg'; legend: boolean; profile: boolean; title: boolean };
+  /** Number of lines per text, to tell the customer what is too long. */
+  lines: { title: number; sub: number; name: number; msg: number };
+  hasNotes: boolean;
+  hasProfile: boolean;
 }
 
 export function renderPosterSvg(cfg: PosterConfig, ro: RenderOptions): string {
   return renderPoster(cfg, ro).svg;
 }
 
-export function renderPoster(cfg: PosterConfig, ro: RenderOptions): { svg: string; layout: PosterLayout } {
+/**
+ * Measures all blocks and makes them fit. Too little room (portrait: after the minimum height of the map)? Then, in this
+ * order (decided by Martijn, phase 17): (1) the story loses sentences from the end, until nothing is left; (2) the legend and the notes
+ * get smaller, down to LEGEND_MIN_SIZE; (3) the elevation profile gets lower, down to PROFILE_MIN_HEIGHT; (4) a title of 3 lines
+ * or more gets smaller, down to TITLE_MIN_SCALE. Title, subtitle,
+ * name, figures and message always stay complete. Still no room: `overflow`, and ordering is blocked.
+ */
+function measurePoster(cfg: PosterConfig, ro: RenderOptions) {
   const o = cfg.options;
   const t = cfg.texts;
   const f = cfg.facts;
@@ -206,16 +259,16 @@ export function renderPoster(cfg: PosterConfig, ro: RenderOptions): { svg: strin
   const H = (1000 * ro.heightMm) / S;
   const landscape = W > H;
   const bleed = ((ro.bleedMm ?? 0) * 1000) / S;
-  const PT = 70;
-  const PS = 70;
-  const PB = 50;
   const artW = landscape ? Math.round((W - 2 * PS) * 0.58) : W - 2 * PS;
   const colX = landscape ? PS + artW + 56 : PS;
   const CW = landscape ? W - PS - colX : W - 2 * PS;
 
   const hasT = f.durationS !== null;
   const hasE = f.elevationGainM !== null && cfg.route.points.some((p) => p[2] !== null);
-  const legColour = (i: number) => legColours(pal.paper)[i % 8]!;
+  const legColour = (i: number) => {
+    const colours = legColours(pal.paper);
+    return colours[i % colours.length]!;
+  };
 
   // ----- measure blocks -----
   const silhouette = zone3 && z3.silhouette;
@@ -224,16 +277,18 @@ export function renderPoster(cfg: PosterConfig, ro: RenderOptions): { svg: strin
   // Smaller title when its longest word would not fit the column: words are never broken in two.
   const baseTitle = (fontKind === 'strak' ? 90 : 100) * (landscape ? 0.8 : 1);
   const longestWord = Math.max(1, ...(t.title || ' ').split(/\s+/).map((w) => textWidth(w, roles.title, baseTitle)));
-  const titleSize = Math.max(40, Math.min(baseTitle, (baseTitle * titleW) / longestWord));
-  const titleLines = wrapText(t.title || ' ', roles.title, titleSize, titleW, 3);
-  const subLines = t.sub ? wrapText(t.sub, BODY, 31, titleW, 2) : [];
-  const nameLines = t.name ? wrapText(t.name, roles.name, 40, titleW, 1) : [];
-  const headTextH =
-    titleLines.length * titleSize * 0.98 + (subLines.length ? 14 + subLines.length * 31 * 1.3 : 0) + (nameLines.length ? 10 + 40 * 1.2 : 0);
-  const headH = silhouette ? Math.max(headTextH, silSize) : headTextH;
+  const normalTitle = Math.max(40, Math.min(baseTitle, (baseTitle * titleW) / longestWord));
+  const subLines = t.sub ? wrapText(t.sub, BODY, 31, titleW) : [];
+  const nameLines = t.name ? wrapText(t.name, roles.name, 40, titleW) : [];
+  const subAndNameH =
+    (subLines.length ? 14 + subLines.length * 31 * 1.3 : 0) + (nameLines.length ? 10 + nameLines.length * 40 * 1.2 : 0);
+  const titleAt = (size: number) => {
+    const lines = wrapText(t.title || ' ', roles.title, size, titleW);
+    const textH = lines.length * size * 0.98 + subAndNameH;
+    return { size, lines, headH: silhouette ? Math.max(textH, silSize) : textH };
+  };
 
   const showProfile = !zone3 && !multi && o.profile && hasE;
-  const profileH = showProfile ? 70 + 16 : 0;
 
   // Legend: one entry per leg (not in the grid, where every map has its own label).
   const legendCols = landscape ? 1 : multi && multi.legs.length > 1 ? 2 : 1;
@@ -241,9 +296,13 @@ export function renderPoster(cfg: PosterConfig, ro: RenderOptions): { svg: strin
   const legendRows = Math.ceil(legend.length / legendCols);
   const transitionText = multi && multi.kind === 'onderdelen' ? transitionsLine(multi.transitions) : '';
   // Many legs in the narrow landscape column: a slightly smaller legend.
-  const lf = landscape && legend.length > 4 ? 21 : 25;
-  const legendRowH = lf * 1.55;
-  const legendH = legend.length ? 22 + legendRows * legendRowH + (transitionText ? legendRowH : 0) : 0;
+  const legendBase = landscape && legend.length > 4 ? 21 : LEGEND_SIZE;
+  const legendAt = (size: number) => {
+    const lf = Math.min(legendBase, size);
+    const rowH = lf * 1.55;
+    const gap = (22 * lf) / legendBase;
+    return { lf, rowH, gap, height: legend.length ? gap + legendRows * rowH + (transitionText ? rowH : 0) : 0 };
+  };
 
   const cells: [string, string][] = [];
   if (o.showDist) cells.push([fmtKm(f.distanceM), 'kilometer']);
@@ -259,42 +318,93 @@ export function renderPoster(cfg: PosterConfig, ro: RenderOptions): { svg: strin
 
   const notes: [number, string][] = [];
   if (!zone3 && !multi && o.marks) {
-    notes.push([1, cfg.route.demo ? t.start || 'Start' : 'Start (privacyzone ingekort)']);
-    if (hasT && f.fastestKm && f.slowestKm) {
-      notes.push([2, `Snelste km: km ${f.fastestKm}, ${fmtPer(f.isRide, f.kmSplits[f.fastestKm - 1]!)}`]);
-      notes.push([3, `Zwaarste km: km ${f.slowestKm}, ${fmtPer(f.isRide, f.kmSplits[f.slowestKm - 1]!)}`]);
-    }
+    notes.push([1, cfg.route.demo ? t.start || 'Start' : 'Start']);
+    markedKms(cfg).forEach((m, i) => notes.push([i + 2, m.label]));
   }
   const noteCols = landscape ? 1 : 2;
   const colW = (CW - 30 * (noteCols - 1)) / noteCols;
-  const noteText = notes.map(([, s]) => wrapText(s, BODY, 25, colW - 36 - 16, 2));
-  const noteRows: number[] = [];
-  for (let i = 0; i < noteText.length; i += noteCols)
-    noteRows.push(Math.max(36, ...noteText.slice(i, i + noteCols).map((l) => l.length * 25 * 1.3)));
-  const notesH = notes.length ? 22 + noteRows.reduce((a, b) => a + b, 0) + (noteRows.length - 1) * 12 : 0;
+  const notesAt = (size: number) => {
+    const q = size / LEGEND_SIZE;
+    const text = notes.map(([, label]) => wrapText(label, BODY, size, colW - 52 * q));
+    const rows: number[] = [];
+    for (let i = 0; i < text.length; i += noteCols) rows.push(Math.max(36 * q, ...text.slice(i, i + noteCols).map((l) => l.length * size * 1.3)));
+    const gap = 22 * q;
+    const rowGap = 12 * q;
+    return { q, size, text, rows, gap, rowGap, height: notes.length ? gap + rows.reduce((a, b) => a + b, 0) + (rows.length - 1) * rowGap : 0 };
+  };
 
-  const msgLines = t.msg ? wrapText(t.msg, roles.msg, 32, CW, 2) : [];
+  const msgLines = t.msg ? wrapText(t.msg, roles.msg, 32, CW) : [];
   const msgH = msgLines.length ? 20 + msgLines.length * 32 * 1.2 : 0;
-  const footH = 14 + 25;
-  // Landscape: the story gets the room that is left in the column (at most 10 lines), portrait at most 8 lines.
-  const storyRoom = landscape ? H - PT - PB - footH - 26 - headH - profileH - legendH - statsH - notesH - msgH - 24 : Infinity;
-  const storyMax = landscape ? Math.max(2, Math.min(10, Math.floor(storyRoom / (29 * 1.4)))) : 8;
-  const storyLines = o.showStory && t.story ? wrapText(t.story, BODY, 29, CW - 30, storyMax) : [];
-  const storyH = storyLines.length ? 24 + storyLines.length * 29 * 1.4 : 0;
+  const storyHeight = (lines: string[]) => (lines.length ? 24 + lines.length * 29 * 1.4 : 0);
 
+  // ----- make it fit -----
   const onder = !landscape && !zone3 && o.titlePos === 'onder';
-  const mapMargins = onder ? 14 + 20 : 26 + 14;
-  const blocksH = profileH + legendH + statsH + notesH + storyH + msgH;
-  let artH: number;
-  let overflow: boolean;
-  if (landscape) {
-    artH = H - PT - PB;
-    overflow = headH + 26 + blocksH + footH > H - PT - PB;
-  } else {
-    const fixed = PT + PB + headH + blocksH + footH + mapMargins;
-    artH = Math.max(160, H - fixed);
-    overflow = H - fixed < 160;
-  }
+  const mapGap = landscape ? { above: 26, below: 0 } : onder ? { above: 0, below: 10 + 20 } : { above: 16, below: 10 };
+  const minMapH = landscape ? 0 : (ro.minMapShare ?? MIN_MAP_SHARE) * H;
+  /** Room for the title block and everything under it (landscape: next to the map). */
+  const room = H - PT - PB - FOOT_H - mapGap.above - mapGap.below - minMapH;
+
+  const stories = o.showStory ? sentencePrefixes(t.story).map((x) => wrapText(x, BODY, 29, CW - 30)) : [];
+  const steps = [...stories, null].map((_, i) => ({ story: i, size: LEGEND_SIZE, profile: PROFILE_HEIGHT, title: normalTitle }));
+  const last = () => steps.at(-1)!;
+  if (legend.length || notes.length) for (let size = LEGEND_SIZE - 1; size >= LEGEND_MIN_SIZE; size--) steps.push({ ...last(), size });
+  if (showProfile) for (let h = PROFILE_HEIGHT - 5; h >= PROFILE_MIN_HEIGHT; h -= 5) steps.push({ ...last(), profile: h });
+  if (titleAt(normalTitle).lines.length >= TITLE_SHRINK_FROM_LINES)
+    for (let pct = 98; pct >= 100 * TITLE_MIN_SCALE; pct--) if ((baseTitle * pct) / 100 < normalTitle) steps.push({ ...last(), title: (baseTitle * pct) / 100 });
+
+  const blocksAt = (s: (typeof steps)[number]) =>
+    titleAt(s.title).headH +
+    (showProfile ? s.profile + 16 : 0) + legendAt(s.size).height + statsH + notesAt(s.size).height + storyHeight(stories[s.story] ?? []) + msgH;
+  const fitting = steps.find((s) => blocksAt(s) <= room + 0.01);
+  const step = fitting ?? steps.at(-1)!;
+  const overflow = !fitting;
+  const blocksH = blocksAt(step);
+  const { size: titleSize, lines: titleLines, headH } = titleAt(step.title);
+  // Without a fit the map gives way, only to keep the preview readable: ordering is blocked then.
+  const artH = landscape ? H - PT - PB : Math.max(overflow ? 160 : minMapH, minMapH + room - blocksH);
+  const artY = onder || landscape ? PT : PT + headH + mapGap.above;
+
+  const layout: PosterLayout = {
+    width: W,
+    height: H,
+    mapHeight: artH,
+    map: { x: PS, y: artY, w: artW, h: artH },
+    foot: { x: colX, y: H - PB - FOOT_H, w: CW, h: FOOT_H },
+    overflow,
+    shortened: {
+      story: step.story === 0 || !stories.length ? 'nee' : step.story < stories.length ? 'ingekort' : 'weg',
+      legend: step.size < LEGEND_SIZE,
+      profile: step.profile < PROFILE_HEIGHT,
+      title: step.title < normalTitle,
+    },
+    lines: { title: t.title ? titleLines.length : 0, sub: subLines.length, name: nameLines.length, msg: msgLines.length },
+    hasNotes: notes.length > 0,
+    hasProfile: showProfile,
+  };
+  return {
+    pal, roles, W, H, landscape, bleed, artW, artH, colX, CW, zone3, z3, multi, legColour, silhouette, silSize, onder, mapGap,
+    titleSize, titleLines, subLines, nameLines, showProfile, profileHeight: step.profile,
+    legend, legendCols, legendRows, transitionText, lg: legendAt(step.size),
+    cells, statSize, perRow, statRowH, statsH, notes, noteCols, colW, nt: notesAt(step.size),
+    storyLines: stories[step.story] ?? [], msgLines, msgH, layout,
+  };
+}
+
+/** Only the measurements: does this poster fit, and what was shortened? Same numbers as renderPoster(). */
+export function posterLayout(cfg: PosterConfig, ro: RenderOptions): PosterLayout {
+  return measurePoster(cfg, ro).layout;
+}
+
+export function renderPoster(cfg: PosterConfig, ro: RenderOptions): { svg: string; layout: PosterLayout } {
+  const t = cfg.texts;
+  const f = cfg.facts;
+  const {
+    pal, roles, W, H, landscape, bleed, artW, artH, colX, CW, zone3, z3, multi, legColour, silhouette, silSize, onder, mapGap,
+    titleSize, titleLines, subLines, nameLines, showProfile, profileHeight,
+    legend, legendCols, legendRows, transitionText, lg,
+    cells, statSize, perRow, statRowH, statsH, notes, noteCols, colW, nt,
+    storyLines, msgLines, msgH, layout,
+  } = measurePoster(cfg, ro);
 
   // ----- draw -----
   const parts: string[] = [];
@@ -314,8 +424,11 @@ export function renderPoster(cfg: PosterConfig, ro: RenderOptions): { svg: strin
       }
     }
     if (nameLines.length) {
-      y += 10 + 40 * 1.2;
-      parts.push(textEl(colX, y - 40 * 0.25, nameLines[0]!, roles.name, 40, pal.ink));
+      y += 10;
+      for (const line of nameLines) {
+        y += 40 * 1.2;
+        parts.push(textEl(colX, y - 40 * 0.25, line, roles.name, 40, pal.ink));
+      }
     }
     if (silhouette) {
       parts.push(renderSilhouette(cfg, pal, legColour, colX + CW - silSize, top, silSize));
@@ -333,26 +446,27 @@ export function renderPoster(cfg: PosterConfig, ro: RenderOptions): { svg: strin
   if (landscape) {
     drawArt(PS, PT, artW, artH);
     drawHead();
-    y += 26;
+    y += mapGap.above;
   } else if (!onder) {
     drawHead();
-    y += 26;
+    y += mapGap.above;
     drawArt(PS, y, artW, artH);
-    y += artH + 14;
+    y += artH + mapGap.below;
   } else {
     drawArt(PS, y, artW, artH);
-    y += artH + 14;
+    y += artH + 10;
     drawHead();
     y += 20;
   }
 
   if (showProfile) {
-    parts.push(renderProfile(cfg.route.points, pal, colX, y, CW, 70, f.distanceM));
-    y += profileH;
+    parts.push(renderProfile(cfg.route.points, pal, colX, y, CW, profileHeight, f.distanceM));
+    y += profileHeight + 16;
   }
 
   if (legend.length) {
-    y += 22;
+    const { lf, rowH: legendRowH } = lg;
+    y += lg.gap;
     const lw = (CW - 30 * (legendCols - 1)) / legendCols;
     legend.forEach((leg, i) => {
       const x = colX + (i % legendCols) * (lw + 30);
@@ -387,20 +501,21 @@ export function renderPoster(cfg: PosterConfig, ro: RenderOptions): { svg: strin
   }
 
   if (notes.length) {
-    y += 22;
-    for (let r = 0; r < noteRows.length; r++) {
+    const { q, size, rows } = nt;
+    y += nt.gap;
+    for (let r = 0; r < rows.length; r++) {
       for (let c = 0; c < noteCols; c++) {
         const idx = r * noteCols + c;
         const note = notes[idx];
         if (!note) continue;
         const x = colX + c * (colW + 30);
-        parts.push(`<circle cx="${n(x + 18)}" cy="${n(y + 18)}" r="18" fill="${pal.mark}"/>`);
-        parts.push(textEl(x + 18, y + 26, String(note[0]), BODY_BOLD, 24, pal.markInk, ' text-anchor="middle"'));
-        noteText[idx]!.forEach((line, li) => parts.push(textEl(x + 36 + 16, y + 25 + li * 25 * 1.3, line, BODY, 25, pal.ink)));
+        parts.push(`<circle cx="${n(x + 18 * q)}" cy="${n(y + 18 * q)}" r="${n(18 * q)}" fill="${pal.mark}"/>`);
+        parts.push(textEl(x + 18 * q, y + 26 * q, String(note[0]), BODY_BOLD, 24 * q, pal.markInk, ' text-anchor="middle"'));
+        nt.text[idx]!.forEach((line, li) => parts.push(textEl(x + 52 * q, y + size + li * size * 1.3, line, BODY, size, pal.ink)));
       }
-      y += noteRows[r]! + 12;
+      y += rows[r]! + nt.rowGap;
     }
-    y -= 12;
+    y -= nt.rowGap;
   }
 
   if (storyLines.length) {
@@ -422,7 +537,7 @@ export function renderPoster(cfg: PosterConfig, ro: RenderOptions): { svg: strin
   const lw = textWidth(label, FOOT, 18, 1.4);
   const markW = 22 * 1.24;
   const fx = W - PS - lw;
-  parts.push(`<g opacity="0.55">${brandMark(fx - markW - 10, footY - 18, 22, pal.ink)}${textEl(fx, footY, label, FOOT, 18, pal.ink, ' letter-spacing="1.4"')}</g>`);
+  parts.push(`<g data-foot="1" opacity="0.55">${brandMark(fx - markW - 10, footY - 18, 22, pal.ink)}${textEl(fx, footY, label, FOOT, 18, pal.ink, ' letter-spacing="1.4"')}</g>`);
 
   const vb = `${n(-bleed)} ${n(-bleed)} ${n(W + 2 * bleed)} ${n(H + 2 * bleed)}`;
   const totalWmm = ro.widthMm + 2 * (ro.bleedMm ?? 0);
@@ -433,7 +548,22 @@ export function renderPoster(cfg: PosterConfig, ro: RenderOptions): { svg: strin
     `<rect x="${n(-bleed)}" y="${n(-bleed)}" width="${n(W + 2 * bleed)}" height="${n(H + 2 * bleed)}" fill="${pal.paper}"/>` +
     parts.join('') +
     `</svg>`;
-  return { svg, layout: { width: W, height: H, mapHeight: artH, overflow } };
+  return { svg, layout };
+}
+
+/**
+ * The kilometres with a number on the map and in the legend (2, 3, …; 1 is the start). A walk has no fastest km, and its
+ * hardest km is the one with the most climbing, not the slowest (that is often just a break).
+ */
+function markedKms(cfg: PosterConfig): { km: number; label: string }[] {
+  const f = cfg.facts;
+  if (cfg.sport === 'wandelen')
+    return f.steepestKm && f.steepestKmGainM ? [{ km: f.steepestKm, label: `Zwaarste km: km ${f.steepestKm}, ${f.steepestKmGainM} hoogtemeters` }] : [];
+  if (f.durationS === null || !f.fastestKm || !f.slowestKm) return [];
+  return [
+    { km: f.fastestKm, label: `Snelste km: km ${f.fastestKm}, ${fmtPer(f.isRide, f.kmSplits[f.fastestKm - 1]!)}` },
+    { km: f.slowestKm, label: `Zwaarste km: km ${f.slowestKm}, ${fmtPer(f.isRide, f.kmSplits[f.slowestKm - 1]!)}` },
+  ];
 }
 
 /** "Wissels: T1 3:05 · T2 1:40" (only the known ones; empty when none is known). */
@@ -449,6 +579,9 @@ function fitText(s: string, role: FontRole, size: number, maxWidth: number): str
   while (out.length > 1 && textWidth(out + '…', role, size) > maxWidth) out = out.slice(0, -1);
   return out.trimEnd() + '…';
 }
+
+/** Space between the route and the edge of the map: just enough for the line and for a marker on the outermost point. */
+const mapPad = (lineWidth: number, markerRadius: number) => Math.max(lineWidth / 2, markerRadius) + 2;
 
 /** Fits points into a box (keeping proportions). */
 function fitter(pts: RoutePoint[], bx: number, by: number, bw: number, bh: number, pad: number) {
@@ -481,8 +614,9 @@ function renderMultiMap(cfg: PosterConfig, pal: Palette, colour: (i: number) => 
   const pts = cfg.route.points;
   if (pts.length < 2) return out.join('');
   const k = bw / 1000;
-  const { X, Y } = fitter(pts, bx, by, bw, bh, 30);
+  const size = { r: (17 + LINE_WIDTH[o.width] / 3) * k, border: 4 * k, font: 18 * k };
   const lw = LINE_WIDTH[o.width] * k;
+  const { X, Y } = fitter(pts, bx, by, bw, bh, mapPad(lw, o.marks ? size.r + size.border / 2 : 0));
   const lines = cfg.multi!.legs.map(
     (_, i) => `<polyline points="${legPoints(cfg, i)
       .map((p) => `${n(X(p))},${n(Y(p))}`)
@@ -490,15 +624,46 @@ function renderMultiMap(cfg: PosterConfig, pal: Palette, colour: (i: number) => 
   );
   out.push(`<g fill="none" stroke-width="${n(lw)}" stroke-linecap="round" stroke-linejoin="round">${lines.join('')}</g>`);
   if (o.marks)
-    cfg.multi!.legs.forEach((leg, i) => {
-      const p = pts[leg.from]!;
-      const r = (17 + LINE_WIDTH[o.width] / 3) * k;
-      out.push(
-        `<circle cx="${n(X(p))}" cy="${n(Y(p))}" r="${n(r)}" fill="${colour(i)}" stroke="${pal.paper}" stroke-width="${n(4 * k)}"/>` +
-          textEl(X(p), Y(p) + 6.5 * k, String(i + 1), BODY_BOLD, 18 * k, pal.paper, ' text-anchor="middle"'),
-      );
-    });
+    out.push(
+      renderMarkers(
+        cfg.multi!.legs.map((leg, i) => ({ num: i + 1, x: X(pts[leg.from]!), y: Y(pts[leg.from]!), fill: colour(i), ink: pal.paper })),
+        size,
+        pal,
+        { x: bx, y: by, w: bw, h: bh },
+        pts.map((p) => ({ x: X(p), y: Y(p) })),
+      ),
+    );
   return `<g data-multi="kaart" data-legs="${cfg.multi!.legs.length}">${out.join('')}</g>`;
+}
+
+interface Marker {
+  num: number;
+  x: number;
+  y: number;
+  fill: string;
+  ink: string;
+}
+
+/** Numbered circles on the map. Overlapping ones are moved apart, with a line and a small dot at the real point. */
+function renderMarkers(marks: Marker[], size: { r: number; border: number; font: number }, pal: Palette, box: Box, route: { x: number; y: number }[]): string {
+  const placed = placeMarkers(marks, size.r + size.border / 2, box, route);
+  const lines: string[] = [];
+  const circles: string[] = [];
+  placed.forEach((p, i) => {
+    const m = marks[i]!;
+    if (p.moved) {
+      const line = `x1="${n(p.ax)}" y1="${n(p.ay)}" x2="${n(p.x)}" y2="${n(p.y)}" stroke-linecap="round"`;
+      lines.push(
+        `<line ${line} stroke="${pal.paper}" stroke-width="${n(size.r * 0.42)}"/><line data-marker-line="${m.num}" ${line} stroke="${pal.ink}" stroke-width="${n(size.r * 0.16)}"/>` +
+          `<circle cx="${n(p.ax)}" cy="${n(p.ay)}" r="${n(size.r * 0.28)}" fill="${pal.ink}" stroke="${pal.paper}" stroke-width="${n(size.r * 0.12)}"/>`,
+      );
+    }
+    circles.push(
+      `<circle data-marker="${m.num}" cx="${n(p.x)}" cy="${n(p.y)}" r="${n(size.r)}" fill="${m.fill}" stroke="${pal.paper}" stroke-width="${n(size.border)}"/>` +
+        textEl(p.x, p.y + size.font * 0.35, String(m.num), BODY_BOLD, size.font, m.ink, ' text-anchor="middle"'),
+    );
+  });
+  return lines.join('') + circles.join('');
 }
 
 /** Zone 2, stages in a grid: one small map per stage, each with its own scale, colour and label. */
@@ -506,7 +671,8 @@ function renderGrid(cfg: PosterConfig, pal: Palette, colour: (i: number) => stri
   const o = cfg.options;
   const legs = cfg.multi!.legs;
   const count = legs.length;
-  const cols = landscape ? (count <= 3 ? count : count <= 6 ? 3 : 4) : count <= 2 ? count : count <= 6 ? 2 : 3;
+  // 9 legs (the maximum since 21 December 2026): 3 × 3 in both orientations, never 4 + 4 + 1.
+  const cols = landscape ? (count <= 3 ? count : count <= 6 || count === 9 ? 3 : 4) : count <= 2 ? count : count <= 6 ? 2 : 3;
   const rows = Math.ceil(count / cols);
   const gap = 24;
   const cw = (bw - gap * (cols - 1)) / cols;
@@ -684,18 +850,8 @@ function renderMap(cfg: PosterConfig, pal: Palette, bx: number, by: number, bw: 
 
   const k = bw / 1000; // map units were designed for a 1000-wide map
   const lw = LINE_WIDTH[o.width] * k * 1.0;
-  const pad = 30;
-  const xs = pts.map((p) => p[0]);
-  const ys = pts.map((p) => p[1]);
-  const x0 = Math.min(...xs);
-  const x1 = Math.max(...xs);
-  const y0 = Math.min(...ys);
-  const y1 = Math.max(...ys);
-  const sc = Math.min((bw - 2 * pad) / (x1 - x0 || 1), (bh - 2 * pad) / (y1 - y0 || 1));
-  const ox = bx + (bw - (x1 - x0) * sc) / 2;
-  const oy = by + (bh - (y1 - y0) * sc) / 2;
-  const X = (p: RoutePoint) => ox + (p[0] - x0) * sc;
-  const Y = (p: RoutePoint) => oy + (p[1] - y0) * sc;
+  const size = { r: (19 + LINE_WIDTH[o.width] / 3) * k, border: 5 * k, font: 20 * k };
+  const { X, Y } = fitter(pts, bx, by, bw, bh, mapPad(lw, Math.max(o.marks ? size.r + size.border / 2 : 0, o.kms ? 21 * k : 0)));
 
   let mode = o.colour;
   const hasT = f.durationS !== null && pts.some((p) => p[4] !== null);
@@ -741,17 +897,17 @@ function renderMap(cfg: PosterConfig, pal: Palette, bx: number, by: number, bw: 
   }
 
   if (o.marks) {
-    const marks: [number, RoutePoint | null][] = [[1, pts[0]!]];
-    if (hasT && f.fastestKm && f.slowestKm)
-      marks.push([2, pointAt(pts, (f.fastestKm - 0.5) * 1000)], [3, pointAt(pts, (f.slowestKm - 0.5) * 1000)]);
-    for (const [num, p] of marks) {
-      if (!p) continue;
-      const r = (19 + LINE_WIDTH[o.width] / 3) * k;
-      out.push(
-        `<circle cx="${n(X(p))}" cy="${n(Y(p))}" r="${n(r)}" fill="${pal.mark}" stroke="${pal.paper}" stroke-width="${n(5 * k)}"/>` +
-          textEl(X(p), Y(p) + 7 * k, String(num), BODY_BOLD, 20 * k, pal.markInk, ' text-anchor="middle"'),
-      );
-    }
+    const marks: [number, RoutePoint][] = [[1, pts[0]!]];
+    markedKms(cfg).forEach((m, i) => marks.push([i + 2, nearestPointAt(pts, (m.km - 0.5) * 1000)]));
+    out.push(
+      renderMarkers(
+        marks.map(([num, p]) => ({ num, x: X(p), y: Y(p), fill: pal.mark, ink: pal.markInk })),
+        size,
+        pal,
+        { x: bx, y: by, w: bw, h: bh },
+        pts.map((p) => ({ x: X(p), y: Y(p) })),
+      ),
+    );
   }
   return out.join('');
 }

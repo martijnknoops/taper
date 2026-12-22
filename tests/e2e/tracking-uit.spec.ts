@@ -21,3 +21,30 @@ test('tracking uit: geen enkele aanvraag naar googletagmanager.com, geen dataLay
   expect(requests).toEqual([]);
   await expect(page.getByRole('contentinfo').getByRole('button', { name: 'Cookie-instellingen' })).toHaveCount(0);
 });
+
+test('tracking uit: cookie- en privacypagina tonen alleen wat de site echt doet, geen Google, Meta of cookiebanner', async ({ page }) => {
+  await page.goto('/cookies');
+  const main = page.locator('main');
+  await expect(page.getByTestId('alleen-noodzakelijk')).toContainText('taper.be zet alleen cookies die nodig zijn');
+  for (const s of ['taper_bestelling_', 'taper_cadeaubon_', 'sb-…-auth-token', 'sessionStorage']) await expect(main).toContainText(s);
+  expect(await main.innerText()).not.toMatch(/Google (Tag Manager|Analytics|Ads)|Meta-pixel|Cookie-instellingen|Alleen met je toestemming|keuze in de cookiebanner/);
+  await page.goto('/privacy');
+  const privacy = await page.locator('main').innerText();
+  expect(privacy).not.toMatch(/Google|Meta|cookiebanner|cookiekeuze/i);
+  expect(privacy).toContain('We zetten alleen cookies die nodig zijn om de site te laten werken');
+});
+
+test('tracking uit: geen enkel extern script of andere aanvraag buiten de eigen site, geen cookies voor bezoekers', async ({ page, context, baseURL }) => {
+  const origin = new URL(baseURL!).origin;
+  const external: string[] = [];
+  page.on('request', (r) => {
+    const url = r.url();
+    if (!url.startsWith(origin) && !url.startsWith('data:') && !url.startsWith('blob:')) external.push(url);
+  });
+  for (const path of ['/', '/maak', '/zone-2', '/formaten', '/cadeau', '/vragen', '/over', '/contact', '/privacy', '/cookies', '/voorwaarden']) {
+    await page.goto(path);
+    await page.waitForLoadState('networkidle');
+  }
+  expect(external).toEqual([]);
+  expect(await context.cookies()).toEqual([]);
+});

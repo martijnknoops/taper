@@ -34,7 +34,7 @@ export function createMolliePayments(apiKey: string, mode: 'test' | 'live'): Pay
           description: input.description.slice(0, 255),
           redirectUrl: input.redirectUrl,
           webhookUrl: input.webhookUrl,
-          metadata: { orderId: input.orderId },
+          metadata: input.metadata,
         },
       });
       return map(p);

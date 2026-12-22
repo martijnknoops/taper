@@ -1,19 +1,28 @@
 import { Button, Link, Section, Text } from '@react-email/components';
 import type { Address } from '@/db/schema';
+import { fullName, streetLine } from '@/lib/orders/address';
+import { formatDay } from '@/lib/gift-card';
+import { GIFT_NOTE_AVAILABLE } from '@/lib/gift-note';
 import { Layout, button, colors, h1, p, small } from './Layout';
 
 export interface OrderMailData {
   siteUrl: string;
   number: string;
   name: string;
+  firstName: string;
   orderUrl: string;
   lines: { label: string; cents: number }[];
   shippingCents: number;
+  discount: { code: string; cents: number } | null;
+  /** Gift card: what it paid, and the balance now. `used` false = the payment failed, the amount is back on the card. */
+  giftCard: { code: string; cents: number; balanceCents: number; expiresOn: string; used: boolean } | null;
   totalCents: number;
   shippingAddress: Address;
   isGift: boolean;
   giftMessage: string | null;
   posterTitle: string;
+  /** Expected delivery in words; null = unknown, then the mail says nothing about it. */
+  delivery: string | null;
 }
 
 const eur = (c: number) => `€ ${Math.floor(c / 100)}${c % 100 ? ',' + String(c % 100).padStart(2, '0') : ''}`;
@@ -28,7 +37,25 @@ function Summary({ d }: { d: OrderMailData }) {
         </Text>
       ))}
       <Text style={{ ...p, margin: '0 0 4px' }}>Verzending: {d.shippingCents ? eur(d.shippingCents) : 'inbegrepen'}</Text>
-      <Text style={{ ...p, fontWeight: 700, margin: 0 }}>Totaal (incl. btw): {eur(d.totalCents)}</Text>
+      {d.discount && (
+        <Text style={{ ...p, margin: '0 0 4px' }}>
+          Kortingscode {d.discount.code}: -{eur(d.discount.cents)}
+        </Text>
+      )}
+      {d.giftCard && (
+        <Text style={{ ...p, margin: '0 0 4px' }}>
+          Cadeaubon {d.giftCard.code}: -{eur(d.giftCard.cents)}
+        </Text>
+      )}
+      <Text style={{ ...p, fontWeight: 700, margin: 0 }}>
+        {!d.giftCard ? 'Totaal' : d.giftCard.used ? 'Zelf betaald' : 'Nog te betalen'} (incl. btw): {eur(d.totalCents)}
+      </Text>
+      {d.giftCard && (
+        <Text style={{ ...small, margin: '8px 0 0' }}>
+          {d.giftCard.used ? 'Resterend saldo op je cadeaubon' : 'Het bedrag staat weer op je cadeaubon. Saldo'}: {eur(d.giftCard.balanceCents)}, geldig tot en met{' '}
+          {formatDay(d.giftCard.expiresOn)}.
+        </Text>
+      )}
     </Section>
   );
 }
@@ -36,9 +63,9 @@ function Summary({ d }: { d: OrderMailData }) {
 function AddressBlock({ a }: { a: Address }) {
   return (
     <Text style={p}>
-      {a.name}
+      {fullName(a)}
       <br />
-      {a.street}
+      {streetLine(a)}
       <br />
       {a.postalCode} {a.city}
       <br />
@@ -51,14 +78,15 @@ function AddressBlock({ a }: { a: Address }) {
 export function OrderConfirmation({ d }: { d: OrderMailData }) {
   return (
     <Layout preview={`Bedankt voor je bestelling ${d.number}`} siteUrl={d.siteUrl}>
-      <Text style={h1}>Bedankt, {d.name.split(' ')[0]}</Text>
+      <Text style={h1}>Bedankt, {d.firstName}</Text>
       <Text style={p}>
         We hebben je betaling goed ontvangen. Je bestelling <strong>{d.number}</strong> is bevestigd.
       </Text>
       <Summary d={d} />
       <Text style={{ ...p, fontWeight: 600, margin: '0 0 4px' }}>{d.isGift ? 'We versturen het cadeau naar:' : 'We versturen naar:'}</Text>
       <AddressBlock a={d.shippingAddress} />
-      {d.isGift && d.giftMessage && <Text style={p}>Boodschap op het kaartje: &ldquo;{d.giftMessage}&rdquo;</Text>}
+      {GIFT_NOTE_AVAILABLE && d.isGift && d.giftMessage && <Text style={p}>Boodschap op het kaartje: &ldquo;{d.giftMessage}&rdquo;</Text>}
+      {d.delivery && <Text style={{ ...p, fontWeight: 600 }}>{d.delivery}</Text>}
       <Text style={p}>
         We maken je printbestand klaar en kijken het na voor het naar de drukker gaat. Zodra je poster onderweg is, krijg je een mail met
         de track-en-trace-link.
@@ -75,17 +103,35 @@ export function OrderConfirmation({ d }: { d: OrderMailData }) {
 }
 
 /** Mail 2: payment failed or expired, with a link to pay again. */
-export function PaymentFailed({ d, expired, retryUrl }: { d: OrderMailData; expired: boolean; retryUrl: string }) {
+export function PaymentFailed({ d, expired }: { d: OrderMailData; expired: boolean }) {
   return (
-    <Layout preview={`Je betaling voor ${d.number} is niet gelukt`} siteUrl={d.siteUrl}>
+    <Layout preview={`Je betaling voor ${d.number} is ${expired ? 'verlopen' : 'niet gelukt'}`} siteUrl={d.siteUrl}>
       <Text style={h1}>{expired ? 'Je betaling is verlopen' : 'Je betaling is niet gelukt'}</Text>
       <Text style={p}>
         Je bestelling <strong>{d.number}</strong> staat klaar, maar we hebben nog geen betaling ontvangen. Er is niets afgeschreven. Wil je
         de poster toch? Dan kan je met de knop opnieuw betalen; je ontwerp blijft bewaard.
       </Text>
       <Summary d={d} />
-      <Button href={retryUrl} style={button}>
+      <Button href={d.orderUrl} style={button}>
         Opnieuw betalen
+      </Button>
+      <Text style={{ ...small, marginTop: 20 }}>Hoef je de poster niet meer? Dan hoef je niets te doen.</Text>
+    </Layout>
+  );
+}
+
+/** Mail 2b: the customer stopped the payment. Friendly, no blame, no pressure. */
+export function PaymentCanceled({ d }: { d: OrderMailData }) {
+  return (
+    <Layout preview={`Je bestelling ${d.number} is geannuleerd`} siteUrl={d.siteUrl}>
+      <Text style={h1}>Je bestelling is geannuleerd</Text>
+      <Text style={p}>
+        Je hebt de betaling van bestelling <strong>{d.number}</strong> stopgezet. Geen probleem: er is niets aangerekend. Je ontwerp
+        staat nog klaar, dus je kan later altijd verder.
+      </Text>
+      <Summary d={d} />
+      <Button href={d.orderUrl} style={button}>
+        Bekijk je ontwerp
       </Button>
       <Text style={{ ...small, marginTop: 20 }}>Hoef je de poster niet meer? Dan hoef je niets te doen.</Text>
     </Layout>

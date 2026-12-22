@@ -1,8 +1,9 @@
 import type { Metadata } from 'next';
 import { requireAdmin } from '@/lib/admin/auth';
 import { AdminForm } from '@/components/admin/AdminForm';
-import { saveNoticeAction, saveOrderStopAction } from '@/app/beheer/actions';
+import { saveGiftCardSettingAction, saveNoticeAction, saveOrderStopAction } from '@/app/beheer/actions';
 import { readSettings, recentSettingsEvents } from '@/lib/settings/service';
+import { formatEuro } from '@/lib/pricing';
 import { DEFAULT_ORDER_STOP_MESSAGE, SETTING_LABELS, type SettingKey } from '@/lib/settings/schema';
 
 export const metadata: Metadata = { title: 'Beheer: instellingen', robots: { index: false } };
@@ -13,6 +14,7 @@ const fmt = new Intl.DateTimeFormat('nl-BE', { dateStyle: 'short', timeStyle: 'm
 function describe(key: string, v: unknown): string {
   if (!v || typeof v !== 'object') return '–';
   const o = v as Record<string, unknown>;
+  if (key === 'cadeaubon') return `${o.minCents === null ? 'niet te koop' : `van ${formatEuro(Number(o.minCents))} tot ${formatEuro(Number(o.maxCents))}`}, ${o.validMonths} maanden geldig`;
   const state = o.enabled ? 'aan' : 'uit';
   if (key === 'bestelstop') return `${state}${o.message ? `: "${o.message}"` : ''}`;
   if (key === 'melding') return `${state}${o.text ? `: "${o.text}"` : ''}${o.link ? ` (link ${o.link})` : ''}`;
@@ -71,6 +73,33 @@ export default async function SettingsPage() {
           </div>
           <button className="btn btn-sm w-fit" type="submit">
             Melding opslaan
+          </button>
+        </AdminForm>
+      </section>
+
+      <section className="blk" data-testid="instelling-cadeaubon">
+        <h2 className="mb-1 text-lg">Cadeaubon</h2>
+        <p className="muted mt-0 text-sm">
+          De koper kiest zelf een bedrag tussen het minimum en het maximum. Laat je beide leeg, dan is de cadeaubon niet te koop. Een nieuwe geldigheid geldt
+          alleen voor bonnen die daarna gekocht worden.
+        </p>
+        <AdminForm action={saveGiftCardSettingAction}>
+          <div className="grid items-start gap-3 sm:grid-cols-3">
+            <div className="fld m-0">
+              <label htmlFor="bon-min">Minimum (hele euro)</label>
+              <input id="bon-min" name="min" inputMode="numeric" maxLength={6} defaultValue={s.cadeaubon.minCents === null ? '' : s.cadeaubon.minCents / 100} />
+            </div>
+            <div className="fld m-0">
+              <label htmlFor="bon-max">Maximum (hele euro)</label>
+              <input id="bon-max" name="max" inputMode="numeric" maxLength={6} defaultValue={s.cadeaubon.maxCents === null ? '' : s.cadeaubon.maxCents / 100} />
+            </div>
+            <div className="fld m-0">
+              <label htmlFor="bon-maanden">Geldig (maanden)</label>
+              <input id="bon-maanden" name="validMonths" inputMode="numeric" required maxLength={3} defaultValue={s.cadeaubon.validMonths} />
+            </div>
+          </div>
+          <button className="btn btn-sm w-fit" type="submit">
+            Cadeaubon opslaan
           </button>
         </AdminForm>
       </section>

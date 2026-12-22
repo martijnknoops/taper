@@ -3,7 +3,7 @@ import type { EmailProvider } from './types';
 import { createResendEmail } from './live';
 import { mockEmailProvider } from './mock';
 
-export type { EmailProvider, OutgoingEmail } from './types';
+export type { EmailAttachment, EmailProvider, OutgoingEmail } from './types';
 
 export function emailProvider(): EmailProvider {
   const e = env();

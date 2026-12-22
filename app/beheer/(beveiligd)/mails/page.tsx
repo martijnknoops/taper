@@ -2,28 +2,32 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { requireAdmin } from '@/lib/admin/auth';
 import { listEmails } from '@/lib/admin/queries';
+import { EMAIL_TYPES } from '@/lib/email/send';
 import { emailProvider } from '@/lib/integrations/email';
 
 export const metadata: Metadata = { title: 'Beheer: uitgaande mails', robots: { index: false } };
 
-const TYPES = ['contact_intern', 'bestelbevestiging', 'betaling_mislukt', 'verzonden', 'intern_nieuwe_bestelling', 'intern_drukker_fout'];
-
 export default async function MailsPage({ searchParams }: { searchParams: Promise<{ type?: string }> }) {
   await requireAdmin();
   const { type } = await searchParams;
-  const rows = await listEmails(type && TYPES.includes(type) ? type : undefined);
+  const rows = await listEmails(EMAIL_TYPES.find((t) => t === type));
   const fmt = new Intl.DateTimeFormat('nl-BE', { dateStyle: 'short', timeStyle: 'medium', timeZone: 'Europe/Brussels' });
   const mock = emailProvider().mode === 'mock';
   return (
     <div className="mx-auto max-w-[1300px]">
       <h1 className="text-[32px]">Uitgaande mails</h1>
-      {mock && <p className="concept-mark mt-4">Nepmodus: geen enkele mail is echt verstuurd. Ze staan in .data/outbox/ en hieronder met voorbeeldweergave.</p>}
+      {mock && (
+        <p className="concept-mark mt-4" data-testid="mails-nepmodus">
+          Nepmodus: geen enkele mail is echt verstuurd. Ze staan hieronder, met voorbeeldweergave (bewaard in de database, dus ook op
+          een Vercel-preview).
+        </p>
+      )}
       <form className="mt-4 flex flex-wrap items-end gap-3">
         <div className="fld m-0">
           <label htmlFor="type">Type</label>
           <select id="type" name="type" defaultValue={type ?? ''}>
             <option value="">Alle types</option>
-            {TYPES.map((t) => (
+            {EMAIL_TYPES.map((t) => (
               <option key={t}>{t}</option>
             ))}
           </select>
@@ -52,6 +56,12 @@ export default async function MailsPage({ searchParams }: { searchParams: Promis
                 <td>{m.status}</td>
                 <td>
                   {m.hasPreview && <Link href={`/beheer/mails/${m.id}`}>Bekijk</Link>}
+                  {m.giftCardId && (
+                    <>
+                      {' '}
+                      · <Link href={`/beheer/cadeaubonnen/${m.giftCardId}`}>Cadeaubon</Link>
+                    </>
+                  )}
                   {m.orderId && (
                     <>
                       {' '}

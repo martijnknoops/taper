@@ -1,26 +1,32 @@
+import type { Metadata } from 'next';
+import { pageMetadata } from '@/lib/page-meta';
 import Link from 'next/link';
 import { Poster } from '@/components/poster/Poster';
 import { PriceTable } from '@/components/site/PriceTable';
 import { demoPosterConfig, demoZone3Config } from '@/lib/poster/demo-config';
 import { ZONE3_ENABLED } from '@/lib/features';
+import { JsonLd } from '@/components/site/JsonLd';
+import { ShortFacts } from '@/components/site/ShortFacts';
+import { homeFacts } from '@/lib/home-facts';
+import { SfeerBeeld } from '@/components/site/Sfeer';
+import { organizationJsonLd } from '@/lib/structured-data';
+import { STYLE_INFO } from '@/lib/poster/render';
+import { SLOGAN } from '@/lib/site';
+import { homeMix, sfeerImages } from '@/lib/sfeer';
+
+export const metadata: Metadata = pageMetadata('/');
 
 export default function HomePage() {
-  const ten = demoPosterConfig('ten', { style: 'ochtendloop' }, {}, 'trots');
   const half = demoPosterConfig('half', { profile: true });
-  const ride = demoPosterConfig('ride', {
-    style: 'nachtrit',
-    colour: 'hoogte',
-    kms: true,
-    marks: false,
-    showStory: false,
-  });
+  // Two mood photos left and right of the poster (HOME_MIX in content/sfeer.ts); null = only the poster.
+  const mix = homeMix();
   // The two collections side by side only while Zone 3 is on (parked in phase 11b, see lib/features.ts).
   const collections = ZONE3_ENABLED
     ? [
         {
           href: '/zone-2',
           title: 'Zone 2',
-          text: 'Je route op de kaart, met je cijfers en je verhaal. Vijf stijlen.',
+          text: 'Je route op de kaart, met je cijfers en je verhaal. Zes stijlen.',
           config: demoPosterConfig('half', { style: 'bospad', showStory: false, marks: false }, { sub: '' }),
           label: 'Voorbeeldposter Zone 2',
         },
@@ -34,20 +40,29 @@ export default function HomePage() {
       ]
     : null;
 
+  const [sfeer] = sfeerImages('home');
   return (
     <>
+      <JsonLd data={organizationJsonLd()} />
       <section className="band pb-0">
         <div className="wrap grid items-end gap-[clamp(20px,4vw,64px)] md:grid-cols-[1.2fr_1fr]">
           <div>
             <h1>Jouw race, aan de muur.</h1>
-            <p className="slogan mt-3.5 text-[clamp(22px,2.4vw,28px)]">Rust is ook training.</p>
+            <p className="slogan mt-3.5 text-[clamp(22px,2.4vw,28px)]">{SLOGAN}</p>
           </div>
           <div>
-            <p className="max-w-[46ch] text-lg">
-              Taper maakt van je eigen route een poster, met je cijfers en een kort verhaal over jouw race of rit.
-              Cadeau-klaar en ingelijst als je wil.
+            <p className="m-0 max-w-[40ch] text-[clamp(19px,1.8vw,22px)] leading-snug">
+              Je route op de kaart, met je cijfers en een kort verhaal. Voor jezelf of als cadeau.
             </p>
-            <div className="flex flex-wrap gap-3">
+            <ul className="m-0 mt-5 grid list-none gap-x-6 gap-y-2 p-0 text-[15px] sm:grid-cols-2" data-testid="home-feiten">
+              {homeFacts().map((f) => (
+                <li key={f} className="flex items-baseline gap-2.5">
+                  <span aria-hidden className="h-[3px] w-3 flex-none translate-y-[-4px] rounded-full bg-geel" />
+                  {f}
+                </li>
+              ))}
+            </ul>
+            <div className="mt-8 flex flex-wrap gap-3">
               <Link className="btn" href="/maak">
                 Maak je poster
               </Link>
@@ -60,25 +75,44 @@ export default function HomePage() {
       </section>
 
       <section
-        aria-label="Voorbeeldposters"
+        aria-label={mix ? 'Taper aan de muur en een voorbeeldposter' : 'Voorbeeldposter'}
+        data-testid="home-mix"
         className="mt-[clamp(32px,4vw,56px)] bg-muur px-[max(5vw,16px)] pb-[clamp(24px,3vw,40px)] pt-[clamp(32px,5vw,72px)]"
       >
-        <div className="mx-auto grid max-w-[1100px] grid-cols-1 items-center gap-[clamp(16px,4vw,56px)] sm:grid-cols-2 lg:grid-cols-[1fr_1.25fr_1fr]">
-          <figure className="m-0 hidden lg:block">
-            <Poster config={ten} frame="wit" label="Voorbeeldposter: eerste 10 km" />
-            <figcaption className="muted mt-3.5 text-center text-sm">Eerste 10 km · stijl Ochtendloop</figcaption>
-          </figure>
-          <figure className="m-0">
+        {/* Desktop: photo, poster, photo side by side, about the same height (the poster slightly larger). Narrow
+            screens: below each other in the same order. Photos are never cropped (their own aspect ratio). */}
+        <div
+          className={
+            mix
+              ? 'mx-auto grid max-w-[1100px] grid-cols-1 items-center gap-[clamp(24px,4vw,56px)] md:grid-cols-[1fr_1.05fr_1fr]'
+              : 'mx-auto max-w-[420px]'
+          }
+        >
+          {mix && (
+            <div className="mx-auto w-full max-w-[420px] md:max-w-none" data-testid="home-mix-beeld">
+              <SfeerBeeld image={mix[0]} sizes="(min-width: 1100px) 340px, (min-width: 768px) 30vw, (min-width: 460px) 420px, 92vw" eager className="rounded-xl" />
+            </div>
+          )}
+          <figure className="m-0 mx-auto w-full max-w-[420px] md:max-w-none" data-testid="home-mix-poster">
             <Poster config={half} frame="zwart" label="Voorbeeldposter: halve marathon" />
-            <figcaption className="muted mt-3.5 text-center text-sm">Halve marathon · stijl Basis</figcaption>
+            <figcaption className="muted mt-3.5 text-center text-sm">Halve marathon · stijl {STYLE_INFO[half.options.style].label}</figcaption>
+            <p className="muted mb-0 mt-1 text-center text-[13px]">Voorbeeldposter met een verzonnen route en verzonnen gegevens.</p>
           </figure>
-          <figure className="m-0 hidden sm:block">
-            <Poster config={ride} label="Voorbeeldposter: Gran Fondo" />
-            <figcaption className="muted mt-3.5 text-center text-sm">Gran Fondo · stijl Nachtrit</figcaption>
-          </figure>
+          {mix && (
+            <div className="mx-auto w-full max-w-[420px] md:max-w-none" data-testid="home-mix-beeld">
+              <SfeerBeeld image={mix[1]} sizes="(min-width: 1100px) 340px, (min-width: 768px) 30vw, (min-width: 460px) 420px, 92vw" className="rounded-xl" />
+            </div>
+          )}
         </div>
-        <p className="muted mt-6 text-center text-[13px]">Voorbeeldposters met verzonnen routes en gegevens.</p>
       </section>
+
+      {sfeer && (
+        <section className="band pb-0" aria-label="Taper aan de muur" data-testid="sfeer-home">
+          <div className="wrap">
+            <SfeerBeeld image={sfeer} sizes="(min-width: 1280px) 1200px, 92vw" className="rounded-2xl" />
+          </div>
+        </section>
+      )}
 
       {collections && (
         <section className="band" aria-labelledby="h-collecties">
@@ -118,7 +152,7 @@ export default function HomePage() {
               ],
               [
                 'Pas aan',
-                'Kies een van de vijf stijlen, lees het verhaal dat Taper voorstelt en maak het helemaal van jou. Je ziet elke wijziging meteen.',
+                'Kies een van de zes stijlen, lees het verhaal dat Taper voorstelt en maak het helemaal van jou. Je ziet elke wijziging meteen.',
               ],
               [
                 'Wij printen en versturen',
@@ -142,7 +176,7 @@ export default function HomePage() {
           <div>
             <h2>Elke poster krijgt een verhaal</h2>
             <p className="mt-4 text-lg opacity-85">
-              Een kaart toont waar je liep. Het verhaal vertelt hoe het ging. Taper leest je kilometertijden en schrijft
+              Een kaart toont waar je was. Het verhaal vertelt hoe het ging. Taper leest je kilometertijden en schrijft
               er een paar zinnen bij: waar je het snelst was, waar het zwaar werd, hoe je tweede helft ging.
             </p>
             <ul className="mt-6 grid list-none gap-3 p-0">
@@ -174,7 +208,7 @@ export default function HomePage() {
           <h2>Waarom Taper</h2>
           <div className="mt-8 grid gap-[clamp(20px,3vw,40px)] sm:grid-cols-2 lg:grid-cols-4">
             {[
-              ['Met jouw verhaal', 'Geen losse kaart, maar een kaart met een kort verhaal over jouw race of rit.'],
+              ['Met jouw verhaal', 'Geen losse kaart, maar een kaart met een kort verhaal over jouw race, rit of wandeltocht.'],
               [
                 'Cadeau-klaar',
                 'Ingelijst, ook op 50 × 70 cm, met een persoonlijke boodschap. De gever heeft geen login van de sporter nodig.',
@@ -184,8 +218,8 @@ export default function HomePage() {
                 'Een Nederlandstalig merk met levering in België en Nederland. Geen anonieme posterfabriek.',
               ],
               [
-                'Vijf goede stijlen',
-                'Liever vijf stijlen die kloppen dan twaalf die je doen twijfelen. Premium papier en echte houten lijsten.',
+                'Zes goede stijlen',
+                'Liever zes stijlen die kloppen dan twaalf die je doen twijfelen. Premium papier en echte houten lijsten.',
               ],
             ].map(([t, d]) => (
               <div key={t} className="border-t border-rule pt-[18px]">
@@ -210,6 +244,14 @@ export default function HomePage() {
               Maak je poster
             </Link>
           </div>
+        </div>
+      </section>
+
+      {/* The full short facts (phase 13), moved here from the top block (assignment homepage-hero, 21 December 2026). */}
+      <section className="band" aria-labelledby="h-kort">
+        <div className="wrap">
+          <h2 id="h-kort">In het kort</h2>
+          <ShortFacts className="mt-5 max-w-[68ch]" />
         </div>
       </section>
     </>

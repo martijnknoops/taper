@@ -1,4 +1,5 @@
-import type { LegSport, MultiKind, PosterLeg, RouteFacts, RoutePoint } from '@/lib/poster/types';
+import { factsForSport } from './facts';
+import type { LegSport, MultiKind, PosterLeg, PosterSport, RouteFacts, RoutePoint } from '@/lib/poster/types';
 import { MAX_POINTS, normalise, processRaw, simplifyTo, smoothXY, toLocal, trimEnds } from './process';
 import { RouteError, type FileSport, type RawPoint } from './types';
 
@@ -7,10 +8,12 @@ import { RouteError, type FileSport, type RawPoint } from './types';
  * Everything here runs in the browser. Only the result of buildMultiRoute() (trimmed, simplified, no coordinates)
  * and the facts ever leave it.
  */
-export const MAX_LEGS = 8;
+/** 9 since 21 December 2026 (was 8): a grid of 3 × 3. */
+export const MAX_LEGS = 9;
 /**
  * Maximum number of route points on one poster, all legs together (see docs/beslissingen.md, phase 11).
- * One leg alone keeps at most MAX_POINTS (1500), like a single route.
+ * One leg alone keeps at most MAX_POINTS (1500), like a single route. With 9 legs that is 666 points per leg (5994 in total),
+ * still plenty for a small map; the limit did not need to grow with MAX_LEGS (docs/beslissingen.md, 21 December 2026).
  */
 export const MAX_TOTAL_POINTS = 6000;
 /** A longer gap between two parts is not a transition (another day, or a file that does not belong to the race). */
@@ -38,14 +41,13 @@ export interface LoadedLeg {
   autoTrim: boolean;
 }
 
-export const SPORT_LABELS: Record<LegSport, string> = { zwemmen: 'Zwemmen', fietsen: 'Fietsen', lopen: 'Lopen', anders: 'Andere sport' };
+export const SPORT_LABELS: Record<LegSport, string> = { wandelen: 'Wandelen', lopen: 'Lopen', fietsen: 'Fietsen', zwemmen: 'Zwemmen', anders: 'Andere sport' };
 
-export function legSport(fileSport: FileSport | null, facts: RouteFacts): LegSport {
-  if (fileSport === 'swim') return 'zwemmen';
-  if (fileSport === 'ride') return 'fietsen';
-  if (fileSport === 'run') return 'lopen';
-  if (facts.durationS === null) return 'anders';
-  return facts.isRide ? 'fietsen' : 'lopen';
+const FILE_SPORTS: Record<FileSport, PosterSport> = { walk: 'wandelen', run: 'lopen', ride: 'fietsen', swim: 'zwemmen' };
+
+/** Sport from the file, or null when it says nothing we know: then the customer chooses (phase 15, no guess from the pace). */
+export function sportFromFile(fileSport: FileSport | null): PosterSport | null {
+  return fileSport ? FILE_SPORTS[fileSport] : null;
 }
 
 /** Reads one leg from raw points (one file, or one session of a multisport FIT). Throws RouteError. */
@@ -58,7 +60,7 @@ export function loadLeg(raw: RawPoint[], meta: { id: string; fileName: string; s
     fileName: meta.fileName,
     name: '',
     autoName: true,
-    sport: legSport(meta.sport, facts),
+    sport: sportFromFile(meta.sport) ?? 'anders',
     raw,
     facts,
     startMs: hasTime ? times[0]! : null,
@@ -68,6 +70,17 @@ export function loadLeg(raw: RawPoint[], meta: { id: string; fileName: string; s
     trimEnd: false,
     autoTrim: true,
   };
+}
+
+/**
+ * The editor adds files up to MAX_LEGS: the first ones that still fit are kept, the rest is refused with a message
+ * (e.g. 7 loaded + 3 new: 2 kept). Pure, so it can be tested without the browser.
+ */
+export function fitLegs<T>(currentCount: number, incoming: T[]): { accepted: T[]; error: string | null } {
+  const room = Math.max(0, MAX_LEGS - currentCount);
+  if (incoming.length <= room) return { accepted: incoming, error: null };
+  const free = room > 0 ? ` Er ${room === 1 ? 'is' : 'zijn'} nog ${room} plaats${room === 1 ? '' : 'en'} vrij.` : '';
+  return { accepted: incoming.slice(0, room), error: `Je kan maximaal ${MAX_LEGS} bestanden op één poster zetten.${free}` };
 }
 
 /** Proposed names: Zwemmen, Fietsen, Lopen (numbered when a sport comes back, e.g. a duathlon), or Etappe 1, 2, … */
@@ -157,7 +170,7 @@ export interface MultiRoute {
 }
 
 /**
- * Builds the poster route from 2 to 8 legs:
+ * Builds the poster route from 2 to MAX_LEGS (9) legs:
  * - one shared frame (relative to the first point of the first leg; that origin is not stored), so the legs line up;
  * - privacy zone per leg and side (`trimM` metres where the leg says so);
  * - swim legs get an extra moving average over x/y; the facts stay the measured ones;
@@ -189,7 +202,7 @@ export function buildMultiRoute(legs: LoadedLeg[], kind: MultiKind, trimM: numbe
     const from = all.length;
     for (const p of pts) all.push([p[0], p[1], p[2], p[3] - d0 + offset, null]);
     offset += pts[pts.length - 1]![3] - d0;
-    out.push({ name: leg.name, sport: leg.sport, from, to: all.length, facts: leg.facts, trimmedStartM: startM, trimmedEndM: endM });
+    out.push({ name: leg.name, sport: leg.sport, from, to: all.length, facts: leg.sport === 'anders' ? leg.facts : factsForSport(leg.facts, leg.sport), trimmedStartM: startM, trimmedEndM: endM });
   }
   const transitions = kind === 'onderdelen' ? computeTransitions(legs) : [];
   return { points: normalise(all), legs: out, facts: totalFacts(legs, kind, transitions), transitions };

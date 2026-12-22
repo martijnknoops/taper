@@ -464,3 +464,688 @@ Weghalen zou Zone 2 veranderen. De zoektest knipt precies die twee elementen uit
 ergens anders een vermelding opduikt. Script-inhoud (de gegevens van React voor de browser) en `<template>`-tags worden
 niet doorzocht, omdat een bezoeker die niet ziet. Alternatief: de kaartachtergrond hernoemen naar "Contourlijnen" (kan
 later, als Martijn dat wil).
+
+## Fase 12: pagina's, UX-afwerking en voorbereiding van de testkoppeling
+
+### Bronnen (gecontroleerd op 14 december 2026)
+
+Vanuit de container weigerden veel officiële sites een rechtstreekse verbinding (Strava, Garmin, Polar, Suunto, COROS,
+Wahoo, Komoot, Apple, economie.fgov.be, ejustice, wetten.overheid.nl, europa.eu, gegevensbeschermingsautoriteit.be,
+dashboard.gelato.com). Waar dat zo was, is de inhoud gecontroleerd via de zoekresultaten van de officiële pagina zelf.
+Wat nergens bevestigd kon worden, is weggelaten of staat als `[in te vullen]` / "laten nakijken".
+
+| Bewering | Bron | Hoe gecontroleerd |
+|---|---|---|
+| Strava: exporteren alleen op de website, via het menu van de activiteit, "Export GPX" of "Export Original" (vaak FIT); zonder GPS een leeg bestand | https://support.strava.com/hc/en-us/articles/216918437-Exporting-your-Data-and-Bulk-Export | zoekresultaat van de officiële pagina |
+| Garmin Connect: activiteit openen, tandwiel rechtsboven, "Export to GPX"; het originele bestand is een FIT (bij een zip eerst uitpakken) | https://support.garmin.com/en-US/?faq=W1TvTPW8JZ6LfJSfK512Q8 | zoekresultaat; de exacte naam van de knop voor het originele bestand ("Export Original" of "Export File") kon niet bevestigd worden, daarom staat er "exporteer het originele bestand" |
+| Polar, Suunto, COROS, Wahoo, Apple, Komoot | – | geen officiële bron leesbaar → weggelaten (opdracht A1) |
+| Geen herroepingsrecht voor gepersonaliseerde goederen | https://economie.fgov.be/nl/themas/verkoop/reglementering/herroepingstermijnen/herroepingsrecht-bij-aankoop , https://europa.eu/youreurope/citizens/consumers/shopping/returns/index_nl.htm | zoekresultaten; het exacte artikelnummer (VI.53 WER, 6:230p BW) blijft "laten nakijken" |
+| Wettelijke garantie minstens 2 jaar vanaf levering, tegenover de verkoper; herstel of vervanging, anders prijsvermindering of terugbetaling | https://europa.eu/youreurope/citizens/consumers/shopping/guarantees/index_nl.htm | zoekresultaat; exacte formulering "laten nakijken" |
+| ODR-platform gesloten op 20 juli 2025 (Verordening (EU) 2024/3228) | https://consumer-redress.ec.europa.eu/site-relocation_en , https://eur-lex.europa.eu/eli/reg/2024/3228/oj | zoekresultaten; de site verwijst nergens naar het platform (test in `paginas.spec.ts`) |
+| Vercel: "Protection Bypass for Automation" op alle plannen (ook Hobby), header of queryparameter `x-vercel-protection-bypass`, systeemvariabele `VERCEL_AUTOMATION_BYPASS_SECRET` | https://vercel.com/docs/deployment-protection/methods-to-bypass-deployment-protection/protection-bypass-automation , https://vercel.com/docs/environment-variables/system-environment-variables | pagina's gelezen |
+| Mollie: test-checkout met keuze van status, webhook ook in testmodus, `localhost` niet als webhook | https://docs.mollie.com/docs/testing , https://docs.mollie.com/reference/webhooks | pagina's gelezen |
+| Gelato Product API v3: `GET /v3/catalogs`, `POST /v3/catalogs/{catalogUid}/products:search` (limit max. 100), attributen zoals `Orientation` (`hor`/`ver`) | https://dashboard.gelato.com/docs/products/product/search/ , https://dashboard.gelato.com/docs/products/catalog/get/ | zoekresultaten; de vorm van het antwoord wordt daarom ruim gelezen (`lib/integrations/print-catalog/live.ts`) |
+| Supabase: migraties via een directe verbinding of de session pooler (poort 5432), niet via de transaction pooler (6543) | https://supabase.com/docs/guides/database/connecting-to-postgres | zoekresultaat |
+
+### Deel A: pagina's
+
+**2026-12-14: TODO's tonen als "[in te vullen: …]".** Eén component (`components/site/Todo.tsx`) met een gele markering,
+eventueel met een voorbeeldzin. Waarom: valt op in de preview en is in de code makkelijk te vinden (`<Todo>` en
+`data-todo`). Een test controleert dat nergens nog een kaal "TODO" op een pagina staat.
+
+**2026-12-14: Bedrijfsgegevens en het contactadres op één plek: `lib/company.ts`, nu alles `null`.** Het adres
+info@taper.be stond hard in de teksten, maar is nooit bevestigd: het is overal vervangen door `<ContactEmail />`, dat
+"[in te vullen: e-mailadres voor klanten]" toont tot Martijn het invult. Foutpagina's verwijzen naar `/contact`.
+Alternatief: info@taper.be laten staan (niet gedaan: geen verzonnen gegevens).
+
+**2026-12-14: `/verzending-en-retour` houdt zijn adres; de titel wordt "Levering, retour en garantie".** Waarom: geen
+doorverwijzing nodig en bestaande links blijven werken. In de footer heet de link "Levering en retour".
+
+**2026-12-14: Footer en sitemap uit één lijst** (`components/site/nav.ts`, `FOOTER_GROUPS`). De sitemap kan zo geen pagina
+vergeten. In het menu heet "Over Taper" nu "Over mij".
+
+**2026-12-14: Privacybeleid zonder de zin "onze drukker wist printbestanden binnen 14 dagen".** Die bewering had geen
+bron in de repository; ze is vervangen door een bewaartermijn `[in te vullen]`.
+
+### Deel B: layout
+
+**2026-12-14: Eigen layoutcontrole in Playwright (`tests/e2e/layout-audit.ts`) in plaats van een extra bibliotheek.**
+De controle draait in de pagina op 10 schermmaten, licht en donker: horizontaal scrollen, inhoud buiten beeld, overlap van
+tekst en bediening, afgesneden tekst in knoppen en menu's, aanraakdoelen van 44 × 44 px onder 768 px en op een liggende
+gsm. Bewuste uitzonderingen staan bovenaan het bestand (o.a. sticky lagen, links midden in een zin, de poster-SVG, het
+verborgen anti-spamveld). Alternatief: axe-core of een visuele-regressiedienst (extra afhankelijkheid of externe dienst).
+
+**2026-12-14: Menu onder 1024 px achter een knop "Menu".** Waarom: met 44 px per link zou het menu op een gsm drie
+rijen hoog worden in een header die blijft staan. Vanaf 1024 px staan de links naast het logo; "Start je poster" pas
+vanaf 1280 px, omdat het daaronder niet op één rij past. Escape sluit het menu, de focus gaat terug naar de knop.
+Alternatief: een horizontaal scrollende menubalk (minder duidelijk dat er meer links zijn).
+
+**2026-12-14: Kleine aanpassingen in de bestaande stijl:** `.btn-sm` en schakelaars 44 px hoog (was 40), knoppen per
+onderdeel minstens 44 px, een vaste spatie tussen € en het bedrag (`formatEuro`), `hyphens: manual` en
+`overflow-wrap: break-word` voor tekst, `viewport-fit=cover` met `safe-area`-marges.
+*Aangepast op 2026-12-18 (beslist door Martijn):* eerst stond hier `hyphens: auto` (automatisch afbreken van woorden,
+op basis van `lang="nl"`). Nu `hyphens: manual`: woorden worden niet meer automatisch afgebroken; een woord dat niet
+past, gaat in zijn geheel naar de volgende regel. `overflow-wrap: break-word` breekt alleen nog een woord dat langer is
+dan de hele regel (bv. een lang webadres), zodat de pagina nooit breder wordt.
+Zoom tot 200 % is gedekt doordat 1280 px op 200 % overeenkomt met 640 CSS-pixels, wat tussen de geteste breedtes valt.
+
+**2026-12-14: "Bekijk poster" in de bestelbalk onder 1024 px.** Op een gsm staat de poster boven de instellingen; één tik
+scrolt terug naar de poster. Alternatief: een kleine zwevende poster (neemt op 320 px te veel plaats in).
+
+### Deel C: testkoppeling op de preview
+
+**2026-12-14: Nepmails op Vercel alleen in de database.** De weergave (`email_log.preview_html` en `preview_text`) werd
+al bewaard; alleen het bestand in `.data/outbox/` valt weg op Vercel (`process.env.VERCEL`). Lokaal blijft het bestand,
+omdat de Playwright-tests daaruit lezen. Geen databasemigratie nodig.
+
+**2026-12-14: Op Vercel nooit terugvallen op schijf.** Zonder `DATABASE_URL`, Supabase Storage of `APP_SECRET` weigert de
+code met een duidelijke fout in plaats van naar `.data/` te schrijven (dat kan daar niet, en een geheim per server zou
+links tussen servers breken). Beheer → Systeem toont waarschuwingen. Een unit-test zoekt elke schrijfactie in de code en
+controleert dat ze bewaakt is.
+
+**2026-12-14: Bypass van Vercel als queryparameter, alleen op previews.** `lib/webhooks.ts` voegt
+`x-vercel-protection-bypass=<VERCEL_AUTOMATION_BYPASS_SECRET>` toe aan de Mollie-webhook. Mollie kan geen eigen headers
+sturen, daarom de parameter (zoals Vercel aanraadt voor webhooks). Nooit in productie (die is niet afgeschermd en het
+geheim mag daar niet naar buiten). De waarde wordt nergens gelogd; schermen tonen `***`. Alternatief zonder bypass: de
+bescherming voor previews uitzetten (dan is de preview voor iedereen met de link zichtbaar).
+
+**2026-12-14: Eerste test op de preview zonder Mollie (besluit Martijn).** De nep-betaalpagina `/dev/betaling` werkt op een
+preview in winkelmodus met `PAYMENTS_MODE=mock`, maar nooit op een productie-deploy van Vercel (`VERCEL_ENV=production`):
+daar geven `/dev` en de keuzeroute 404 en weigert de server elke bestelling zolang er geen echte betalingen zijn. Mollie
+testmodus is een aparte, latere stap.
+
+**2026-12-14: De nep-betaalpagina verwerkt de betaling rechtstreeks als haar eigen webhook-aanroep tegengehouden wordt.**
+Op een afgeschermde preview zonder bypass krijgt die aanroep een 401. Dan draait dezelfde (idempotente) code als de
+webhook. Zo werkt de eerste test ook zonder bypass. Voor de echte Mollie geldt dat niet: die heeft de bypass nodig.
+
+**2026-12-14: Catalogus van Gelato als aparte integratie `lib/integrations/print-catalog/` (mock en live).** Alleen
+lezen, alleen na een klik op "Catalogus ophalen", hoogstens 10 aanvragen per catalogus, nooit opnieuw geprobeerd. Live
+alleen met sleutel én `PRINT_MODE` draft of live. De voorbeeldgegevens zijn herkenbaar verzonnen (elke code begint met
+`voorbeeld_`). De kandidaten per sleutel zijn een hulp (formaat en lijst verplicht, punten voor kleur, papier en
+richting); Martijn kiest.
+
+**2026-12-14: `npm run db:migrate:remote` leest `.env.local` zelf en gebruikt `DATABASE_MIGRATION_URL`.** Voorheen las het
+script `.env.local` niet en zou het altijd "DATABASE_URL ontbreekt" melden. Het weigert nu de transaction pooler (6543)
+en toont vóór de bevestiging welke migraties er in de code zitten. Niet uitgevoerd (CLAUDE.md punt 4). Getest: alle
+migraties lopen op een lege PGlite-database (zelfde SQL), twee keer na elkaar zonder fout.
+
+**2026-12-14: Preview zonder `NEXT_PUBLIC_SITE_URL` gebruikt `VERCEL_BRANCH_URL`.** Zo kloppen links in mails en de
+webhook-URL ook als die variabele voor Preview leeg is. Een eigen waarde gaat altijd voor.
+
+**2026-12-15: "Drukker: productcodes" zoekt met filters uit de catalogus zelf en bladert tot de laatste pagina.** De grens
+van 1000 producten is weg. Per catalogus leest de pagina eerst de attributen (`GET /v3/catalogs/{uid}`) en filtert dan op
+de twee formaten in mm en 200 gsm, met de attribuut- en waardenamen zoals Gelato ze teruggeeft (niet vast in de code).
+Pagina's van 500 (het maximum volgens de docs), tot de laatste; een veiligheidsgrens van 50 pagina's meldt zich op het
+scherm. Vindt de filter niets, dan leest de pagina alles zonder filter. "Exact" betekent: formaat in mm (nooit
+"30x40-inch"), lijst of niet, papiersoort, 200 gsm, lijstkleur precies Black/White/Wood (niet "Dark wood"),
+Ready-to-hang en richting. Zonder exacte match toont de pagina de dichtstbijzijnde producten met wat ontbreekt.
+De docs-pagina's van Gelato weigeren automatische lezers (403); de vormen komen uit de zoekfragmenten van die officiële
+pagina's, en het inlezen blijft tolerant. Alternatief: alleen blind alle pagina's lezen (meer aanvragen, zelfde resultaat).
+
+**2026-12-15: De 8 codes zonder lijst zijn ingevuld (opgegeven door Martijn) en worden alleen-lezen gecontroleerd.** Knop
+"Ingevulde codes controleren": per code `GET /v3/products/{uid}` (afmetingen, moeten exact 300×400 of 500×700 mm zijn,
+waarschuwing bij "30x40-inch") en `GET /v3/products/{uid}/prices?country=BE&currency=EUR` (prijsopvraging, geen
+bestelling). De referentieprijzen (inkoop, product zonder verzending, BE) staan als `GELATO_REFERENCE_COST_BE_CENTS` in
+`lib/integrations/print/products.ts`: het zijn geen verkoopprijzen, die blijven alleen in `lib/pricing.ts`. In nepmodus
+toont de controle geen verzonnen maten of prijzen.
+
+**2026-12-16: Zoeken in de Gelato-catalogus met pagina's van 100, met terugval zonder filters bij een 4xx.** Op de preview
+gaf elke zoekopdracht HTTP 400. Verschil met de versie die wel werkte: `limit` 500 in plaats van 100 (500 kwam uit een
+zoekfragment van de docs). We gaan terug naar 100, wat bewezen werkt. Geeft de zoekopdracht met filters toch een 4xx (of
+vindt ze niets), dan leest de pagina dezelfde catalogus zonder filters, pagina per pagina tot de laatste, en past
+dezelfde filters in de code toe. De gebruikte methode staat per catalogus op het scherm. Bij een 5xx of time-out valt de
+pagina niet terug: bij een storing geen extra reeks aanvragen. Bij elke fout toont de pagina het antwoord van Gelato
+(ingekort tot 500 tekens; de sleutel zou gemaskeerd worden mocht Gelato hem ooit terugsturen) en de verzonden aanvraag
+(methode, URL, body), nooit headers. Nieuw: "Code handmatig controleren" voor één geplakte product-UID (alleen GET:
+product en BE-prijs); invoer die geen product-UID kan zijn, wordt geweigerd zonder Gelato te bellen.
+Let op: zonder filters kan een grote catalogus veel aanvragen vragen (100 per aanvraag). Duurt dat te lang voor de
+functie op Vercel, dan zie je een time-out; de foutdetails tonen dan welke aanvraag het was.
+
+**2026-12-16: Lijsten = Gelato-catalogus `mounted-framed-posters` (Ready-to-hang), 24 codes volgens één patroon.**
+Martijn bevestigde op de preview dat Ready-to-hang de catalogus `mounted-framed-posters` is (familie
+`frame_and_poster_mounted_product_…`), met prijzen gelijk aan Gelato's CSV. Bevestigd: 30x40 mat zwart en naturel hout,
+staand. De andere 22 codes zijn met hetzelfde patroon samengesteld en worden bevestigd via "Ingevulde codes controleren",
+die nu alle 32 codes nagaat: bestaat de code (een 4xx = bestaat niet, rood), ProductStatus `activated` (anders rood),
+afmetingen (zonder lijst exact; met lijst mag Gelato de buitenmaat geven, het posterformaat moet dan in de code staan) en
+prijs naast de referentie (Ready-to-hang, liggend = staand). De kandidatenzoeker zoekt Ready-to-hang niet meer als
+eigenschap maar via de catalogus, kleur eik = `natural-wood`, en toont nooit Deactivated/Deprecated of aluminium.
+
+**2026-12-16: "Naturel hout" in plaats van "eiken", via `lib/frame-labels.ts` (niet in `lib/pricing.ts`).** Martijn
+vroeg `lib/pricing.ts` niet aan te passen, maar daar staat het label "Eiken". Daarom een apart labelbestand dat alle
+schermen, het beheer en de tracking gebruiken; `FRAMES[…].label` wordt niet meer getoond. Alternatief (eenvoudiger):
+het label in `lib/pricing.ts` zelf wijzigen, of labels helemaal uit dat bestand halen. Graag Martijns keuze.
+
+## Fase 13: socials, vindbaarheid, sfeerbeelden en opties op MAAK
+
+**2026-12-15: Socials op één plek (`lib/site.ts`, `SOCIAL_LINKS`), icoon als inline SVG.** Alleen Instagram
+(`https://www.instagram.com/taper.be/`, bevestigd door Martijn). Facebook staat er met een lege link en wordt dus nergens
+getoond; een link invullen is genoeg om hem in de footer en in `sameAs` te zetten. Geen script, lettertype of afbeelding
+van Instagram of Meta: zonder toestemming geen tracking. Alternatief: een iconenbibliotheek (extra pakket voor één icoon).
+
+**2026-12-15: Titels en beschrijvingen per pagina in één tabel (`lib/page-meta.ts`).** Uniek per pagina, Belgisch-Nederlands,
+canonieke URL en Open Graph altijd op `https://www.taper.be` (`lib/site.ts`, `SITE_URL`), ook op een preview (die blijft
+noindex). Ook de sitemap gebruikt dat domein. Next.js schrijft de canonieke URL van de homepage zonder slotstreep.
+Niet in `lib/seo.ts` omdat `next.config.ts` dat bestand laadt en daar geen `@/`-paden werken.
+
+**2026-12-15: Gestructureerde gegevens (JSON-LD) op elke pagina in elke modus.** Organization (home), Product met
+`offers` (/zone-2 en /formaten) en FAQPage (/vragen), opgebouwd in `lib/structured-data.ts`. Overal uitgeven is
+eenvoudiger dan alleen in de winkel-modus en het kan geen kwaad zolang de site noindex is; zo kan het al op de preview
+gecontroleerd worden. Prijzen komen uit `lib/pricing.ts` (basis mat; zijdeglans staat in de tekst). Beschikbaarheid
+`MadeToOrder` (elke poster wordt op bestelling gedrukt). Verzendkosten alleen voor België (inbegrepen, briefing);
+Nederland staat erin als leverland zonder tarief, want dat tarief is nog `TODO`. Geen `aggregateRating` of `review`.
+FAQPage: Google toont FAQ-resultaten sinds 2023 alleen nog voor overheids- en gezondheidssites en schrapte ze in 2026
+(https://developers.google.com/search/blog/2023/08/howto-faq-changes en de changelog van Search Central); we geven
+FAQPage toch uit omdat het geldige schema.org is die andere zoekmachines en AI-diensten lezen. De vragen staan nu in
+`content/vragen.ts`, zodat pagina en JSON-LD altijd dezelfde tekst hebben. BreadcrumbList: niet gebruikt, de site heeft
+geen kruimelpad. De Google-documentatie was vanuit de container niet te openen (fetch faalde); de vereisten komen uit
+de zoekresultaten van de officiële pagina's en zijn in de unittest nagebouwd (de echte Rich Results Test kan pas na de
+lancering, zie `docs/lancering.md`).
+
+**2026-12-15: Korte feitelijke alinea bovenaan home, /zone-2, /formaten en /vragen (`ShortFacts`).** Eén tekst,
+opgebouwd uit `lib/pricing.ts`: wat Taper is, voor wie, formaten, papier, lijsten, prijzen en "levert in België en
+Nederland". Geen levertijd (nog onbekend). AI-diensten citeren liever een rechtstreeks antwoord dan losse zinnen.
+
+**2026-12-15: Regionaal: geen stadspagina's, wel voorbeeldwedstrijden als tekst op /wedstrijden.** Genoemd
+(`content/wedstrijden.ts`): de 20 km door Brussel, de Antwerp 10 Miles, de Ronde van Vlaanderen voor wielertoeristen
+(België), de marathon van Rotterdam, de Dam tot Damloop en de Zevenheuvelenloop (Nederland). Waarom: bekende, jaarlijkse
+massa-evenementen in de twee leverlanden, samen lopen en fietsen, waar veel deelnemers een GPS-bestand van hebben. Alleen
+de naam als tekst, met de vermelding dat Taper geen partner is: geen logo's, geen organisatoren, geen sponsornamen.
+**Martijn keurt de lijst goed** (of past `content/wedstrijden.ts` aan). Alternatief: aparte pagina's per stad of
+wedstrijd; dat is bijna dezelfde tekst en ziet Google als spam.
+
+**2026-12-15: `/llms.txt` gegenereerd (`lib/llms.ts`), alleen als zoekmachines mogen indexeren.** Het nut is onzeker:
+het is een voorstel (https://llmstxt.org/) dat niet alle AI-diensten lezen. Omdat het uit dezelfde titels, beschrijvingen
+en prijzen wordt opgebouwd, kost het geen onderhoud; daarom wel gedaan. Geen bestand in `public/` (dat zou met de
+prijzen uit de pas lopen). In de etalage en de testversie een 404, net als de sitemap.
+
+**2026-12-15: Sfeerfoto's: originelen buiten Git, script zonder metadata, eigen bestanden per breedte.**
+`scripts/sfeer-verwerken.ts` (`npm run sfeer`) leest `public/sfeer/origineel/` (in `.gitignore`), draait de foto rechtop
+volgens EXIF en schrijft WebP en AVIF in 640/1080/1600/2048 px zonder enige metadata (sharp bewaart die alleen op vraag;
+de test controleert het, ook GPS). De plaats volgt uit de bestandsnaam (`home-`, `zone2-`, `formaten-`), zodat een foto
+in de map volstaat. De pagina's lezen `content/sfeer-beelden.json`; leeg = geen blok. Weergave met `getImageProps` van
+`next/image` in een `<picture>` (AVIF met WebP als terugval), met een eigen loader die de vooraf gemaakte bestanden
+kiest: geen beeldoptimalisatie per aanvraag op Vercel (die is beperkt in het gratis plan). Eerste beeld op de home niet
+lazy, de rest wel. Alt-teksten in `content/sfeer.ts`; het script zet er een TODO bij, Martijn vult ze in; zolang het
+een TODO is, toont de site de foto met `alt=""` (de unittest eist alleen dat elke foto een regel heeft). `sharp` staat nu expliciet als
+dev-afhankelijkheid (zat er al via Next.js). Voor de browsertests maakt `scripts/e2e-prepare.ts` voorbeeldfoto's
+(effen vlakken) in `public/sfeer/voorbeeld/` (niet in Git), alleen met `TAPER_SFEER_VOORBEELD=1` en nooit in een
+productiebuild.
+
+**2026-12-15: MAAK: "Meer opties" verdeeld over de stappen (keuze van Martijn).** Zes stappen, altijd open: route, stijl
+(+ lettertype en kaartachtergrond), verhaal, teksten (+ cijfers op de poster), kaart en route (nieuw: kleur, lijndikte,
+markeringen, kilometermarkers, hoogteprofiel, plaats van de titel), formaat en afwerking. De verbergregels staan in
+`components/editor/steps.ts`; een lege stap (Zone 3 aan) verdwijnt en de nummers schuiven op. Elke stap heeft één regel
+uitleg onder de kop.
+
+**2026-12-15: Zichtbaar bijschrift "Impressie, gemaakt met AI" onder AI-sfeerbeelden.** De zes sfeerbeelden op
+`/zone-2` zijn met AI gemaakt in Canva. Bij vijf staat dat in de metadata (`Canva:AI-generation-source="GENERATE_IMAGE"`).
+Bij `zone2-5-vesten-brugge` staat het er niet, maar het geldt ook voor dat beeld tot Martijn anders zegt. Reden: de
+AI-verordening (EU 2024/1689), art. 50(4), geldt sinds 2 augustus 2026. Wie een AI-systeem gebruikt om beelden te maken
+die echt kunnen lijken (hier een poster aan de muur van een herkenbare plek), moet bekendmaken dat ze kunstmatig zijn.
+Een vermelding alleen in de alt-tekst ziet een gewone bezoeker niet. Daarom staat er onder elk beeld een klein maar
+leesbaar bijschrift (de `muted`-kleur, dezelfde als andere kleine tekst, met voldoende contrast in licht en donker).
+Uitvoering: per beeld een veld `aiGegenereerd` in `content/sfeer.ts`. Een nieuw beeld (via `npm run sfeer`) en een beeld
+zonder regel krijgen voor de zekerheid `true`; alleen een echte foto zet Martijn op `false`. Een unittest controleert
+dat elk beeld met `true` het bijschrift toont. Het bijschrift is ook eerlijk tegenover klanten: de beelden tonen geen
+echte geprinte Taper-poster. Ze worden vervangen door echte foto's (TODO in `docs/lancering.md`).
+Alternatief: geen AI-beelden gebruiken tot er echte foto's zijn (strikter, maar dan geen galerij).
+
+## Fase 14: bevindingen uit de testbestellingen en adresvelden
+
+**2026-12-15: Elke klantmail hoogstens één keer per bestelling en per type.** De sleutel in `email_log` (uniek in de
+database sinds fase 1) is nu altijd bestelling + mailtype. Vroeger zat bij "mislukt" ook het betaalnummer in de sleutel,
+zodat een tweede mislukte poging een tweede mail gaf; dat past bij wat je bij TP-2026-00002 zag. Gevolg: wie twee keer
+probeert en twee keer faalt, krijgt één mail. "Mail opnieuw versturen" in het beheer werkt nog altijd. Geen nieuwe
+kolom nodig. Van twee meldingen op hetzelfde moment verwerkt er maar één de status; beide krijgen antwoord 200.
+Ook hersteld: na een mislukte, verlopen of geannuleerde betaling probeerde de site toch het printbestand te maken (dat
+werd geweigerd, maar gaf een verwarrende regel in de tijdlijn).
+
+**2026-12-15: Betaalstatussen van Mollie** (bron: https://docs.mollie.com/docs/handling-payment-status en
+https://docs.mollie.com/reference/webhooks, gelezen op 15 december 2026):
+
+| Mollie | Betekenis | Bestelling | Mail aan de klant |
+|---|---|---|---|
+| `open`, `pending`, `authorized` | nog niet afgerond | blijft "Wacht op betaling" | geen |
+| `paid` | betaald, definitief | "Betaald" | bestelbevestiging |
+| `failed` | mislukt, definitief | "Betaling mislukt" | "niet gelukt" |
+| `expired` | verlopen, definitief | "Verlopen" | "verlopen" |
+| `canceled` | door de klant stopgezet, definitief | "Geannuleerd" (was "Betaling mislukt") | "is geannuleerd" |
+
+Mollie herhaalt een webhook tot 10 keer als het antwoord geen 200 is. Let op: wij kiezen geen betaalmethode vooraf. Dan
+brengt Mollie een klant die annuleert terug naar zijn eigen betaalpagina en blijft de betaling `open`, volgens dezelfde
+pagina. In het echt zal "Geannuleerd" dus minder vaak voorkomen dan op de nepbetaalpagina; vaak wordt het "Verlopen".
+
+**2026-12-15: "Geannuleerd" door de klant of door jou is dezelfde status, maar niet hetzelfde gevolg.** Stopte de klant
+zelf de betaling, dan kan die later via de link in de mail toch nog betalen. Annuleerde jij in het beheer, dan kan dat
+niet en gaat er geen mail uit (zoals voorheen). De site leest in de tijdlijn wie annuleerde (`canPayAgain`).
+Alternatief: een extra status; dat maakt het beheer onoverzichtelijker. Bestaande bestellingen (TP-2026-00004) houden
+hun oude status.
+
+**2026-12-15: Markers op de poster schuiven uit elkaar (`lib/poster/markers.ts`).** Marker 1 blijft altijd op zijn punt.
+Een marker die een andere zou raken, schuift naar de dichtste vrije plek, liefst niet op de routelijn, met een lijntje
+naar het echte punt. Geldt ook voor de nummers bij meerdere routes op één kaart. Ligt de snelste of zwaarste kilometer in
+het ingekorte stuk, dan staat de marker op het begin of einde van de zichtbare route (vroeger verdween hij). Getest met
+een verzonnen marathon met start en finish op dezelfde plek: de echte route van TP-2026-00001 staat alleen in Supabase
+en mag niet in de repository. Een bestelling waarvan het printbestand al gemaakt is, verandert pas als je dat opnieuw maakt.
+
+**2026-12-15: Voornaam en achternaam apart.** Nieuwe kolommen `first_name` en `last_name` (migratie
+`0003_fase14_naam_en_bus`). De kolom `name` blijft bestaan als volledige naam, voor zoeken en tonen. Bestaande
+testbestellingen zijn gesplitst met de oude regel (laatste woord = achternaam); bij een naam van één woord blijft de
+achternaam leeg. Hun adres blijft in zijn geheel in het veld straat staan: splitsen zou gokken zijn.
+Aan Mollie sturen we nog altijd geen naam of adres; als dat verandert: `givenName` en `familyName`
+(https://docs.mollie.com/reference/create-payment).
+
+**2026-12-15: Schrijfwijze van het adres (`lib/orders/address.ts`).**
+- België: "Kerkstraat 12 bus 3". bpost: busnummer na het huisnummer, met "bus" ervoor, geen "b", "/" of "-"
+  (https://bpost.be/site/nl/business/customer_service/brochures/pdf/POSK0982_adres_fold_001a_nl.pdf). Vult de klant "3",
+  "/3" of "bte 3" in, dan maken we er "bus 3" van.
+- Nederland: "Kerkstraat 12A", "Kerkstraat 12-2", "Kerkstraat 12-2-hoog", "Kerkstraat 12 hs". Voorbeelden van PostNL:
+  "Havendijk 156-2" en "Havendijk 13 hs" (https://www.postnl.nl/Images/Brochure-KIX-code-van-PostNL_tcm10-10210.pdf).
+- Gelato: alles op `addressLine1`. Alleen als dat langer is dan 35 tekens, gaat de bus naar `addressLine2` (dat veld is
+  volgens Gelato voor een appartement of suite). De grens van 35 komt uit de oudere v3-documentatie
+  (https://developers.gelato.com/docs/orders/v3/shipping-address-update/).
+- De bronnen van bpost, PostNL en Gelato zijn via zoekresultaten gelezen, niet op de pagina zelf. De v4-documentatie van
+  Gelato weigert automatische lezers (403). **TODO (Martijn):** controleer één conceptorder met een busnummer. De oude
+  v2-documentatie noemt ook maximaal 25 tekens per naam; niet bevestigd voor v4, dus niet afgedwongen (wij: 50).
+- Staat het huisnummer ook in het veld Straat (dat doet automatisch invullen soms), dan vraagt het formulier om het daar
+  weg te halen.
+
+## Fase 15: sporten, kleuren, slogan en levertijd
+
+**2026-12-16: Sport kiezen: vier sporten, vooraf ingevuld uit het bestand, anders zelf kiezen.**
+Waarom: het type in het bestand (GPX `type`, FIT `sport`) is betrouwbaar; gokken op snelheid is dat niet (een trage loop
+lijkt op een stevige wandeling). Herkennen we niets, dan is er niets voorgeselecteerd en kan je pas bestellen na een keuze.
+Bij meerdere routes krijgt een niet-herkend onderdeel "Andere sport". De sport zit in het bewaarde ontwerp (JSON), dus
+daarvoor was geen databasewijziging nodig. Ontwerpen van vroeger zonder sport blijven werken.
+Alternatief: raden op snelheid, zoals vroeger.
+
+**2026-12-16: Wandelen toont standaard geen tempo en kleurt de lijn op hoogte.**
+Waarom: gevraagd is "geen tempo"; een lijn gekleurd op tempo zou dat toch tonen. Beide zijn weer aan te zetten. "Zwaarste
+km" is bij wandelen de km met de meeste hoogtemeters, niet de traagste (dat is vaak gewoon een pauze). Op een vlakke
+wandeling valt ze weg.
+Alternatief: de lijn op tempo laten; dan staat er toch een snelheid op de poster.
+
+**2026-12-16: Verhaal per sport, ook gecontroleerd.**
+De AI krijgt de sport mee, en een verhaal met een werkwoord van een andere sport ("liep" bij een wandeling) wordt
+geweigerd; dan komt het sjabloonverhaal.
+
+**2026-12-16: Zes kleuren met nieuwe namen; de sleutels in de code en in oude bestellingen blijven gelijk.**
+Krijtwit (`basis`), Nachtblauw (`nachtrit`), Kobalt (`baanronde`), Bosgroen (`bospad`), Perzik (`ochtendloop`) en nieuw
+Antraciet (`antraciet`). Definitieve kleuren van Antraciet, met hun contrast op de achtergrond:
+
+| Onderdeel | Kleur | Contrast | Nodig (WCAG AA) |
+|---|---|---|---|
+| Achtergrond | `#2b2d31` | | |
+| Tekst | `#f2f1ec` | 12,2 | 4,5 |
+| Route, snelste stuk en bolletjes | `#f25c1f` (Taper-oranje) | 4,2 | 3 (lijnen) |
+| Traagste stuk van de route | `#8a8d93` | 4,2 | 3 (lijnen) |
+| Cijfers in de bolletjes | `#ffffff` op oranje | 3,3 | 3 (groot en vet) |
+
+Oranje wordt op Antraciet nooit voor gewone tekst gebruikt. De kleuren van Zone 3 zijn niet gewijzigd.
+
+**2026-12-16: Slogan "Elke kilometer verdient een plek." staat één keer in de code (`SLOGAN` in `lib/site.ts`).**
+Op /over stopt de uitleg van de naam nu bij "Het werk is dan al gedaan."; de laatste zin was de oude slogan.
+Niet aangepast: `docs/briefing-taper-zone2.md`. Dat bestand staat op alleen-lezen en die beveiliging is niet omzeild. De
+briefing noemt dus nog de oude slogan en vijf stijlen; deze opdracht gaat voor. Ook oude opdrachtbestanden blijven zoals
+ze waren.
+
+**2026-12-16: Verzendmethode: altijd de goedkoopste die Gelato aanbiedt.**
+Waarom: dat is ook wat Gelato zelf neemt als je niets kiest, dus de prijsafspraken veranderen niet. De klant ziet de
+datums van precies die methode. Ze wordt bij de bestelling bewaard en met de conceptorder meegestuurd
+(`shipmentMethodUid`), zolang Gelato ze op dat moment nog aanbiedt. Anders laten we het veld weg en neemt Gelato de
+goedkoopste.
+Alternatief: express; duurder, en die kost zit niet in de verkoopprijs.
+
+**2026-12-16: De dagen van Gelato zijn inclusief productie.**
+Volgens de documentatie is `minDeliveryDays` het minimum aantal dagen "to produce and deliver the product". We tellen er
+dus niets bij.
+- Bron offerte: https://dashboard.gelato.com/docs/orders/v4/quote/
+- Bron bestelling en verzendmethode: https://dashboard.gelato.com/docs/orders/v4/create/
+- Bron over schattingen (niet gegarandeerd): https://support.gelato.com/en/articles/8996174-getting-started-with-shipping
+- **Let op:** de pagina's van dashboard.gelato.com weigeren automatische lezers (403). Ze zijn gelezen via zoekresultaten,
+  niet op de pagina zelf. Nog niet getest met een echt antwoord van Gelato.
+- **Gevolg:** Gelato rekent vanaf het moment van de offerte. Jij kijkt elke conceptorder eerst na en bevestigt ze zelf. Elke
+  dag die daar tussen zit, komt er in werkelijkheid bij. Reken dat mee in de algemene termijn.
+
+**2026-12-16: Levertijd bij het bestellen: hoogstens 4 seconden wachten, nooit een verzonnen datum.**
+De browser vraagt de periode op via `/api/levertijd`, los van de bestelknop. Mislukt het, dan staat er de algemene termijn,
+of niets zolang die niet gekozen is. Bij het betalen wordt de periode opnieuw bepaald en bij de bestelling bewaard (kolom
+`delivery_estimate`, migratie `0004_fase15_levertijd`). Een geslaagd antwoord wordt 10 minuten onthouden, zodat de klant in
+de mail hetzelfde ziet als bij het bestellen. Verzonnen voorbeelddatums van de nepdrukker zijn alleen te zien als ook de
+betalingen nep zijn.
+
+**2026-12-16: Vóór de betaling krijgt Gelato alleen product, land, postcode en gemeente.**
+De andere verplichte velden krijgen een vaste vulling (naam "Taper Levertijd", adres "Voorbeeldstraat 1"). Er is dan nog
+geen printbestand, dus als bestand gaat het Taper-icoon van de site mee. Er wordt geen bestelling aangemaakt. De
+privacypagina vermeldt dit (concept, juridisch na te kijken).
+**TODO (Martijn):** weigert Gelato dat icoon als bestand, dan toont "Levertijden opvragen" de foutmelding; geef die door.
+
+**2026-12-16: Algemene levertermijn op één plaats (`GENERAL_DELIVERY` in `lib/delivery.ts`), nu leeg.**
+Zolang Martijn niets koos, toont de site ze niet en staat er geen `deliveryTime` in de gestructureerde gegevens.
+
+## Fase 16: kortingscodes voor de soft launch
+
+**2026-12-16: Een kortingscode geldt ook voor een poster met meerdere routes (bevestigd door Martijn).**
+Meerdere routes hebben nog geen prijs in `lib/pricing.ts` en zijn dus voor niemand te bestellen, ook niet met een code. Zodra
+er een toeslag is, werkt de code daar vanzelf voor. Hetzelfde geldt voor Zone 3, als dat ooit aangaat.
+
+**2026-12-16: Korting = volle prijs inclusief verzending, min 100 cent.**
+De opdracht zegt zowel "subtotaal min 100 cent" als "€ 1 in totaal, verzending inbegrepen". Vandaag is dat hetzelfde, want
+verzending kost € 0. Krijgt verzending naar Nederland ooit een prijs, dan blijft het totaal € 1. De regel staat in
+`lib/discount.ts`, bovenop `lib/pricing.ts` (ongewijzigd). De server rekent altijd zelf; de browser stuurt alleen de code.
+
+**2026-12-16: Geen extra kolom voor het oorspronkelijke subtotaal.**
+`orders.subtotal_cents` blijft de volle prijs. Nieuw zijn `discount_code` en `discount_cents`; `total_cents` is wat de klant
+betaalt. De controle van het bedrag bij Mollie en vóór de drukker gebruikt `total_cents` en hoefde dus niet te veranderen.
+
+**2026-12-16: De code wordt vastgezet bij het aanmaken van de bestelling, in dezelfde transactie.**
+Eén voorwaardelijke `UPDATE` beslist wie de code krijgt; van gelijktijdige pogingen lukt er één. De statuswissel van de
+bestelling en die van de code gebeuren ook in één transactie (`changeStatus`): betaald = gebruikt; mislukt, verlopen of
+geannuleerd = weer vrij. Bij "Opnieuw betalen" wordt de code opnieuw vastgezet; is ze intussen verlopen of elders gebruikt, dan
+krijgt de klant daar een melding over. Een gebruikte code komt nooit terug, ook niet als je de betaalde bestelling annuleert.
+Getest op de lokale database, die verzoeken na elkaar afhandelt; niet met echt gelijktijdige verbindingen op Supabase.
+
+**2026-12-16: Een code die niet werkt, houdt de bestelling tegen.**
+Nooit stilletjes de volle prijs. Wie een code intypt en meteen op "Betalen" klikt, ziet eerst het nieuwe totaal.
+
+**2026-12-16: De toegepaste code blijft in het browsertabblad bewaard (sessionStorage), niet in de URL.**
+Zo blijft ze staan als je even teruggaat naar de editor. Kies je daar een lijst, dan vervalt ze met een melding op de
+bestelpagina. Staat ook in het cookiebeleid.
+
+**2026-12-16: Raden: hoogstens 10 foute codes per uur per IP-adres.**
+Een juiste code telt niet mee. Een code heeft 8 willekeurige tekens uit 31 (geen 0, O, 1, I of L), goed voor ongeveer 850
+miljard mogelijkheden.
+
+**2026-12-16: Mollie bij € 1,00: Bancontact, iDEAL en kaarten kunnen.**
+Minimumbedragen volgens de documentatie (gelezen op 16 december 2026):
+
+| Methode | Minimum | Bron |
+|---|---|---|
+| Bancontact | € 0,02 | https://docs.mollie.com/docs/bancontact |
+| iDEAL | € 0,01 | https://docs.mollie.com/docs/ideal |
+| Kaarten (en Apple Pay, zelfde regels) | € 0,00 | https://docs.mollie.com/docs/cards |
+| KBC | € 0,01 | https://docs.mollie.com/docs/kbc |
+| Belfius | € 0,01 | https://docs.mollie.com/docs/belfius |
+| PayPal | geen | https://docs.mollie.com/docs/paypal |
+| Klarna | € 1,00 | https://docs.mollie.com/docs/klarna |
+| Riverty | € 5,00 | https://docs.mollie.com/docs/riverty |
+
+Elke methode heeft in de API ook een eigen minimum (https://docs.mollie.com/reference/list-methods). Nog na te kijken op de
+echte betaalpagina in testmodus.
+
+**2026-12-16: Op de betaalpagina van Mollie staat de korting in de omschrijving.**
+Die pagina is van Mollie en toont alleen het bedrag en een omschrijving: "Taper bestelling TP-… (39,00 euro - 38,00 euro
+korting)". De klant ziet de uitsplitsing bij het bestellen, op de bestelpagina en in de mail.
+
+**2026-12-16: Btw en factuur: niets apart voor € 1.**
+De winkel maakt vandaag geen facturen en splitst de btw nergens uit; de bevestiging toont "Totaal (incl. btw)". Een bestelling
+van € 1 krijgt precies dezelfde bevestiging. De vraag voor de boekhouder staat in `docs/lancering.md`.
+
+**2026-12-16: Gelato blijft altijd een concept; niets aangepast, wel vastgelegd met tests.**
+Met winkel, betalingen en drukker op live gaat er na een betaling alleen een offerte en een conceptorder naar Gelato.
+Bevestigen gebeurt enkel achter de knop in het beheer.
+
+**2026-12-16: `noindex` blijft staan tijdens de soft launch (`SEARCH_ENGINES_ALLOWED` in `lib/features.ts`).**
+Tot nu liet `SHOP_MODE=live` zoekmachines automatisch toe. De opdracht wil dat niet tijdens de test. Bij de echte lancering zet
+je deze schakelaar op `true`. Alternatief: een variabele in Vercel; bewust niet, zoals bij Zone 3.
+
+**2026-12-16: De tabel met codes is afgesloten voor de publieke API van Supabase (Row Level Security).**
+De winkel zelf verbindt als eigenaar van de tabellen en merkt daar niets van.
+Bron: https://supabase.com/docs/guides/database/postgres/row-level-security
+
+**2026-12-16: Migratie `0006_fase16_rls`: alle tabellen dicht voor de publieke API van Supabase (gevraagd door Martijn).**
+Nagekeken op Supabase, alleen-lezen (`scripts/check-db-access.ts`): op 13 van de 14 tabellen stond RLS uit, en de publieke
+rollen `anon` en `authenticated` hadden er alle rechten op (lezen, wijzigen, wissen). `0006` zet RLS overal aan, zonder
+policies, en trekt die rechten in, ook voor tabellen uit latere migraties. `service_role` (geheime sleutel) blijft ongewijzigd.
+- **Rol van de winkel:** `postgres`, eigenaar van alle tabellen en met BYPASSRLS, dus RLS geldt niet voor de winkel. `DATABASE_URL`
+  staat alleen in Vercel; bevestigd via de querystatistieken van Supabase (`pg_stat_statements`): alle queries van de winkel, ook
+  het aanmaken van bestellingen, draaiden als `postgres`. Er bestaat ook geen andere eigen loginrol.
+- **Uitgevoerd op 16 december 2026, met akkoord.** Nadien gecontroleerd: 14 van 14 tabellen met RLS, geen rechten voor `anon` en
+  `authenticated`.
+- **Inloggen** gebruikt Supabase Auth (schema `auth`) en geen tabellen in `public`; `0006` raakt dat niet.
+- **Opslag:** de bucket `printbestanden` is privé en er zijn geen policies op bestanden; de winkel geeft ondertekende, tijdelijke links.
+- **Niet gedekt:** tabellen die Supabase zelf (`supabase_admin`) in `public` zou maken, houden de standaardrechten van
+  Supabase; onze rol mag die niet wijzigen. Maak tabellen dus altijd via een migratie.
+- Alternatief: de publieke API in Supabase helemaal uitzetten. Kan later nog, als extra slot.
+Bron: https://supabase.com/docs/guides/database/postgres/row-level-security
+
+## Fase 17: de poster past altijd
+
+**2026-12-16: De voettekst heeft een eigen zone van 39 eenheden (12 mm op 30×40) boven de ondermarge.**
+Staand is dat de volle breedte; liggend de onderkant van de tekstkolom, want de kaart staat daar links van en mag de volle
+hoogte houden. De zone telt mee in de berekening; een test leest de getekende poster na.
+
+**2026-12-16: Vaste volgorde van inkorten (beslist door Martijn), in `measurePoster` in `lib/poster/render.ts`.**
+Verhaal (per zin, tot helemaal weg), legende kleiner, hoogteprofiel lager. Titel, datum, naam, cijfers en boodschap staan er
+altijd volledig op; vroeger werden ook die stilletjes afgekapt met "…" als ze te lang waren. Een zin eindigt op . ! ? of …,
+behalve na afkortingen zoals "bv." en "St." (`lib/poster/sentences.ts`).
+
+**2026-12-16: Minimum voor de legende: letter 18 in plaats van 25 eenheden; minimum voor het hoogteprofiel: 40 in plaats van 70.**
+18 eenheden is 5,4 mm (15 punt) op 30×40 en 9 mm op 50×70: kleiner dan de rest, vlot leesbaar. 40 eenheden is 12 mm op 30×40.
+
+**2026-12-16: Past het niet, dan is bestellen geblokkeerd, in de editor en op de server.**
+Beide gebruiken dezelfde meting als de voorvertoning en het printbestand (`lib/poster/fit.ts`). De melding raadt niet aan om het
+verhaal uit te zetten: dat staat er op dat moment al niet meer op.
+
+**2026-12-16: `MIN_MAP_SHARE` is 40 procent (gekozen door Martijn).**
+Vergeleken met 45, 50 en 55 procent op het vergelijkingsblad (`npx tsx scripts/poster-review.ts`, map `docs/review/fase-17/`,
+niet in Git). De route in de voorbeelden is verzonnen, met de vorm van een hoge marathonroute; het echte parcours van Duisburg staat
+niet in het project. Hoogte van de route op de voorbeeldposter (verhaal en boodschap aan), vergeleken met vóór deze fase:
+
+| Minimum | 30×40 | 50×70 |
+|---|---|---|
+| 40 % | 42 % hoger, verhaal ingekort | 36 % hoger, verhaal ingekort |
+| 45 % | 61 % hoger, verhaal weg | 51 % hoger, verhaal weg |
+| 50 % | past niet | 56 % hoger, verhaal weg, legende kleiner |
+| 55 % | past niet | past niet |
+
+**2026-12-16: De ruimte tussen route en kaartrand volgt uit de markers, niet meer uit een vaste 30 eenheden.**
+Precies genoeg voor een marker op het uiterste punt. De marge tussen titel en kaart ging van 26 naar 16, onder de kaart van 14
+naar 10. De route wordt niet gedraaid: het noorden blijft boven.
+
+**2026-12-16: Een titel van 3 regels of meer mag kleiner, tot 75 procent van de normale grootte (beslist door Martijn).**
+Het is de laatste stap vóór het blokkeren, na verhaal, legende en hoogteprofiel. De titel gaat per procent omlaag, niet verder dan
+nodig. Eerst gold dit vanaf 4 regels, maar staand is een titel van 40 tekens maar 3 regels lang: toen bleven 36 van de 432
+combinaties uit de test geblokkeerd, nu 2. Een titel met één heel lang woord werd al vroeger kleiner om dat woord niet te breken;
+dat staat los van deze stap.
+
+## Fase 18: Cadeaubon en contactformulier
+
+**2026-12-17: Eén code per bestelling: een kortingscode of een cadeaubon.**
+Bevestigd door Martijn (17 december 2026). Alternatief: meerdere bonnen of een bon samen met een kortingscode. Dat maakt
+terugzetten na een mislukte betaling ingewikkelder.
+
+**2026-12-17: De cadeaubon is niet te koop zolang minimum en maximum leeg zijn.**
+Martijn kiest de bedragen (Beheer → Instellingen). Alleen hele euro's. De grens van € 10.000 en 120 maanden vangt enkel tikfouten op. De
+browsertests gebruiken eigen testbedragen.
+
+**2026-12-17: Een bon kan hoogstens 3 maanden vooruit gepland worden, en nooit voorbij de vervaldatum.**
+Genoeg voor een verjaardag of een wedstrijd, en de ontvanger houdt genoeg tijd over: de geldigheid telt vanaf de aankoop, niet vanaf de
+ontvangst. Aan te passen met `MAX_SCHEDULE_MONTHS` in `lib/gift-card.ts`.
+
+**2026-12-17: Saldo plus logboek, altijd samen gewijzigd.**
+`gift_cards.balance_cents` is het saldo, `gift_card_moves` elke beweging (aankoop, gebruik, vrijgave, correctie). Eén voorwaardelijke update
+beslist of er genoeg saldo is, en de database weigert een saldo onder nul. Het bedrag gaat van de bon zodra de bestelling gemaakt wordt en
+komt terug als de betaling mislukt, verloopt of geannuleerd wordt. Ook als Martijn een betaalde bestelling annuleert of op terugbetaald zet:
+het Mollie-deel betaalt hij zelf terug, het deel van de bon komt vanzelf terug.
+
+**2026-12-17: Dekt de bon alles, dan wordt de bestelling betaald zonder Mollie.**
+Uitzondering op "alleen betaald na een Mollie-webhook", gevraagd in de opdracht. Ze kan alleen als het totaal € 0 is én de bon het bedrag
+echt vasthoudt; dat wordt in dezelfde databasestap gecontroleerd, en nog eens voor er iets naar de drukker gaat.
+
+**2026-12-17: Geplande mails via een dagelijkse taak van Vercel (Cron), om 6 uur UTC.**
+Op het Hobby-plan mag een taak hoogstens één keer per dag, op een moment binnen het gekozen uur; ze draait alleen op productie, wordt niet
+herhaald na een fout en kan soms twee keer lopen. Daarom neemt de taak telkens alles wat nog openstaat en vertrekt elke mail maar één keer.
+We beloven de dag, geen uur. Op een preview is er een knop in het beheer. Een bon voor vandaag vertrekt meteen na de betaling.
+Bronnen: https://vercel.com/docs/cron-jobs/usage-and-pricing en https://vercel.com/docs/cron-jobs/manage-cron-jobs.
+
+**2026-12-17: Een mislukte mail met een bon wordt niet automatisch opnieuw geprobeerd.**
+Zoals bij alle andere mails: ze staat als fout in het beheer, met een knop. Zo krijgt niemand dezelfde bon twee keer.
+
+**2026-12-17: De code staat alleen in de mail, niet op de pagina na het betalen.**
+Wie de code heeft, kan de bon gebruiken. Gaat de bon rechtstreeks naar de ontvanger, dan krijgt ook de koper de code niet te zien.
+
+**2026-12-17: Foute bonnen en foute kortingscodes tellen samen voor dezelfde limiet (10 per uur per bezoeker).**
+
+**2026-12-17: In het beheer kan het adres van de ontvanger aangepast worden (niet gevraagd in de opdracht).**
+Een tikfout in dat adres is de meest waarschijnlijke vraag van een koper; zonder deze knop zou de bon naar een vreemde gaan.
+
+**2026-12-17: Het contactformulier stuurt een kopie naar het ingevulde adres.**
+Gevraagd in de opdracht. Iemand kan zo een vreemd adres invullen; de honeypot en de limiet van 5 berichten per uur beperken dat, en de mail
+zegt wat je dan moet doen. Alleen berichten over samenwerking tellen als "lead" in de statistieken.
+
+**2026-12-17: In de etalage verandert niets.**
+De nieuwe teksten (cadeaupagina, vragen, voorwaarden, privacy, cookies, contact) verschijnen alleen in winkelmodus.
+
+**2026-12-17: De cadeaubon is 2 jaar geldig vanaf de aankoop (beslist door Martijn).**
+Eerst 12 maanden. De termijn is een instelling in maanden in het beheer (standaard 24); `/cadeau` en de voorwaarden lezen ze daar, dus tekst en
+bon kunnen niet verschillen. Op de PDF en in de mails staat altijd de laatste dag. Na die dag is ook het restsaldo niet meer bruikbaar.
+
+**2026-12-17: De testbrowser zit in het image van de dev container (`/opt/ms-playwright`).**
+Waarom: de firewall zoekt IP-adressen alleen op bij de start van de container, waardoor de download achteraf kan mislukken. Tijdens het bouwen
+is er nog geen firewall. Vervangt de keuze van 12 december (headless shell 1243). Alternatief: een volume voor de browsermap; weggehaald omdat
+de download dan nog altijd langs de firewall moet. Bij een upgrade van Playwright moet de versie in de Dockerfile mee veranderen.
+
+**2026-12-18: Prijsopdracht van 14 december uitgevoerd op de branch `fase-12-paginas-ux-testkoppeling`, niet op `prijzen/2026-12-14`.**
+Gevraagd door Martijn (afwijking van `docs/prijzen-aanpassen.md` stap 1 en van de opdracht zelf). Alternatief: aparte branch vanaf `main`
+na het samenvoegen van fase 12.
+
+**2026-12-18: Een meerprijs van € 0 krijgt geen eigen regel.**
+Zijdeglans en meerdere routes kosten nu niets extra. `priceBreakdown` laat een regel van € 0 weg, en de teksten zeggen "zelfde prijs" in plaats
+van "+ € 0". De bedragen blijven als `0` in `lib/pricing.ts`, zodat een latere meerprijs zonder codewijziging terug zichtbaar wordt.
+Alternatief: de toeslagen helemaal schrappen; dat vraagt meer codewijzigingen en maakt een terugkeer moeilijker.
+
+**2026-12-18: De meerprijs van een lijst wordt berekend (`frameSurchargeCents` in `lib/pricing.ts`), niet getypt.**
+In de editor als zin onder de lijstkeuze ("Een lijst kost + € 44 bij 30 × 40 cm."), in de prijstabel onder de ingelijste prijs en op de
+kaarten van `/zone-2`. Niet in de knoppen per kleur, omdat elke kleur dezelfde prijs heeft.
+
+**2026-12-18: Digitale versie en cadeauverpakking zijn verborgen zolang hun prijs `null` is.**
+Komt een prijs, dan verschijnt de digitale versie vanzelf weer in de prijstabel, op `/formaten` en in de editor. In het beheer staat
+"Cadeauverpakking" alleen nog bij een bestelling die ze echt heeft.
+
+**2026-12-18: `/formaten` noemt nu het papier (Premium, 200 g/m²) en de lijst (hout met plexiglas, klaar om op te hangen).**
+Komt uit de productkeuze van 15 december en de gekozen Gelato-codes (`gt_plexiglass`, Ready-to-hang). Daarmee zijn twee gele
+"[in te vullen]" weg. De gestructureerde gegevens vermelden nu ook de verzending naar Nederland (inbegrepen).
+
+## Fase 19: naam gesplitst, logo in de mails en op de cadeaubon
+
+**2026-12-18: "Familienaam" overal, ook in het bestelformulier (was "Achternaam").**
+De opdracht vraagt "Voornaam" en "Familienaam" "zoals bij het leveradres", maar daar stond sinds fase 14 "Achternaam". Overal hetzelfde woord
+is duidelijker, en "familienaam" is het gewone Vlaamse woord. Ook de foutmelding is mee aangepast. Alternatief: "Achternaam" overal; één woord
+terugzetten is eenvoudig.
+
+**2026-12-18: Bestaande namen gaan in hun geheel naar de voornaam, de familienaam blijft leeg (migratie 0008).**
+Splitsen op een spatie loopt fout bij "Anne Marie" (eerste spatie) en bij "Van den Berg" (laatste spatie); er is geen regel die altijd klopt.
+Zo blijft de volledige naam precies wat er stond, en een oude bon zegt hooguit "Voor Lotte Peeters" in plaats van "Voor Lotte". Het gaat
+alleen om testgegevens op de preview. Alternatief: de regel van fase 14 (laatste woord = achternaam).
+
+**2026-12-18: Naast voornaam en familienaam blijft de kolom met de volledige naam bestaan (`name`, `buyer_name`, `recipient_name`).**
+Zoals bij bestellingen in fase 14: zoeken, beheer en CSV blijven werken zonder elke query aan te passen. De volledige naam komt altijd uit
+`fullName()`. De CSV van het contactformulier heeft nu aparte kolommen "voornaam" en "familienaam".
+
+**2026-12-18: Waar de voornaam en waar de volledige naam.**
+Voornaam: "Voor …" en "Van …" op de bon, "Dag …" en "Bedankt, …" in de mails, het onderwerp van de mail aan de koper ("… voor Lotte").
+Volledige naam: in het beheer, in de mail naar info@taper.be en op de statuspagina na het betalen.
+*Aangepast op 2026-12-18 (beslist door Martijn):* op de PDF en in alle mails van de cadeaubon staat bij koper en ontvanger alleen nog de
+voornaam, ook in de mail aan de ontvanger ("Jan geeft je een cadeaubon", eerst "Jan Peeters geeft je …"). In het beheer blijven voornaam
+en familienaam allebei zichtbaar. Stap 1 op de bon is nu "… en ontwerp een poster van je eigen route", en in de mail "Zo gebruik je de bon:
+ontwerp een poster, …" (eerst telkens "maak een poster").
+
+**2026-12-18: Alle vier de naamvelden van de cadeaubon zijn verplicht, net als in het bestelformulier.**
+Alternatief: de familienaam van de ontvanger optioneel. Niet gedaan, omdat de opdracht "zoals bij het leveradres" zegt.
+
+**2026-12-18: Oorzaak van het ontbrekende logo in de mails: het adres van de preview.**
+`emails/Layout.tsx` laadde het beeld van `siteUrl()`. Op een preview is dat het branch-adres van Vercel (`VERCEL_BRANCH_URL`, zie
+`lib/env.ts`), dat achter Deployment Protection zit: een mailprogramma (of de beeldproxy van Gmail) krijgt een inlogpagina in plaats van
+een beeld. Lokaal is het `localhost`, ook onbereikbaar. Vastgesteld in de code; de preview zelf is vanuit de container niet bereikbaar.
+
+**2026-12-18: Beelden in mails komen van `EMAIL_ASSET_URL` (standaard `https://www.taper.be`).**
+De knoppen en links blijven `siteUrl()` gebruiken: op de preview naar de preview, in productie naar `NEXT_PUBLIC_SITE_URL`. Het beheer
+waarschuwt als `EMAIL_ASSET_URL` geen publiek https-adres is, en op productie als `NEXT_PUBLIC_SITE_URL` op localhost of vercel.app staat.
+Gevolg: het nieuwe logo is pas zichtbaar in mails als `public/logo/taper-logo-mail.png` op www.taper.be staat, dus na het samenvoegen met
+`main`. Alternatief: het logo als bijlage in de mail (CID); werkt zonder publiek adres, maar sommige mailprogramma's tonen het dan ook als
+bijlage, en de opdracht vraagt een publiek adres.
+
+**2026-12-18: Het mail-logo is een PNG op gele achtergrond, 384 × 80 px, getoond op 192 × 40.**
+Gemaakt met `npx tsx scripts/mail-logo.ts` uit `taper-logo-op-geel.svg`, door de testbrowser getekend, dus precies zoals op de site.
+Niet transparant: dezelfde geel als de band, zodat mailprogramma's met donkere modus er geen rand rond tekenen. `alt="Taper"`.
+
+**2026-12-18: Oorzaak van het verkeerde logo op de cadeaubon-PDF: `paint-order` wordt niet ondersteund.**
+Het woordmerk heeft een gele rand van 9 eenheden met `paint-order="stroke"`: de browser tekent die rand *onder* de letters, om ze los te
+houden van de chevrons. `svg-to-pdfkit` kent `paint-order` niet en tekende de rand *erboven*, waardoor de randen van de binnenste stukken
+door de A, P, E en R sneden. Oplossing: `withoutPaintOrder()` in `lib/gift-cards/pdf.ts` maakt er twee paden van (eerst alleen de rand,
+dan alleen de letters). Dat geeft hetzelfde beeld, het blijft een vectorlogo en het SVG-bestand van de site verandert niet. Vergeleken op
+300 dpi met het logo zoals de browser het toont: gemiddeld 0,3 % verschil, alleen randpixels (`docs/review/fase-19/logo-vergelijking.png`).
+Alternatief: een PNG van 300 dpi; niet nodig.
+
+**2026-12-18: Het logo zit in geen enkele andere PDF.**
+De poster tekent zijn eigen chevrons en de tekst "TAPER · ZONE 2" (geen `paint-order`), en een bedankkaartje bestaat nog niet
+(`lib/gift-note.ts`). Gecontroleerd met een zoekopdracht naar `svg-to-pdfkit`, `/logo/` en `paint-order`.
+
+**2026-12-18: `pdfjs-dist` als ontwikkelpakket, voor de reviewbeelden van PDF's.**
+In de container is geen Ghostscript of Poppler. `npx tsx scripts/cadeaubon-review.ts` laat pdf.js de PDF in de testbrowser tekenen op
+300 dpi. Wordt niet meegeleverd met de site. Alternatief: Ghostscript in het image van de dev container (groter image, aanpassing aan de
+container).
+
+## Twee databases: preview en productie (21 december 2026)
+
+**2026-12-21: `DATABASE_URL` telt niet meer mee voor migraties.**
+Vroeger viel `npm run db:migrate:remote` terug op `DATABASE_URL` als `DATABASE_MIGRATION_URL` leeg was. Met twee projecten kan
+`DATABASE_URL` naar het ene of het andere project wijzen, afhankelijk van waar je hem kopieerde. Het script gebruikt nu alleen
+`DATABASE_MIGRATION_URL_PREVIEW` (terugval: `DATABASE_MIGRATION_URL`) of `DATABASE_MIGRATION_URL_PRODUCTIE`. Dat was in de praktijk al
+zo: `DATABASE_URL` is de transaction pooler (6543), en die weigerde het script al. Alternatief: de terugval behouden voor preview; geeft
+geen voordeel en wel een kans op verwarring.
+
+**2026-12-21: Productie die naar het preview-project wijst, wordt geweigerd.**
+Extra vangnet bovenop de opdracht: als `DATABASE_MIGRATION_URL_PRODUCTIE` en de preview-URL hetzelfde Supabase-project aanwijzen
+(zelfde projectcode in host of gebruikersnaam, of anders zelfde host, poort en gebruiker), stopt het script. Zo kan een kopieerfout in
+`.env.local` niet ongemerkt de preview als "productie" behandelen. Alternatief: alleen de bevestiging "productie"; die beschermt niet
+tegen een verkeerde URL.
+
+**2026-12-21: Openstaande migraties met dezelfde regel als Drizzle.**
+Vóór de vraag leest het script (in een alleen-lezen transactie) de laatste `created_at` uit `drizzle.__drizzle_migrations` en toont de
+migraties uit het journaal die nieuwer zijn. Dat is precies de regel die de migrator van Drizzle zelf gebruikt
+(`node_modules/drizzle-orm/pg-core/dialect.js`). Staat er niets open, dan vraagt het script niets. Alternatief: alle migraties tonen zoals
+vroeger; dan zie je niet wat er echt gaat gebeuren.
+
+**2026-12-21: Beheer → Systeem toont database én Supabase-project.**
+Naast de host van `DATABASE_URL` (met de projectcode) ook de projectcode uit `NEXT_PUBLIC_SUPABASE_URL` (login en bestanden), met een
+waarschuwing als ze verschillen. Zo zie je ook als in Vercel de database van het ene project en de login van het andere staat. De
+projectcode is niet geheim (de browser krijgt `NEXT_PUBLIC_SUPABASE_URL` ook); gebruikersnaam en wachtwoord worden nooit getoond.
+
+**2026-12-21: Aparte ontvanger voor het contactformulier (`CONTACT_EMAIL`).**
+Beslist door Martijn: `admin@taper.be` krijgt de interne meldingen (`ADMIN_NOTIFY_EMAIL`: nieuwe bestelling, fout bij de drukker),
+`info@taper.be` het contactformulier (`CONTACT_EMAIL`). Leeg `CONTACT_EMAIL` valt terug op `ADMIN_NOTIFY_EMAIL`, zodat niets stil
+verloren gaat; zijn beide leeg, dan staat de aanvraag alleen in het beheer (met een waarschuwing in de log). Beheer → Systeem toont beide
+ontvangers (adressen zijn geen geheimen). Alternatief: één adres voor alles; dan lopen klantvragen en interne meldingen door elkaar.
+
+**2026-12-21: Maximaal 9 routes op één poster; de puntengrens blijft 6000.**
+Gevraagd door Martijn (9 lijnt beter uit, 3 × 3). Elk onderdeel krijgt `min(1500, 6000 / aantal)` punten: bij 9 is dat 666
+per onderdeel, 5994 in totaal. Dat is ruim genoeg voor een scherpe lijn op een klein kaartje, en de bestelling blijft even
+groot. De grens van 14 december blijft dus staan. Alternatief: de grens verhogen naar 6750 (9 × 750); dat maakt elke
+bestelling groter zonder zichtbaar verschil.
+
+**2026-12-21: 9e kleur per palet: pruim (licht papier) en limoen (donker papier).**
+Gekozen met dezelfde test als de andere acht: contrast ≥ 3:1 op elk papier, ΔE ≥ 20 met de andere kleuren én (nieuw) met
+het papier. Pruim `#701a75`: dichtstbijzijnde kleur ΔE 43, contrast minstens 8,2. Limoen `#bef264`: dichtstbijzijnde kleur
+ΔE 39, contrast minstens 5,1 (ook op het blauw van Baanronde). Felgroen scoorde wiskundig hoger, maar past niet bij de rustige
+huisstijl. De renderer kiest de kleur nu met de lengte van de lijst in plaats van `% 8`.
+
+**2026-12-21: Raster met 9 kaartjes ook liggend in 3 × 3.**
+Liggend gaf 9 kaartjes 4 kolommen (4 + 4 + 1): scheef, en de tijden onder de kaartjes werden afgekapt. Met 3 kolommen blijft
+het 3 rijen, maar zijn de kaartjes breder en past alles. 7 en 8 kaartjes blijven liggend 4 kolommen (4 + 3, 4 + 4).
+
+**2026-12-21: Eén kaart met 9 etappes: regels van fase 17 ongewijzigd, ook al blokkeert één geval.**
+De legende staat staand in 2 kolommen; de 9e etappe opent een 5e rij. Op 30 × 40 staand met een titel op twee regels, een
+naam én een boodschap past die rij niet meer, ook niet na verhaal weg en legende op de kleinste maat (kaart zou 38 % worden,
+minimum 40 %). De editor zegt dan "Maak de titel … korter" en blokkeert bestellen, zoals de regels voorschrijven. Met een
+titel op één regel, zonder naam of boodschap, op 50 × 70, liggend of als raster past alles. Een legende in 3 kolommen past
+niet in de breedte (een tijd als "76,0 km · 10:08:00" neemt al bijna een hele kolom in). Alternatieven, voor Martijn om te
+kiezen: het minimum voor de kaart iets lager voor meerdere routes, of in de melding ook "kies één kaartje per etappe" voorstellen.
+Martijn koos op 21 december 2026 voor het tweede: zie hieronder.
+
+**2026-12-21: Past één kaart met etappes niet, dan stelt de melding ook het raster voor (keuze van Martijn).**
+De melding wordt dan bv. "Je poster past niet: er staat te veel tekst op. Maak de titel korter, tot alles past. Of kies
+"Raster, één kaartje per etappe": dan past alles." Het raster wordt alleen voorgesteld als het echt past (dezelfde berekening
+als de poster, `gridWouldFit` in `lib/poster/fit.ts`), alleen bij etappes in Zone 2 op één kaart, en de editor en de server
+geven dezelfde tekst. De regels van fase 17 blijven zoals ze waren. Alternatief: het minimum voor de kaart verlagen (niet gekozen).

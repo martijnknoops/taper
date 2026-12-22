@@ -4,20 +4,22 @@ for (const [path, title] of [
   ['/voorwaarden', 'Algemene voorwaarden'],
   ['/privacy', 'Privacybeleid'],
   ['/cookies', 'Cookiebeleid'],
-  ['/verzending-en-retour', 'Verzending en retour'],
+  ['/verzending-en-retour', 'Levering, retour en garantie'],
 ] as const) {
-  test(`${path} is duidelijk een concept met TODO's`, async ({ page }) => {
+  test(`${path} is duidelijk een concept met [in te vullen]`, async ({ page }) => {
     await page.goto(path);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(title);
     await expect(page.getByTestId('concept')).toContainText('Concept, nog niet juridisch nagekeken');
   });
 }
 
-test('voorwaarden vermelden geen herroepingsrecht en gratis nieuwe poster; bedrijfsgegevens zijn TODO', async ({ page }) => {
+test('voorwaarden vermelden geen herroepingsrecht en gratis nieuwe poster; bedrijfsgegevens zijn ingevuld', async ({ page }) => {
   await page.goto('/voorwaarden');
   await expect(page.getByText('Geen herroepingsrecht voor gepersonaliseerde posters')).toBeVisible();
   await expect(page.getByText(/gratis een nieuwe poster/).first()).toBeVisible();
-  await expect(page.locator('[data-todo]').filter({ hasText: 'ondernemingsnummer' })).toBeVisible();
+  const gegevens = page.getByTestId('bedrijfsgegevens');
+  await expect(gegevens).toContainText('Ondernemingsnummer (KBO): 0671.734.797');
+  await expect(gegevens.locator('[data-todo]')).toHaveCount(0);
 });
 
 test('privacybeleid: bestand wordt niet bewaard', async ({ page }) => {

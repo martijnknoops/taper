@@ -3,7 +3,8 @@
  * Source: docs/briefing-taper-zone2.md, point 5 (voorlopige prijzen, incl. btw en levering in België).
  *
  * Prices are provisional and may change after quotes from the print partner.
- * Changing them is Martijn's decision (CLAUDE.md, point 7).
+ * Changing them is Martijn's decision (CLAUDE.md, point 7). Last change: price brief of 14 December 2026
+ * (docs/opdrachten/prijzen-2026-12-14.md): € 45 / € 55, framed € 89 / € 149, zijdeglans and several routes at no extra cost.
  */
 
 export type Format = '30x40' | '50x70';
@@ -31,20 +32,25 @@ export const PAPERS: Record<Paper, { label: string }> = {
 };
 
 export const PRICES = {
-  poster: { '30x40': 3900, '50x70': 4900 } satisfies Record<Format, number>,
-  framed: { '30x40': 8900, '50x70': 11900 } satisfies Record<Format, number>,
-  zijdeglansSurcharge: 500,
-  /** TODO(Martijn): digital version price not decided yet (briefing: "nog te bepalen"). null = not for sale. */
+  poster: { '30x40': 4500, '50x70': 5500 } satisfies Record<Format, number>,
+  /** One price per format for every frame colour (zwart, wit, eik). */
+  framed: { '30x40': 8900, '50x70': 14900 } satisfies Record<Format, number>,
+  /** Mat or zijdeglans is a choice of finish, not of price (Martijn, 14 December 2026); also with a frame. */
+  zijdeglansSurcharge: 0 as number,
+  /**
+   * TODO(Martijn): digital version price not decided yet (briefing: "nog te bepalen"). null = not for sale, and the
+   * option is hidden everywhere (editor and texts), not shown as "prijs volgt".
+   */
   digital: null as number | null,
-  /** TODO(Martijn): gift wrap price not decided yet ("prijs volgt"). null = option shown but not orderable. */
+  /** TODO(Martijn): gift wrap price not decided yet. null = not for sale, and hidden everywhere (see docs/lancering.md). */
   giftWrap: null as number | null,
   shipping: {
     BE: 0, // included in the price (briefing)
-    // TODO(Martijn): shipping to the Netherlands is not in the briefing. Placeholder: same as Belgium (included).
-    NL: 0,
+    NL: 0, // included in the price (Martijn, 14 December 2026)
   } satisfies Record<Country, number>,
   /**
    * Zone 3 (elevation art, phase 11). Same posters, frames and papers as Zone 2; zijdeglans costs the same surcharge.
+   * Zone 3 is parked (lib/features.ts); these prices stay null until it comes back.
    * TODO(Martijn): prices not decided yet. null = Zone 3 can be designed, the price shows "Prijs volgt", ordering is
    * refused (also by the server).
    */
@@ -54,9 +60,9 @@ export const PRICES = {
   },
   /**
    * Surcharge per poster with several routes (parts of a race or stages), Zone 2 and Zone 3.
-   * TODO(Martijn): not decided yet. null = can be designed, not ordered.
+   * 0 = same price as one route (Martijn, 17 December 2026). null would mean: can be designed, not ordered.
    */
-  multiRouteSurcharge: null as number | null,
+  multiRouteSurcharge: 0 as number | null,
 } as const;
 
 export interface ProductChoice {
@@ -119,20 +125,30 @@ export function priceBreakdown(p: ProductChoice, country: Country = 'BE', quanti
       cents: base * quantity,
     },
   ];
-  if (p.paper === 'zijdeglans') lines.push({ label: 'Zijdeglanspapier', cents: PRICES.zijdeglansSurcharge * quantity });
-  if (p.multiRoute) lines.push({ label: 'Meerdere routes', cents: PRICES.multiRouteSurcharge! * quantity });
+  // A surcharge of 0 gets no line: the customer never sees "+ € 0".
+  if (p.paper === 'zijdeglans' && PRICES.zijdeglansSurcharge > 0) lines.push({ label: 'Zijdeglanspapier', cents: PRICES.zijdeglansSurcharge * quantity });
+  if (p.multiRoute && PRICES.multiRouteSurcharge! > 0) lines.push({ label: 'Meerdere routes', cents: PRICES.multiRouteSurcharge! * quantity });
   const subtotalCents = lines.reduce((s, l) => s + l.cents, 0);
   const shippingCents = PRICES.shipping[country];
   return { lines, subtotalCents, shippingCents, totalCents: subtotalCents + shippingCents };
 }
 
+/** Extra cost of a frame compared with the same poster without a frame (Zone 2), e.g. 4400 for 30 × 40. */
+export function frameSurchargeCents(format: Format): number {
+  return PRICES.framed[format] - PRICES.poster[format];
+}
+
+/** "+ € 44": the frame surcharge as shown in the editor and the price tables. */
+export const frameSurchargeText = (format: Format) => `+\u00a0${formatEuro(frameSurchargeCents(format))}`;
+
 /** "€ 39" or "€ 39,50" (Dutch notation). */
+/** Non-breaking space between € and the amount, so "€ 5" never splits over two lines (phase 12). */
 export function formatEuro(cents: number): string {
   if (!Number.isInteger(cents)) throw new Error('Bedragen zijn altijd gehele eurocenten');
   const euros = Math.floor(Math.abs(cents) / 100);
   const rest = Math.abs(cents) % 100;
   const sign = cents < 0 ? '-' : '';
-  return `${sign}€ ${euros.toLocaleString('nl-BE')}${rest ? ',' + String(rest).padStart(2, '0') : ''}`;
+  return `${sign}€\u00a0${euros.toLocaleString('nl-BE')}${rest ? ',' + String(rest).padStart(2, '0') : ''}`;
 }
 
 /** Mollie wants a string with exactly two decimals, e.g. "39.00". Docs: https://docs.mollie.com/reference/create-payment */

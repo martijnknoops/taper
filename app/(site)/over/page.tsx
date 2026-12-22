@@ -1,8 +1,13 @@
 import type { Metadata } from 'next';
+import { pageMetadata } from '@/lib/page-meta';
 import Image from 'next/image';
 
-export const metadata: Metadata = { title: 'Over Taper', description: 'Klein, Belgisch en met zorg gemaakt.' };
+export const metadata: Metadata = pageMetadata('/over');
 
+/**
+ * "Over Taper": the text from main, with the changes Martijn decided on 21 December 2026 (no photo, no example text).
+ * Without the old slogan (replaced everywhere in phase 15).
+ */
 export default function OverPage() {
   return (
     <section className="band">
@@ -22,15 +27,13 @@ export default function OverPage() {
           </p>
           <p>
             Daarom maak ik posters die dat verhaal vasthouden: je eigen route, je eigen cijfers en een paar zinnen over hoe het ging. Gedrukt op
-            goed papier, in een echte lijst, zodat je het elke dag ziet.
+            goed papier, en als je wil in een houten lijst, zodat je het elke dag ziet.
           </p>
           <p>
             De naam komt uit de duursport. De taper is de periode voor een wedstrijd waarin je je training afbouwt, zodat je lichaam herstelt en
-            scherp aan de start staat. Het werk is dan al gedaan. Rust is ook training.
+            scherp aan de start staat. Het werk is dan al gedaan.
           </p>
           <p>Taper is geen posterfabriek. Ik bekijk de eerste bestellingen zelf voor ze naar de drukker gaan, en als er iets misloopt, los ik het op.</p>
-          {/* TODO(Martijn): eigen verhaal en foto van de maker. */}
-          <p className="muted text-sm">Voorbeeldtekst: de maker vult dit nog aan met zijn eigen verhaal en foto.</p>
         </div>
       </div>
     </section>

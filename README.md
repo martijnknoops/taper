@@ -1,6 +1,6 @@
 # Taper – webshop voor route-posters (collectie Zone 2)
 
-Rust is ook training. Deze repository bevat de volledige webshop: website, poster-editor, bestellen en betalen,
+Elke kilometer verdient een plek. Deze repository bevat de volledige webshop: website, poster-editor, bestellen en betalen,
 klantmails, beheeromgeving en de koppeling met de drukker.
 
 Zolang er geen sleutels zijn, draait **alles in nepmodus**: er gaat geen geld, geen mail en geen printorder de deur uit.
@@ -32,11 +32,11 @@ geen Supabase-sleutels zijn. Op Vercel bestaat hij nooit.
 |---|---|
 | `npm run dev` | Lokaal starten, alles in nepmodus |
 | `npm test` | Logica-tests (Vitest): prijzen, statussen, GPX/FIT, verhaalcontrole, webhooks |
-| `npm run test:e2e` | Volledige stromen in een browser (Playwright), op desktop en mobiel |
+| `npm run test:e2e` | Volledige stromen in een browser (Playwright), op desktop en mobiel, plus de layoutcontrole op 10 schermmaten (screenshots in `test-results/screens/`) |
 | `npm run db:migrate:local` | Lokale database bijwerken |
 | `npm run db:seed` | Lokale database leegmaken en vullen met testdata |
 | `npm run db:generate` | Nieuwe migratie maken na een wijziging in `db/schema.ts` |
-| `npm run db:migrate:remote` | Migraties op de **echte** database (Supabase). Alleen met toestemming, vraagt bevestiging |
+| `npm run db:migrate:remote -- --doel=preview` (of `--doel=productie`) | Migraties op een **echte** database (Supabase) via `DATABASE_MIGRATION_URL_PREVIEW` of `DATABASE_MIGRATION_URL_PRODUCTIE` (poort 5432, uit `.env.local`). Toont doel, host en openstaande migraties; vraagt "ja" (preview) of "productie". Alleen met toestemming |
 | `npm run print:voorbeeld` | Voorbeeld-printbestand (PDF) in `.data/voorbeeld-printbestand.pdf` |
 | `npm run build` | Productiebuild (zoals op Vercel) |
 | `npm run lint` / `npm run typecheck` | Codecontrole |
@@ -75,11 +75,9 @@ Claude Code leest of wijzigt `.env.local` nooit; dat doe je zelf.
   tweede server op poort 3101 met Google Tag Manager aan (test-ID, `.data/e2e-tracking`) voor de tracking-tests.
   Aanvragen naar Google worden in die tests onderschept en geblokkeerd.
   Op je Mac installeer je de browser eenmalig met `npx playwright install chromium`.
-  In de dev container blokkeert de firewall die download; daar gebruikt de configuratie automatisch een
-  Chromium headless shell van Playwright's eigen CDN (`~/.cache/ms-playwright/chromium_headless_shell-*`), of
-  het pad in `PW_CHROMIUM_PATH`. Installeren (Linux arm64, build 1243):
-  `curl -o shell.zip https://cdn.playwright.dev/builds/chromium/1243/chromium-headless-shell-linux-arm64.zip` en
-  uitpakken in `~/.cache/ms-playwright/chromium_headless_shell-1243/`.
+  In de dev container zit de browser al in het image (`/opt/ms-playwright`, zie `.devcontainer/Dockerfile`), omdat de
+  firewall de download achteraf kan blokkeren. Na een upgrade van `@playwright/test` pas je de versie in de Dockerfile
+  mee aan en bouw je de container opnieuw. Een andere Chromium gebruiken kan met het pad in `PW_CHROMIUM_PATH`.
 
 ## Mappen
 

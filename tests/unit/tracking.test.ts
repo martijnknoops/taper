@@ -110,7 +110,7 @@ describe('dataLayer-builders', () => {
         value: 124,
         shipping: 6.95,
         items: [
-          { item_id: 'poster-50x70-eiken-zijdeglans', item_name: 'Poster 50 × 70 cm', item_brand: 'Taper', item_category: 'Poster', item_variant: 'Eiken, zijdeglans', price: 124, quantity: 1 },
+          { item_id: 'poster-50x70-eiken-zijdeglans', item_name: 'Poster 50 × 70 cm', item_brand: 'Taper', item_category: 'Poster', item_variant: 'Naturel hout, zijdeglans', price: 124, quantity: 1 },
         ],
       },
     });
@@ -130,8 +130,8 @@ describe('dataLayer: nooit persoonsgegevens', () => {
     email: 'gevoelig.persoon@voorbeeld.test',
     name: 'Gevoelige Persoon',
     phone: '+32 470 12 34 56',
-    billingAddress: { name: 'Gevoelige Persoon', street: 'Geheimstraat 13', postalCode: '3500', city: 'Hasselt', country: 'BE' },
-    shippingAddress: { name: 'Ontvanger Geheim', street: 'Verborgenlaan 7', postalCode: '1234 AB', city: 'Utrecht', country: 'NL' },
+    billingAddress: { firstName: 'Gevoelige', lastName: 'Persoon', street: 'Geheimstraat', houseNumber: '13', addition: '', postalCode: '3500', city: 'Hasselt', country: 'BE' },
+    shippingAddress: { firstName: 'Ontvanger', lastName: 'Geheim', street: 'Verborgenlaan', houseNumber: '7', addition: '', postalCode: '1234 AB', city: 'Utrecht', country: 'NL' },
     giftMessage: 'Proficiat met je eerste marathon, liefste Geheimnaam!',
     subtotalCents: 8900,
     shippingCents: 0,
@@ -215,7 +215,7 @@ describe('purchase: maximaal één keer, alleen als betaald', () => {
     const results = await Promise.all([claimPurchaseEvent(o.id, true), claimPurchaseEvent(o.id, true), claimPurchaseEvent(o.id, true)]);
     const won = results.filter(Boolean);
     expect(won).toHaveLength(1);
-    expect(won[0]).toEqual({ number: o.number, subtotalCents: 3900, shippingCents: 0, items: [{ format: '30x40', paper: 'mat', frame: 'geen', unitPriceCents: 3900, quantity: 1 }] });
+    expect(won[0]).toEqual({ number: o.number, subtotalCents: 4500, shippingCents: 0, items: [{ format: '30x40', paper: 'mat', frame: 'geen', unitPriceCents: 4500, quantity: 1 }] });
     expect(await claimPurchaseEvent(o.id, true)).toBeNull();
   });
 

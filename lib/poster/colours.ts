@@ -2,10 +2,11 @@
  * Fixed colours for the legs of a multi-route poster (phase 11), in the Taper house style: ink and signal yellow
  * first, then calm, clearly different colours. One set for light paper, one for dark paper.
  * tests/unit/zone3.test.ts checks: contrast ≥ 3:1 on every paper it is used on (WCAG 1.4.11, graphical objects),
- * and every pair at least ΔE 20 apart (CIE76), so neighbouring legs never look alike.
+ * and every pair at least ΔE 20 apart (CIE76), so neighbouring legs never look alike. One colour per leg: as many as MAX_LEGS
+ * (9 since 21 December 2026: plum and lime added).
  */
-export const LEG_COLOURS_LIGHT = ['#16213a', '#c2410c', '#1d4ed8', '#15803d', '#be185d', '#0f766e', '#6d28d9', '#854d0e'] as const;
-export const LEG_COLOURS_DARK = ['#ffd400', '#ffffff', '#7dd3fc', '#f9a8d4', '#86efac', '#fdba74', '#c4b5fd', '#5eead4'] as const;
+export const LEG_COLOURS_LIGHT = ['#16213a', '#c2410c', '#1d4ed8', '#15803d', '#be185d', '#0f766e', '#6d28d9', '#854d0e', '#701a75'] as const;
+export const LEG_COLOURS_DARK = ['#ffd400', '#ffffff', '#7dd3fc', '#f9a8d4', '#86efac', '#fdba74', '#c4b5fd', '#5eead4', '#bef264'] as const;
 
 /** Taper house colours (see app/globals.css). */
 export const INK = '#16213a';

@@ -67,8 +67,9 @@ test('triatlon als drie losse bestanden: onderdelen, wissels, totaal en geen ruw
   await expect(poster(page)).toContainText('2:27:40');
   await expect(poster(page).locator('g[data-multi="kaart"]')).toHaveAttribute('data-legs', '3');
   await expect(page.getByTestId('bron')).toContainText('3 onderdelen');
-  // Several routes: the surcharge is still TODO, so no ordering.
-  await expectPriceToFollow(page);
+  // Several routes: same price as one route (Martijn, 17 December 2026), no surcharge and no "Prijs volgt".
+  await expect(page.getByTestId('prijs')).toHaveText('€ 45');
+  await expect(page.getByTestId('prijs-volgt-uitleg')).toHaveCount(0);
 
   if (!etalage()) {
     // The story request may carry facts per leg, never the route.
@@ -201,13 +202,17 @@ test('staand en liggend: de poster en het formaat volgen de keuze', async ({ pag
   if (ZONE3_ENABLED) await expect(poster(page).locator('g[data-zone3="lijnen"]')).toHaveCount(1);
   else await expect(poster(page).locator('g[data-multi="kaart"]')).toHaveAttribute('data-legs', '4');
   expect(await ratio()).toBeGreaterThan(1);
-  await expectPriceToFollow(page);
+  // Zone 3 has no price yet; several routes in Zone 2 cost the same as one route (17 December 2026).
+  if (ZONE3_ENABLED) await expectPriceToFollow(page);
+  else await expect(page.getByTestId('prijs')).toHaveText('€ 45');
 });
 
 test('pagina Zone 3, menu en startpagina', async ({ page }) => {
   test.skip(!ZONE3_ENABLED, 'Zone 3 is geparkeerd (lib/features.ts)');
   await page.goto('/');
   await expect(page.getByTestId('collecties').getByRole('link')).toHaveCount(2);
+  const menu = page.getByRole('button', { name: 'Menu' });
+  if (await menu.isVisible()) await menu.click();
   await page.getByRole('navigation', { name: 'Hoofdmenu' }).getByRole('link', { name: 'Zone 3' }).click();
   await expect(page).toHaveURL(/\/zone-3$/);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Zone 3');
@@ -217,7 +222,7 @@ test('pagina Zone 3, menu en startpagina', async ({ page }) => {
 });
 
 /** Public pages, as in app/sitemap.ts, plus the old Zone 3 address. */
-const PUBLIC_PAGES = ['/', '/maak', '/zone-2', '/cadeau', '/wedstrijden', '/over', '/vragen', '/voorwaarden', '/privacy', '/cookies', '/verzending-en-retour', '/zone-3', '/robots.txt'];
+const PUBLIC_PAGES = ['/', '/maak', '/zone-2', '/cadeau', '/wedstrijden', '/over', '/vragen', '/voorwaarden', '/privacy', '/cookies', '/verzending-en-retour', '/je-route-exporteren', '/contact', '/formaten', '/zone-3', '/robots.txt'];
 const ZONE3_WORDS = /zone[\s\u00a0-]*3|zone3|hoogtelijn/gi;
 
 /**
@@ -264,6 +269,9 @@ test.describe('Zone 3 geparkeerd', () => {
     await page.goto('/');
     await expect(page.locator('a[href*="zone-3"]')).toHaveCount(0);
     await expect(page.getByTestId('collecties')).toHaveCount(0);
+    // Below 1024 px the main menu sits behind the "Menu" button (phase 12).
+    const menu = page.getByRole('button', { name: 'Menu' });
+    if (await menu.isVisible()) await menu.click();
     await expect(page.getByRole('navigation', { name: 'Hoofdmenu' }).getByRole('link', { name: 'Zone 2' })).toBeVisible();
   });
 

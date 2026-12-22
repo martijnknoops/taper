@@ -5,20 +5,23 @@ import { fmtKm, fmtPace, fmtSpeed, fmtTime } from './format';
 export function factsAsText(req: StoryRequest): string {
   if (req.multi) return multiFactsAsText(req, req.multi);
   const f = req.facts;
-  const lines = [`Sport: ${f.isRide ? 'fietsen' : 'lopen'}`, `Afstand: ${fmtKm(f.distanceM)} km`];
+  const walk = req.sport === 'wandelen';
+  const lines = [`Sport: ${req.sport ?? (f.isRide ? 'fietsen' : 'lopen')}`, `Afstand: ${fmtKm(f.distanceM)} km`];
   if (f.durationS !== null) lines.push(`Tijd: ${fmtTime(f.durationS)}`);
-  if (f.avgSecPerKm !== null)
+  // A walk is not about pace: no pace, fastest km or halves, but the km with the most climbing.
+  if (f.avgSecPerKm !== null && !walk)
     lines.push(f.isRide ? `Gemiddelde snelheid: ${fmtSpeed(f.avgSecPerKm)} km/u` : `Gemiddeld tempo: ${fmtPace(f.avgSecPerKm)}/km`);
   if (f.elevationGainM !== null) lines.push(`Hoogtemeters: ${f.elevationGainM}`);
-  if (f.fastestKm !== null) {
+  if (walk && f.steepestKm && f.steepestKmGainM) lines.push(`Zwaarste kilometer: km ${f.steepestKm} (${f.steepestKmGainM} hoogtemeters)`);
+  if (f.fastestKm !== null && !walk) {
     const v = f.kmSplits[f.fastestKm - 1]!;
     lines.push(`Snelste kilometer: km ${f.fastestKm} (${f.isRide ? fmtSpeed(v) + ' km/u' : fmtPace(v) + '/km'})`);
   }
-  if (f.slowestKm !== null) {
+  if (f.slowestKm !== null && !walk) {
     const v = f.kmSplits[f.slowestKm - 1]!;
     lines.push(`Zwaarste kilometer: km ${f.slowestKm} (${f.isRide ? fmtSpeed(v) + ' km/u' : fmtPace(v) + '/km'})`);
   }
-  if (f.firstHalfSecPerKm !== null && f.secondHalfSecPerKm !== null && !f.isRide) {
+  if (f.firstHalfSecPerKm !== null && f.secondHalfSecPerKm !== null && !f.isRide && !walk) {
     const diff = Math.round(f.secondHalfSecPerKm - f.firstHalfSecPerKm);
     lines.push(diff < 0 ? `Tweede helft sneller: ${-diff} seconden per km` : diff > 0 ? `Tweede helft trager: ${diff} seconden per km` : 'Beide helften even snel');
   }
@@ -27,7 +30,7 @@ export function factsAsText(req: StoryRequest): string {
   return lines.join('\n');
 }
 
-const SPORT_WORDS = { zwemmen: 'zwemmen', fietsen: 'fietsen', lopen: 'lopen', anders: 'andere sport' } as const;
+const SPORT_WORDS = { wandelen: 'wandelen', zwemmen: 'zwemmen', fietsen: 'fietsen', lopen: 'lopen', anders: 'andere sport' } as const;
 
 /** True when the total time of parts includes every transition (the finish time). */
 export function totalIncludesTransitions(m: StoryMulti): boolean {

@@ -38,6 +38,8 @@ export async function parseFit(data: ArrayBuffer): Promise<ParsedFile> {
 
 export function fitSport(raw: string): FileSport | null {
   const s = raw.toLowerCase();
+  // FIT profile, enum `sport`: 11 = walking, 17 = hiking.
+  if (s.includes('walk') || s.includes('hik')) return 'walk';
   return s.includes('run') ? 'run' : s.includes('cycl') || s.includes('bik') ? 'ride' : s.includes('swim') ? 'swim' : null;
 }
 

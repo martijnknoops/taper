@@ -7,6 +7,7 @@ import {
   MULTI_LAYOUTS,
   ORIENTATIONS,
   POSTER_FONTS,
+  POSTER_SPORTS,
   POSTER_STYLES,
   ROUTE_COLOURS,
   TEXTURES,
@@ -17,8 +18,10 @@ import {
   ZONE3_STYLES,
   type PosterConfig,
 } from '@/lib/poster/types';
+import { isPostalCode } from '@/lib/postal-code';
 import { allowedCollection } from '@/lib/poster/collection';
 import { hasElevation } from '@/lib/poster/zone3';
+import { posterFitProblem } from '@/lib/poster/fit';
 import { MAX_LEG_NAME } from '@/lib/poster/limits';
 import { MAX_POINTS } from '@/lib/route/process';
 import { MAX_LEGS, MAX_TOTAL_POINTS } from '@/lib/route/multi';
@@ -60,6 +63,7 @@ const posterConfigBase = z.object({
   collection: z.enum(COLLECTIONS).optional(),
   orientation: z.enum(ORIENTATIONS).optional(),
   zone3: zone3Schema.optional(),
+  sport: z.enum(POSTER_SPORTS).optional(),
   multi: multiSchema.optional(),
   options: z.object({
     style: z.enum(POSTER_STYLES),
@@ -119,27 +123,41 @@ export const posterConfigSchema = posterConfigBase.superRefine((c, ctx) => {
   }
 }) satisfies z.ZodType<PosterConfig>;
 
-const postal = { BE: /^\d{4}$/, NL: /^\d{4}\s?[A-Za-z]{2}$/ } as const;
 
 export const addressSchema = z
   .object({
-    name: z.string().trim().min(2, 'Vul een naam in.').max(100),
-    street: z.string().trim().min(3, 'Vul straat en huisnummer in.').max(120).regex(/\d/, 'Vergeet het huisnummer niet.'),
+    firstName: z.string().trim().min(1, 'Vul een voornaam in.').max(50, 'Maximaal 50 tekens.'),
+    lastName: z.string().trim().min(1, 'Vul een familienaam in.').max(50, 'Maximaal 50 tekens.'),
+    street: z.string().trim().min(2, 'Vul een straat in.').max(100, 'Maximaal 100 tekens.'),
+    houseNumber: z.string().trim().min(1, 'Vul een huisnummer in.').max(10, 'Maximaal 10 tekens.').regex(/\d/, 'Een huisnummer bevat minstens één cijfer.'),
+    addition: z.string().trim().max(10, 'Maximaal 10 tekens.').optional().default(''),
     postalCode: z.string().trim().max(10),
     city: z.string().trim().min(2, 'Vul een gemeente in.').max(80),
     country: z.enum(['BE', 'NL'], { message: 'We leveren in België en Nederland.' }),
   })
   .superRefine((a, ctx) => {
-    if (!postal[a.country].test(a.postalCode)) ctx.addIssue({ code: 'custom', path: ['postalCode'], message: a.country === 'BE' ? 'Een Belgische postcode heeft 4 cijfers.' : 'Een Nederlandse postcode is bv. 1234 AB.' });
+    // Browsers may autofill "Kerkstraat 12" in the street field: without this check the label would say "Kerkstraat 12 12".
+    if (a.houseNumber && a.street.toLowerCase().split(/\s+/).slice(1).includes(a.houseNumber.toLowerCase()))
+      ctx.addIssue({ code: 'custom', path: ['street'], message: 'Zet het huisnummer alleen in het vak "Huisnummer".' });
+    if (!isPostalCode(a.country, a.postalCode)) ctx.addIssue({ code: 'custom', path: ['postalCode'], message: a.country === 'BE' ? 'Een Belgische postcode heeft 4 cijfers.' : 'Een Nederlandse postcode is bv. 1234 AB.' });
   })
   .transform((a) => ({ ...a, postalCode: a.country === 'NL' ? a.postalCode.replace(/\s?([A-Za-z]{2})$/, ' $1').toUpperCase() : a.postalCode }));
 
+/** Last part of the error path `design.past` when the poster does not fit. */
+export const FIT_ISSUE = 'past';
+
 export const checkoutSchema = z
   .object({
-    design: z.object({
-      config: posterConfigSchema,
-      product: z.object({ format: z.enum(['30x40', '50x70']), paper: z.enum(['mat', 'zijdeglans']), frame: z.enum(['geen', 'zwart', 'eiken', 'wit']) }),
-    }),
+    design: z
+      .object({
+        config: posterConfigSchema,
+        product: z.object({ format: z.enum(['30x40', '50x70']), paper: z.enum(['mat', 'zijdeglans']), frame: z.enum(['geen', 'zwart', 'eiken', 'wit']) }),
+      })
+      .superRefine((d, ctx) => {
+        // A poster whose texts do not fit is never ordered, whatever the browser says (phase 17).
+        const problem = posterFitProblem(d.config, d.product.format);
+        if (problem) ctx.addIssue({ code: 'custom', path: [FIT_ISSUE], message: problem });
+      }),
     email: z.string().trim().toLowerCase().pipe(z.email('Vul een geldig e-mailadres in.').max(254)),
     phone: z.string().trim().max(30).regex(/^[+\d\s()-]*$/, 'Alleen cijfers, spaties en +.').optional().default(''),
     billing: addressSchema,
@@ -147,6 +165,10 @@ export const checkoutSchema = z
     shipping: addressSchema.optional(),
     giftMessage: z.string().trim().max(200).optional().default(''),
     giftWrap: z.boolean().optional().default(false),
+    /** Discount code or gift card, '' = none. Checked against the database in createOrder(). */
+    discountCode: z.string().trim().max(60).optional().default(''),
+    /** The total the customer saw. Only with a gift card: refused when the balance changed in the meantime. */
+    expectedTotalCents: z.number().int().min(0).optional(),
     acceptTerms: z.literal(true, { message: 'Ga akkoord met de voorwaarden om te bestellen.' }),
   })
   .superRefine((v, ctx) => {

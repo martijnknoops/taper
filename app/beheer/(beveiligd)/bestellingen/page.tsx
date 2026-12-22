@@ -94,6 +94,12 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                 </td>
                 <td>
                   <StatusPill status={o.status} />
+                  {o.giftCardCode && <span className="pill mr-1">Cadeaubon</span>}
+                  {o.discountCode && (
+                    <div className="mt-1 text-[13px]">
+                      <span className="pill">Kortingscode</span> {o.tester}
+                    </div>
+                  )}
                 </td>
                 <td className="text-right tabular-nums">{formatEuro(o.totalCents)}</td>
                 <td>{o.isGift ? 'ja' : ''}</td>

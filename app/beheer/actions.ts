@@ -10,11 +10,13 @@ import { adminActor, assertAdmin } from '@/lib/admin/auth';
 import { env } from '@/lib/env';
 import { authProvider } from '@/lib/integrations/auth';
 import { createDevSession } from '@/lib/integrations/auth/mock';
+import { brusselsDate, createCode, disableCode } from '@/lib/orders/discount';
 import { logEvent } from '@/lib/orders/service';
 import { transition } from '@/lib/orders/transition';
 import { allowedTargets, isOrderStatus } from '@/lib/orders/status';
-import { sendOrderConfirmation, sendPaymentFailed, sendShipped } from '@/lib/orders/notifications';
-import { latestPayment } from '@/lib/orders/checkout';
+import { sendOrderConfirmation, sendPaymentProblem, sendShipped } from '@/lib/orders/notifications';
+import { correctGiftCard, disableGiftCard, giftCardDetail, parseCorrection, setGiftCardRecipient } from '@/lib/gift-cards/admin';
+import { isPaidCard, sendDueGiftCards, sendGiftCard, sendPlannedNotice } from '@/lib/gift-cards/mails';
 import { rateLimit } from '@/lib/security/rate-limit';
 import { clientIp } from '@/lib/security/request';
 import { siteUrl } from '@/lib/email/send';
@@ -123,10 +125,8 @@ export async function resendMailAction(_prev: ActionState, form: FormData): Prom
   const key = `order:${id}:${type}:opnieuw:${Date.now()}`;
   let res;
   if (type === 'bestelbevestiging') res = await sendOrderConfirmation(order, actor, key);
-  else if (type === 'betaling_mislukt') {
-    const p = await latestPayment(id);
-    res = await sendPaymentFailed(order, order.status === 'verlopen', p?.molliePaymentId ?? 'onbekend', actor, key);
-  } else if (type === 'verzonden') res = await sendShipped(order, actor, key);
+  else if (type === 'betaling_mislukt' || type === 'betaling_verlopen' || type === 'betaling_geannuleerd') res = await sendPaymentProblem(order, type, actor, key);
+  else if (type === 'verzonden') res = await sendShipped(order, actor, key);
   else return { error: 'Onbekend mailtype.' };
   await logEvent(await getDb(), { orderId: id, type: 'actie', actor, reason: `Mail opnieuw verstuurd: ${type}`, data: { status: res?.status } });
   return res?.status === 'fout' ? { error: `Versturen mislukt: ${res.error}` } : done(id, 'Mail opnieuw verstuurd.');
@@ -189,7 +189,90 @@ export async function simulatePrinterAction(_prev: ActionState, form: FormData):
   return printAction(form, async (id, actor) => (await import('@/lib/print/service')).simulatePrinterStatus(id, raw as 'shipped', actor));
 }
 
-// ---------- settings (phase 9): only the order stop and the site notice ----------
+// ---------- discount codes (phase 16) ----------
+
+const codeInput = z.object({
+  label: z.string().trim().min(1, 'Vul de naam van de tester in.').max(60, 'Maximaal 60 tekens.'),
+  expiresOn: z.iso.date('Kies een vervaldatum.').refine((d) => d >= brusselsDate(), 'De vervaldatum ligt in het verleden.'),
+});
+
+export async function createDiscountCodeAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const admin = await assertAdmin();
+  const parsed = codeInput.safeParse({ label: form.get('label') ?? '', expiresOn: form.get('expiresOn') ?? '' });
+  if (!parsed.success) return { error: parsed.error.issues.map((i) => i.message).join(' ') };
+  const row = await createCode(parsed.data.label, parsed.data.expiresOn, adminActor(admin));
+  revalidatePath('/beheer/kortingscodes');
+  return { ok: `Code voor ${row.label}: ${row.code}` };
+}
+
+export async function disableDiscountCodeAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  await assertAdmin();
+  const id = String(form.get('id'));
+  if (!/^[0-9a-f-]{36}$/.test(id)) return { error: 'Onbekende code.' };
+  const ok = await disableCode(id);
+  revalidatePath('/beheer/kortingscodes');
+  return ok ? { ok: 'Uitgeschakeld.' } : { error: 'Deze code is al gebruikt of uitgeschakeld.' };
+}
+
+// ---------- gift cards (phase 18) ----------
+
+const giftCardDone = (id: string, ok: string): ActionState => {
+  revalidatePath(`/beheer/cadeaubonnen/${id}`);
+  return { ok };
+};
+
+export async function sendDueGiftCardsAction(): Promise<ActionState> {
+  await assertAdmin();
+  const { sent, failed } = await sendDueGiftCards();
+  revalidatePath('/beheer/cadeaubonnen');
+  if (failed) return { error: `${sent} verstuurd, ${failed} niet gelukt. Open de bon en verstuur de mail opnieuw.` };
+  return { ok: sent === 0 ? 'Er staat niets klaar om te versturen.' : `${sent} ${sent === 1 ? 'bon' : 'bonnen'} verstuurd.` };
+}
+
+export async function resendGiftCardMailAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  await assertAdmin();
+  const id = String(form.get('id'));
+  const type = String(form.get('type'));
+  const card = (await giftCardDetail(id))?.card;
+  if (!card || !isPaidCard(card)) return { error: 'Deze bon is niet betaald.' };
+  if (card.disabledAt) return { error: 'Deze bon is uitgeschakeld.' };
+  const key = `cadeaubon:${id}:${type}:opnieuw:${Date.now()}`;
+  let res;
+  if (type === 'cadeaubon') res = await sendGiftCard(card, key);
+  else if (type === 'cadeaubon_gepland' && card.sendTo === 'ontvanger') res = await sendPlannedNotice(card, key);
+  else return { error: 'Onbekend mailtype.' };
+  return res.status === 'fout' ? { error: `Versturen mislukt: ${res.error}` } : giftCardDone(id, 'Mail verstuurd.');
+}
+
+export async function setGiftCardRecipientAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  await assertAdmin();
+  const id = String(form.get('id'));
+  const email = z.email().max(254).safeParse(String(form.get('recipientEmail') ?? '').trim().toLowerCase());
+  if (!email.success) return { error: 'Vul een geldig e-mailadres in.' };
+  if (!(await giftCardDetail(id)) || !(await setGiftCardRecipient(id, email.data))) return { error: 'Onbekende bon.' };
+  return giftCardDone(id, 'Adres opgeslagen. Er is nog geen mail verstuurd.');
+}
+
+export async function disableGiftCardAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  await assertAdmin();
+  const id = String(form.get('id'));
+  if (!(await giftCardDetail(id)) || !(await disableGiftCard(id))) return { error: 'Deze bon is niet betaald of al uitgeschakeld.' };
+  return giftCardDone(id, 'Uitgeschakeld.');
+}
+
+export async function correctGiftCardAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const admin = await assertAdmin();
+  const id = String(form.get('id'));
+  const reason = String(form.get('reason') ?? '').trim();
+  const cents = parseCorrection(String(form.get('amount') ?? ''));
+  if (!cents) return { error: 'Vul een bedrag in, bv. 10 of -5,50.' };
+  if (reason.length < 3 || reason.length > 300) return { error: 'Een reden is verplicht (max. 300 tekens).' };
+  if (!(await giftCardDetail(id))) return { error: 'Onbekende bon.' };
+  if (!(await correctGiftCard(id, cents, reason, adminActor(admin)))) return { error: 'Dat kan niet: het saldo zou onder nul gaan, of de bon is niet betaald.' };
+  return giftCardDone(id, 'Saldo aangepast.');
+}
+
+// ---------- settings (phase 9): order stop and site notice, since phase 18 also the gift card ----------
 
 async function saveSettingAction(key: SettingKey, input: unknown): Promise<ActionState> {
   const admin = await assertAdmin();
@@ -206,4 +289,16 @@ export async function saveOrderStopAction(_prev: ActionState, form: FormData): P
 
 export async function saveNoticeAction(_prev: ActionState, form: FormData): Promise<ActionState> {
   return saveSettingAction('melding', { enabled: form.get('enabled') === 'on', text: String(form.get('text') ?? ''), link: String(form.get('link') ?? '') });
+}
+
+export async function saveGiftCardSettingAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const number = (key: string) => {
+    const text = String(form.get(key) ?? '').trim().replace(',', '.');
+    return text === '' ? null : Number(text);
+  };
+  const cents = (key: string) => {
+    const euros = number(key);
+    return euros === null ? null : Math.round(euros * 100);
+  };
+  return saveSettingAction('cadeaubon', { minCents: cents('min'), maxCents: cents('max'), validMonths: number('validMonths') });
 }

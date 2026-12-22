@@ -92,8 +92,10 @@ test.describe('met dev-login', () => {
       await page.getByRole('button', { name: 'Bestellen' }).click();
       await expect(page.getByRole('heading', { level: 1 })).toHaveText('Bestellen');
       await page.getByLabel('E-mailadres').fill(uniqueEmail('stop'));
-      await page.locator('#billing\\.name').fill('Test Klant');
-      await page.locator('#billing\\.street').fill('Voorbeeldstraat 1');
+      await page.locator('#billing\\.firstName').fill('Test');
+      await page.locator('#billing\\.lastName').fill('Klant');
+      await page.locator('#billing\\.street').fill('Voorbeeldstraat');
+      await page.locator('#billing\\.houseNumber').fill('1');
       await page.locator('#billing\\.postalCode').fill('3500');
       await page.locator('#billing\\.city').fill('Hasselt');
       await page.getByLabel(/algemene voorwaarden/).check();

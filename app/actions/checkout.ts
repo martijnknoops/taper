@@ -1,15 +1,41 @@
 'use server';
 
 import { redirect } from 'next/navigation';
+import { after } from 'next/server';
 import { assertWinkel } from '@/lib/site-mode';
-import { checkoutSchema } from '@/lib/orders/validation';
+import { FIT_ISSUE, checkoutSchema } from '@/lib/orders/validation';
 import { PaymentStartError, createOrder, findOrderForCustomer, startPayment } from '@/lib/orders/checkout';
 import { rateLimit } from '@/lib/security/rate-limit';
 import { clientIp } from '@/lib/security/request';
 import { OrderStopError } from '@/lib/settings/service';
-import { NotForSaleError } from '@/lib/pricing';
+import { FRAMES, NotForSaleError, type Frame } from '@/lib/pricing';
+import { normalizeCode } from '@/lib/discount';
+import { looksLikeGiftCode } from '@/lib/gift-card';
+import { GiftCardError, checkGiftCardForVisitor } from '@/lib/gift-cards/ledger';
+import { runAfterPaid } from '@/lib/orders/pipeline';
+import { DiscountError, checkCodeForVisitor } from '@/lib/orders/discount';
 
-export type CheckoutResult = { ok: true; checkoutUrl: string } | { ok: false; message: string; errors?: Record<string, string>; orderStop?: boolean };
+export type CheckoutResult =
+  | { ok: true; checkoutUrl: string }
+  /** `discount`: the discount code or gift card was refused; nothing was ordered. */
+  | { ok: false; message: string; errors?: Record<string, string>; orderStop?: boolean; discount?: boolean };
+
+/** A code that works: a discount code, or a gift card with its balance. */
+export type AppliedCode = { kind: 'korting'; code: string } | { kind: 'cadeaubon'; code: string; balanceCents: number; expiresOn: string };
+
+/** "Toepassen" at checkout, for discount codes and gift cards. Only a check: createOrder() is what reserves it. */
+export async function checkCodeAction(input: unknown, frame: unknown): Promise<{ ok: true; applied: AppliedCode } | { ok: false; message: string }> {
+  assertWinkel();
+  const text = typeof input === 'string' ? input : '';
+  if (looksLikeGiftCode(text)) {
+    const card = await checkGiftCardForVisitor(text, await clientIp());
+    return card.ok ? { ok: true, applied: { kind: 'cadeaubon', code: card.code, balanceCents: card.balanceCents, expiresOn: card.expiresOn } } : card;
+  }
+  // An unknown frame from a tampered request is treated as "with frame": refused.
+  const message = await checkCodeForVisitor(text, typeof frame === 'string' && frame in FRAMES ? (frame as Frame) : 'zwart', await clientIp());
+  const code = normalizeCode(text);
+  return message === null && code ? { ok: true, applied: { kind: 'korting', code } } : { ok: false, message: message ?? '' };
+}
 
 export async function createOrderAction(input: unknown): Promise<CheckoutResult> {
   assertWinkel();
@@ -17,25 +43,40 @@ export async function createOrderAction(input: unknown): Promise<CheckoutResult>
   if (!parsed.success) {
     const errors: Record<string, string> = {};
     for (const i of parsed.error.issues) errors[i.path.join('.')] ??= i.message;
+    const tooMuch = errors[`design.${FIT_ISSUE}`];
+    if (tooMuch) return { ok: false, message: `${tooMuch} Dat doe je in de editor.`, errors };
     const designProblem = Object.keys(errors).some((k) => k.startsWith('design'));
     return { ok: false, message: designProblem ? 'Je ontwerp is niet volledig. Ga terug naar de editor en probeer opnieuw.' : 'Kijk de gemarkeerde velden even na.', errors };
   }
-  const rl = await rateLimit('bestellen', await clientIp(), 20, 3600);
+  const ip = await clientIp();
+  const rl = await rateLimit('bestellen', ip, 20, 3600);
   if (!rl.ok) return { ok: false, message: 'Te veel pogingen. Probeer het over een uur opnieuw.' };
+  if (parsed.data.discountCode) {
+    const { discountCode, design } = parsed.data;
+    const card = looksLikeGiftCode(discountCode) ? await checkGiftCardForVisitor(discountCode, ip) : null;
+    const problem = card ? (card.ok ? null : card.message) : await checkCodeForVisitor(discountCode, design.product.frame, ip);
+    if (problem) return { ok: false, message: problem, discount: true };
+  }
   let order;
   try {
     order = await createOrder(parsed.data);
   } catch (e) {
     if (e instanceof OrderStopError) return { ok: false, message: e.message, orderStop: true };
     if (e instanceof NotForSaleError) return { ok: false, message: e.message };
+    if (e instanceof PaymentStartError) return { ok: false, message: e.message };
+    // Someone else (or another tab) took the code between the check and the order.
+    if (e instanceof DiscountError || e instanceof GiftCardError) return { ok: false, message: e.message, discount: true };
     throw e;
   }
   try {
-    const { checkoutUrl } = await startPayment(order.id);
+    const { checkoutUrl, paid } = await startPayment(order.id);
+    // Paid completely with a gift card: no Mollie webhook will come, so the print file and the draft order start here.
+    if (paid) after(() => runAfterPaid(order.id));
     return { ok: true, checkoutUrl };
   } catch (e) {
     console.error('[bestellen] betaling starten mislukt', e instanceof Error ? e.message : e);
     if (e instanceof OrderStopError) return { ok: false, message: e.message, orderStop: true };
+    if (e instanceof DiscountError || e instanceof GiftCardError) return { ok: false, message: e.message, discount: true };
     return { ok: false, message: e instanceof PaymentStartError ? e.message : 'De betaling kon niet gestart worden. Probeer het zo meteen opnieuw.' };
   }
 }
@@ -49,7 +90,7 @@ export async function retryPaymentAction(form: FormData): Promise<void> {
   try {
     url = (await startPayment(order.id)).checkoutUrl;
   } catch (e) {
-    const reason = e instanceof OrderStopError ? 'bestelstop' : '1';
+    const reason = e instanceof OrderStopError ? 'bestelstop' : e instanceof DiscountError ? `korting-${e.reason}` : e instanceof GiftCardError ? `cadeaubon-${e.reason}` : '1';
     // The access cookie was set when the customer opened the order page, so the code does not need to be in the URL again.
     redirect(`/bestelling/${order.number}?fout=${reason}`);
   }

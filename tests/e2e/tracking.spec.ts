@@ -42,7 +42,7 @@ const currentEvents = async (page: Page) =>
   (await page.evaluate(() => ((window as unknown as { dataLayer?: unknown[] }).dataLayer ?? []).map((x) => JSON.parse(JSON.stringify(x))))) as Record<string, unknown>[];
 
 /** Editor → own GPX → checkout form → fake Mollie page → choice. */
-async function orderAndPay(page: Page, choice: 'Betaald' | 'Mislukt' | 'Verlopen' | 'Terug zonder te kiezen') {
+async function orderAndPay(page: Page, choice: 'Betaald' | 'Mislukt' | 'Verlopen' | 'Geannuleerd' | 'Terug zonder te kiezen') {
   const email = uniqueEmail('tracking');
   await page.goto('/maak');
   await page.getByTestId('bestand').setInputFiles('tests/fixtures/loop-10k.gpx');
@@ -51,8 +51,10 @@ async function orderAndPay(page: Page, choice: 'Betaald' | 'Mislukt' | 'Verlopen
   await page.getByRole('button', { name: 'Bestellen' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Bestellen');
   await page.getByLabel('E-mailadres').fill(email);
-  await page.locator('#billing\\.name').fill('Geheime Klant');
-  await page.locator('#billing\\.street').fill('Verborgenstraat 13');
+  await page.locator('#billing\\.firstName').fill('Geheime');
+  await page.locator('#billing\\.lastName').fill('Klant');
+  await page.locator('#billing\\.street').fill('Verborgenstraat');
+  await page.locator('#billing\\.houseNumber').fill('13');
   await page.locator('#billing\\.postalCode').fill('3500');
   await page.locator('#billing\\.city').fill('Hasselt');
   await page.getByLabel(/algemene voorwaarden/).check();
@@ -152,6 +154,7 @@ test('betaald: precies één purchase, ook na herladen, zonder persoonsgegevens 
 for (const [choice, status] of [
   ['Mislukt', 'betaling_mislukt'],
   ['Verlopen', 'verlopen'],
+  ['Geannuleerd', 'geannuleerd'],
   ['Terug zonder te kiezen', 'wacht_op_betaling'],
 ] as const) {
   test(`geen purchase bij ${status}`, async ({ page }) => {
@@ -169,10 +172,12 @@ test('contactformulier geeft generate_lead, zonder gegevens van de bezoeker', as
   await recordDataLayer(page);
   const email = uniqueEmail('club');
   await page.goto('/wedstrijden');
-  await page.getByLabel('Je naam').fill('Geheime Organisator');
-  await page.getByLabel('Wedstrijd of club').fill('Testclub');
+  await page.getByLabel('Voornaam').fill('Geheime');
+  await page.getByLabel('Familienaam').fill('Organisator');
+  await page.getByLabel(/Wedstrijd of club/).last().fill('Testclub');
   await page.getByLabel('E-mailadres').fill(email);
-  await page.getByRole('button', { name: 'Neem contact op' }).click();
+  await page.getByLabel('Bericht').fill('Graag meer info.');
+  await page.getByRole('button', { name: 'Versturen' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'goed aangekomen' })).toBeVisible();
   await expect.poll(async () => (await loggedEvents(page)).filter((e) => e.event === 'generate_lead')).toEqual([{ event: 'generate_lead', lead_source: 'wedstrijden_en_clubs' }]);
   const all = JSON.stringify(await loggedEvents(page));
@@ -190,4 +195,14 @@ test('footerlink "Cookie-instellingen" opent de banner van de CMP opnieuw', asyn
   await expect(link).toBeVisible();
   await link.click();
   await expect(page.locator('body')).toHaveAttribute('data-renewed', 'ja');
+});
+
+test('tracking aan: cookie- en privacypagina beschrijven Google, Meta en de cookiebanner', async ({ page }) => {
+  await blockTrackers(page);
+  await page.goto('/cookies');
+  const main = page.locator('main');
+  for (const s of ['Alleen met je toestemming', 'Google Analytics 4', 'Meta-pixel', 'Je keuze in de cookiebanner']) await expect(main).toContainText(s);
+  await expect(page.getByTestId('alleen-noodzakelijk')).toHaveCount(0);
+  await page.goto('/privacy');
+  for (const s of ['Meten en adverteren (alleen met je toestemming)', 'Je cookiekeuze', 'Google en Meta']) await expect(page.locator('main')).toContainText(s);
 });

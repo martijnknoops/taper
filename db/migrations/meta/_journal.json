@@ -22,6 +22,48 @@
       "when": 1797237011515,
       "tag": "0002_fase11_wachtlijst_weg",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797366091251,
+      "tag": "0003_fase14_naam_en_bus",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797410410768,
+      "tag": "0004_fase15_levertijd",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797418481039,
+      "tag": "0005_fase16_kortingscodes",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797426041390,
+      "tag": "0006_fase16_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797496595205,
+      "tag": "0007_fase18_cadeaubonnen",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797626536606,
+      "tag": "0008_fase19_naam_gesplitst",
+      "breakpoints": true
     }
   ]
 }

@@ -1,26 +1,12 @@
-import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
 
 /**
  * End-to-end tests against `next dev` on port 3100 with its own data dir (.data/e2e), all mocks.
  * Docs: https://playwright.dev/docs/test-configuration , https://playwright.dev/docs/test-webserver
  *
- * Browser: the default Playwright Chromium. In the dev container the firewall blocks that download, so we
- * fall back to a Chromium headless shell from Playwright's own CDN (see README, "Tests") or PW_CHROMIUM_PATH.
+ * Browser: the default Playwright Chromium. In the dev container it is part of the image (PLAYWRIGHT_BROWSERS_PATH,
+ * see .devcontainer/Dockerfile and README, "Tests"). PW_CHROMIUM_PATH optionally points to another Chromium.
  */
-function chromiumPath(): string | undefined {
-  if (process.env.PW_CHROMIUM_PATH) return process.env.PW_CHROMIUM_PATH;
-  const cache = path.join(os.homedir(), '.cache', 'ms-playwright');
-  if (!fs.existsSync(cache)) return undefined;
-  const defaults = fs.readdirSync(cache).filter((d) => /^chromium(_headless_shell)?-\d+$/.test(d));
-  for (const d of defaults.sort().reverse()) {
-    const p = path.join(cache, d, 'chrome-linux', 'headless_shell');
-    if (fs.existsSync(p)) return p;
-  }
-  return undefined;
-}
 
 const PORT = 3100;
 /** Second server for phase 9: Google Tag Manager on (test container id; requests to Google are blocked in the tests). */
@@ -28,7 +14,7 @@ const TRACKING_PORT = 3101;
 /** Third server for phase 10: production build in showcase mode (SITE_MODE=etalage) with a read-only data folder. */
 const ETALAGE_PORT = 3102;
 const ETALAGE_DATA = '.data/e2e-etalage';
-const executablePath = process.platform === 'linux' ? chromiumPath() : undefined;
+const executablePath = process.env.PW_CHROMIUM_PATH;
 const launchOptions = executablePath ? { executablePath } : {};
 
 export default defineConfig({
@@ -41,10 +27,12 @@ export default defineConfig({
   reporter: [['list']],
   use: { baseURL: `http://localhost:${PORT}`, trace: 'retain-on-failure', locale: 'nl-BE', launchOptions },
   projects: [
-    { name: 'desktop', testIgnore: /(tracking|etalage)\.spec\.ts/, use: { ...devices['Desktop Chrome'], launchOptions } },
-    { name: 'mobiel', testIgnore: /(tracking|etalage)\.spec\.ts/, use: { ...devices['Pixel 7'], launchOptions } },
+    { name: 'desktop', testIgnore: /(tracking|etalage|layout)\.spec\.ts/, use: { ...devices['Desktop Chrome'], launchOptions } },
+    { name: 'mobiel', testIgnore: /(tracking|etalage|layout)\.spec\.ts/, use: { ...devices['Pixel 7'], launchOptions } },
     { name: 'etalage-desktop', testMatch: /(etalage|zone3-routes)\.spec\.ts/, use: { ...devices['Desktop Chrome'], launchOptions, baseURL: `http://localhost:${ETALAGE_PORT}` } },
     { name: 'etalage-mobiel', testMatch: /(etalage|zone3-routes)\.spec\.ts/, use: { ...devices['Pixel 7'], launchOptions, baseURL: `http://localhost:${ETALAGE_PORT}` } },
+    // Phase 12: layout audit on 10 viewports in light and dark mode, plus screenshots (tests/e2e/layout.spec.ts).
+    { name: 'layout', testMatch: /layout\.spec\.ts/, use: { ...devices['Desktop Chrome'], launchOptions } },
     { name: 'tracking', testMatch: /tracking\.spec\.ts/, use: { ...devices['Desktop Chrome'], launchOptions, baseURL: `http://localhost:${TRACKING_PORT}` } },
   ],
   webServer: [
@@ -56,7 +44,12 @@ export default defineConfig({
       env: {
         TAPER_DATA_DIR: '.data/e2e',
         NEXT_PUBLIC_SITE_URL: `http://localhost:${PORT}`,
+        // Example mood photos (phase 13, lib/sfeer.ts): the blocks with photos are tested on this server; the showcase
+        // server (production build) shows that without photos nothing appears.
+        TAPER_SFEER_VOORBEELD: '1',
         ADMIN_NOTIFY_EMAIL: 'intern@taper.test',
+        // Empty on purpose: the contact form falls back to ADMIN_NOTIFY_EMAIL (checked on Beheer → Systeem).
+        CONTACT_EMAIL: '',
         ADMIN_EMAILS: 'beheer@taper.test',
         TRACKING_MODE: 'off',
         NEXT_PUBLIC_GTM_ID: '',

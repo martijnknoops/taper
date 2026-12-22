@@ -20,7 +20,8 @@
     "db:migrate:local": "tsx scripts/migrate-local.ts",
     "db:seed": "tsx scripts/seed.ts",
     "db:migrate:remote": "tsx scripts/migrate-remote.ts",
-    "print:voorbeeld": "tsx scripts/sample-pdf.ts"
+    "print:voorbeeld": "tsx scripts/sample-pdf.ts",
+    "sfeer": "tsx scripts/sfeer-verwerken.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",
@@ -54,7 +55,9 @@
     "drizzle-kit": "^0.31.11",
     "eslint": "^9.39.5",
     "eslint-config-next": "16.5",
+    "pdfjs-dist": "^5.7.284",
     "prettier": "^3.10.2",
+    "sharp": "^0.35.6",
     "tailwindcss": "^4.3.5",
     "tsx": "^4.23.15",
     "typescript": "^6.0.3",

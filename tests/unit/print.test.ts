@@ -11,17 +11,18 @@ import { demoPosterConfig } from '@/lib/poster/demo-config';
 import { renderPosterPdf } from '@/lib/print/pdf';
 import { NotPaidError, PrintFlowError, confirmDraftOrder, createDraftOrder, generatePrintFile, refreshPrintStatus, simulatePrinterStatus, handlePrinterWebhook } from '@/lib/print/service';
 import { createGelatoPrint } from '@/lib/integrations/print/live';
+import { GELATO_PRODUCT_UIDS } from '@/lib/integrations/print/products';
 import { buildDraftOrderBody } from '@/lib/integrations/print/gelato-body';
 import { createTestOrder } from './helpers';
 
 const MM = 72 / 25.4;
 
-async function paidOrder(frame: 'geen' | 'zwart' = 'zwart') {
+async function paidOrder(frame: 'geen' | 'zwart' | 'eiken' = 'zwart', paper: 'mat' | 'zijdeglans' = 'mat', format: '30x40' | '50x70' = '30x40') {
   const config = demoPosterConfig('half');
   const data = checkoutSchema.parse({
-    design: { config: { ...config, route: { ...config.route, demo: false } }, product: { format: '30x40', paper: 'mat', frame } },
+    design: { config: { ...config, route: { ...config.route, demo: false } }, product: { format, paper, frame } },
     email: 'print@voorbeeld.test',
-    billing: { name: 'Print Klant', street: 'Drukstraat 3', postalCode: '2000', city: 'Antwerpen', country: 'BE' },
+    billing: { firstName: 'Print', lastName: 'Klant', street: 'Drukstraat', houseNumber: '3', addition: '', postalCode: '2000', city: 'Antwerpen', country: 'BE' },
     isGift: false,
     acceptTerms: true,
   });
@@ -116,10 +117,22 @@ describe('Gelato dry-run', () => {
       shippingAddress: { firstName: 'Print', lastName: 'Klant', addressLine1: 'Drukstraat 3', city: 'Antwerpen', postCode: '2000', country: 'BE', email: 'print@voorbeeld.test' },
     });
     expect(req.body.items).toHaveLength(1);
-    expect(req.body.items[0]!.productUid).toBe('TODO:30x40-mat-zwart');
+    expect(req.body.items[0]!.productUid).toBe(GELATO_PRODUCT_UIDS['30x40-mat-zwart']);
     expect(req.body.items[0]!.files[0]!.url).toMatch(/\/api\/bestanden\/bestellingen\/.+\.pdf\?exp=\d+&sig=/);
     expect(JSON.stringify(jobs)).not.toMatch(/X-API-KEY/i);
     expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('prijsopdracht 14 december: lijst + zijdeglans wordt aanvaard, kost evenveel als mat en gaat naar het juiste Gelato-product', async () => {
+    const order = await paidOrder('eiken', 'zijdeglans', '50x70');
+    expect(order.totalCents).toBe(14900); // same as 50 × 70 mat framed
+    await runAfterPaid(order.id);
+    expect(await statusOf(order.id)).toBe('bij_drukker_concept');
+    const draft = (await jobsOf(order.id)).find((j) => j.action === 'draft')!;
+    const uid = (draft.request as { body: ReturnType<typeof buildDraftOrderBody> }).body.items[0]!.productUid;
+    // "Premium Semi-Glossy Paper Wooden Framed Poster", Ready-to-hang, eik = Wood (natural-wood).
+    expect(uid).toBe(GELATO_PRODUCT_UIDS['50x70-zijdeglans-eik']);
+    expect(uid).toMatch(/^frame_and_poster_mounted_product_frs_500x700-mm_frc_natural-wood_.*_pt_200-gsm-coated-silk_/);
   });
 
   it('bevestigen kan niet in nepmodus', async () => {
@@ -157,7 +170,7 @@ describe('Gelato live-client', () => {
       orderId: 'x',
       email: 'a@voorbeeld.test',
       phone: null,
-      shippingAddress: { name: 'A B', street: 'Straat 1', postalCode: '1000', city: 'Brussel', country: 'BE' },
+      shippingAddress: { firstName: 'A', lastName: 'B', street: 'Straat', houseNumber: '1', addition: '', postalCode: '1000', city: 'Brussel', country: 'BE' },
       items: [{ itemReferenceId: 'i', productKey: '30x40-mat-geen-lijst', productUid: null, fileUrl: 'https://x/y.pdf', quantity: 1 }],
     });
     expect(r.ok).toBe(false);

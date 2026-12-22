@@ -1,10 +1,16 @@
 import { Body, Container, Head, Hr, Html, Img, Link, Preview, Section, Text } from '@react-email/components';
 import type { ReactNode } from 'react';
+import { emailAssetUrl } from '@/lib/email/assets';
+import { SLOGAN } from '@/lib/site';
 
 /**
  * Shared layout for all Taper mails. Docs: https://react.email/docs/components/html
- * House style: warm off-white, ink blue, yellow accent. Images use the PNG icon (SVG is blocked by many mail apps).
+ * House style: warm off-white, ink blue, yellow accent.
+ * The logo is the full logo (icon and wordmark, as in the site header) as a PNG: many mail apps do not show SVG. It is
+ * loaded from EMAIL_ASSET_URL, never from the preview (phase 19). Made with scripts/mail-logo.ts at twice this size.
  */
+export const MAIL_LOGO = { path: '/logo/taper-logo-mail.png', width: 192, height: 40 } as const;
+
 export const colors = { bg: '#f7f5f0', ink: '#16213a', muted: '#5a6275', yellow: '#ffd400', rule: '#e2ded5' };
 
 export function Layout({
@@ -25,16 +31,19 @@ export function Layout({
       <Body style={{ backgroundColor: colors.bg, color: colors.ink, fontFamily: 'Inter, Helvetica, Arial, sans-serif', margin: 0, padding: '24px 0' }}>
         <Container style={{ maxWidth: 560, backgroundColor: '#ffffff', borderRadius: 14, overflow: 'hidden', border: `1px solid ${colors.rule}` }}>
           <Section style={{ backgroundColor: colors.yellow, padding: '16px 28px' }}>
-            <Img src={`${siteUrl}/logo/taper-icoon-geel-180.png`} width="36" height="36" alt="" style={{ display: 'inline-block', verticalAlign: 'middle', borderRadius: 8 }} />
-            <Text style={{ display: 'inline-block', margin: '0 0 0 12px', verticalAlign: 'middle', fontWeight: 800, letterSpacing: '0.14em', fontSize: 20, fontStyle: 'italic' }}>
-              TAPER
-            </Text>
+            <Img
+              src={emailAssetUrl(MAIL_LOGO.path)}
+              width={String(MAIL_LOGO.width)}
+              height={String(MAIL_LOGO.height)}
+              alt="Taper"
+              style={{ display: 'block', border: 0, color: colors.ink, fontWeight: 800, fontSize: 20 }}
+            />
           </Section>
           <Section style={{ padding: '28px' }}>{children}</Section>
           <Hr style={{ borderColor: colors.rule, margin: 0 }} />
           <Section style={{ padding: '18px 28px' }}>
             <Text style={{ fontSize: 13, color: colors.muted, margin: 0 }}>
-              Taper · Rust is ook training. ·{' '}
+              Taper · {SLOGAN} ·{' '}
               <Link href={siteUrl} style={{ color: colors.muted }}>
                 {siteUrl.replace(/^https?:\/\//, '')}
               </Link>

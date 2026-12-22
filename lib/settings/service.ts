@@ -2,7 +2,7 @@ import { desc, eq } from 'drizzle-orm';
 import { assertWinkel } from '@/lib/site-mode';
 import { getDb } from '@/db/client';
 import { settings, settingsEvents, type SettingsEvent } from '@/db/schema';
-import { SETTING_DEFAULTS, SETTING_SCHEMAS, orderStopMessage, type SettingKey, type SiteSettings } from './schema';
+import { SETTING_SCHEMAS, defaultSettings, orderStopMessage, type SettingKey, type SiteSettings } from './schema';
 
 /**
  * Reading and writing the admin settings (phase 9). This module is framework-free so it can be unit tested;
@@ -13,7 +13,7 @@ import { SETTING_DEFAULTS, SETTING_SCHEMAS, orderStopMessage, type SettingKey, t
 export async function readSettings(): Promise<SiteSettings> {
   const db = await getDb();
   const rows = await db.select().from(settings);
-  const out: SiteSettings = { bestelstop: { ...SETTING_DEFAULTS.bestelstop }, melding: { ...SETTING_DEFAULTS.melding } };
+  const out = defaultSettings();
   for (const r of rows) {
     if (r.key === 'bestelstop') {
       const p = SETTING_SCHEMAS.bestelstop.safeParse(r.value);
@@ -21,6 +21,9 @@ export async function readSettings(): Promise<SiteSettings> {
     } else if (r.key === 'melding') {
       const p = SETTING_SCHEMAS.melding.safeParse(r.value);
       if (p.success) out.melding = p.data;
+    } else if (r.key === 'cadeaubon') {
+      const p = SETTING_SCHEMAS.cadeaubon.safeParse(r.value);
+      if (p.success) out.cadeaubon = p.data;
     }
   }
   return out;

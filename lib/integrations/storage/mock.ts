@@ -17,6 +17,8 @@ function safePath(key: string): string {
 export const mockStorageProvider: StorageProvider = {
   mode: 'mock',
   async put(key, data) {
+    // Vercel has no writable disk: print files must go to Supabase Storage there (phase 12).
+    if (env().platform.vercel) throw new Error('Geen opslag: zet Supabase Storage in (NEXT_PUBLIC_SUPABASE_URL en SUPABASE_SERVICE_ROLE_KEY).');
     const p = safePath(key);
     await fs.mkdir(path.dirname(p), { recursive: true });
     await fs.writeFile(p, data);

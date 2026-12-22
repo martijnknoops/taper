@@ -1,4 +1,4 @@
-import { RouteError, type ParsedFile, type RawPoint } from './types';
+import { RouteError, type FileSport, type ParsedFile, type RawPoint } from './types';
 
 /**
  * Minimal GPX reader without DOM: works the same in the browser and in tests.
@@ -28,9 +28,14 @@ export function parseGpx(text: string): ParsedFile {
   const points = trk.length ? trk : rte;
   const nameMatch = text.match(/<(?:\w+:)?trk\b[\s\S]*?<(?:\w+:)?name>\s*(?:<!\[CDATA\[)?([\s\S]*?)(?:\]\]>)?\s*<\/(?:\w+:)?name>/);
   const typeMatch = text.match(/<(?:\w+:)?type>\s*([^<]+?)\s*<\/(?:\w+:)?type>/);
-  const type = (typeMatch?.[1] ?? '').toLowerCase();
-  const sport = /run|loop|hardlo/.test(type) ? 'run' : /bik|cycl|ride|fiets/.test(type) ? 'ride' : /swim|zwem/.test(type) ? 'swim' : null;
-  return { points, name: decodeEntities(nameMatch?.[1]?.trim() ?? ''), sport };
+  return { points, name: decodeEntities(nameMatch?.[1]?.trim() ?? ''), sport: gpxSport(typeMatch?.[1] ?? '') };
+}
+
+/** Free text in GPX ("running", "hiking", "Wandelen"). Walking first: "wandelloop" is a walk. null = not recognised. */
+export function gpxSport(raw: string): FileSport | null {
+  const type = raw.toLowerCase();
+  if (/walk|hik(e|ing)|wandel/.test(type)) return 'walk';
+  return /run|loop|hardlo/.test(type) ? 'run' : /bik|cycl|ride|fiets/.test(type) ? 'ride' : /swim|zwem/.test(type) ? 'swim' : null;
 }
 
 function decodeEntities(s: string): string {

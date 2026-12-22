@@ -23,7 +23,7 @@ test('GPX: juiste afstand en tijd op de poster, bestand verlaat de browser niet'
 
   // Ask for a story too: that request may only contain computed facts.
   await page.getByRole('button', { name: 'Stel een verhaal voor' }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'cijfers' })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'standaardverhaal' })).toBeVisible();
   await expect(page.getByLabel('Verhaal op de poster', { exact: true })).toHaveValue(/10,0 km in 50:00/);
 
   const raw = fs.readFileSync(GPX, 'utf8');
@@ -37,7 +37,7 @@ test('GPX: juiste afstand en tijd op de poster, bestand verlaat de browser niet'
   }
   const story = withBody.find((r) => r.url.endsWith('/api/verhaal'));
   expect(story).toBeTruthy();
-  expect(Object.keys(JSON.parse(story!.body!.toString('utf8'))).sort()).toEqual(['facts', 'note', 'place', 'tone']);
+  expect(Object.keys(JSON.parse(story!.body!.toString('utf8'))).sort()).toEqual(['facts', 'note', 'place', 'sport', 'tone']);
 });
 
 test('FIT: zelfde afstand en tijd als GPX, en geen ruwe bytes in een aanvraag', async ({ page }) => {
@@ -62,15 +62,22 @@ test('foutmeldingen bij een verkeerd of te kort bestand', async ({ page }) => {
 
 test('opties: stijl, toon, formaat en lijst veranderen poster en prijs', async ({ page }) => {
   await page.goto('/maak');
-  await expect(page.getByTestId('prijs')).toHaveText('€ 39');
-  await page.getByRole('group', { name: 'Lijst' }).getByRole('button', { name: 'Eiken' }).click();
+  await expect(page.getByTestId('prijs')).toHaveText('€ 45');
+  await expect(page.getByText('incl. btw, verzending inbegrepen naar België en Nederland')).toBeVisible();
+  // The digital version has no price: hidden, not "volgt" (price brief 14 December 2026).
+  await expect(page.getByRole('group', { name: 'Formaat' }).getByRole('button', { name: /Digitaal/ })).toHaveCount(0);
+  await expect(page.getByTestId('lijst-meerprijs')).toHaveText('Een lijst kost + € 44 bij 30 × 40 cm.');
+  await page.getByRole('group', { name: 'Lijst' }).getByRole('button', { name: 'Naturel hout' }).click();
   await expect(page.getByTestId('prijs')).toHaveText('€ 89');
   await page.getByRole('group', { name: 'Formaat' }).getByRole('button', { name: '50 × 70 cm' }).click();
-  await expect(page.getByTestId('prijs')).toHaveText('€ 119');
-  await page.getByRole('group', { name: 'Papier' }).getByRole('button', { name: /Zijdeglans/ }).click();
-  await expect(page.getByTestId('prijs')).toHaveText('€ 124');
+  await expect(page.getByTestId('prijs')).toHaveText('€ 149');
+  await expect(page.getByTestId('lijst-meerprijs')).toHaveText('Een lijst kost + € 94 bij 50 × 70 cm. Groot formaat, klaar om op te hangen.');
+  // Zijdeglans costs the same as mat: no "+ € 5" anywhere.
+  await expect(page.getByRole('group', { name: 'Papier' }).getByRole('button', { name: 'Zijdeglans', exact: true })).toBeVisible();
+  await page.getByRole('group', { name: 'Papier' }).getByRole('button', { name: 'Zijdeglans', exact: true }).click();
+  await expect(page.getByTestId('prijs')).toHaveText('€ 149');
 
-  await page.getByRole('group', { name: 'Stijl' }).getByRole('button', { name: 'Nachtrit' }).click();
+  await page.getByRole('group', { name: 'Stijl' }).getByRole('button', { name: 'Nachtblauw' }).click();
   await expect(page.getByTestId('poster-preview').locator('svg rect').first()).toHaveAttribute('fill', '#111a2e');
 
   await page.getByRole('group', { name: 'Toon' }).getByRole('button', { name: 'Kort' }).click();

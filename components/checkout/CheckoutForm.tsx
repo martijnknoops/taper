@@ -3,16 +3,23 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState, useTransition } from 'react';
 import { Poster } from '@/components/poster/Poster';
-import { loadDesign, type StoredDesign } from '@/components/editor/design-storage';
-import { createOrderAction } from '@/app/actions/checkout';
+import { loadDesign, loadDiscountCode, saveDiscountCode, type StoredDesign } from '@/components/editor/design-storage';
+import { checkCodeAction, createOrderAction, type AppliedCode } from '@/app/actions/checkout';
+import { applyDiscount, productProblem } from '@/lib/discount';
+import { applyGiftCard, formatDay, looksLikeGiftCode } from '@/lib/gift-card';
 import { STYLE_INFO } from '@/lib/poster/render';
-import { FORMATS, FRAMES, PAPERS, PRICES, formatEuro, priceBreakdown, unitPriceOrNull, type Country } from '@/lib/pricing';
+import { GIFT_NOTE_AVAILABLE } from '@/lib/gift-note';
+import { FORMATS, PAPERS, formatEuro, priceBreakdown, unitPriceOrNull, type Country } from '@/lib/pricing';
+import { FRAME_LABELS } from '@/lib/frame-labels';
+import { deliveryText, type DeliveryEstimate } from '@/lib/delivery';
+import { isPostalCode } from '@/lib/postal-code';
+import { orientationOf } from '@/lib/poster/types';
 import { designSummary, productFor } from '@/lib/poster/product';
 import { pushEvent } from '@/lib/tracking/client';
 import { addPaymentInfoEvent, addShippingInfoEvent, beginCheckoutEvent } from '@/lib/tracking/datalayer';
 
-type Addr = { name: string; street: string; postalCode: string; city: string; country: Country };
-const emptyAddr: Addr = { name: '', street: '', postalCode: '', city: '', country: 'BE' };
+type Addr = { firstName: string; lastName: string; street: string; houseNumber: string; addition: string; postalCode: string; city: string; country: Country };
+const emptyAddr: Addr = { firstName: '', lastName: '', street: '', houseNumber: '', addition: '', postalCode: '', city: '', country: 'BE' };
 
 export function CheckoutForm() {
   const [design, setDesign] = useState<StoredDesign | null | undefined>(undefined);
@@ -31,6 +38,34 @@ export function CheckoutForm() {
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => setDesign(loadDesign()), []);
 
+  // Discount code (phase 16) or gift card (phase 18), one per order: what is typed, and what the server accepted.
+  const [code, setCode] = useState('');
+  const [applied, setApplied] = useState<AppliedCode | null>(null);
+  const [codeError, setCodeError] = useState<string | null>(null);
+  const [checkingCode, startCode] = useTransition();
+  const frame = design?.product.frame;
+  const applyCode = async (text: string, withFrame: string): Promise<boolean> => {
+    const res = await checkCodeAction(text, withFrame);
+    setApplied(res.ok ? res.applied : null);
+    saveDiscountCode(res.ok ? res.applied.code : null);
+    setCodeError(res.ok ? null : res.message);
+    return res.ok;
+  };
+  const dropCode = (reason: string | null) => {
+    setApplied(null);
+    saveDiscountCode(null);
+    setCodeError(reason);
+  };
+  // Back from the editor: the code still counts, unless the poster got a frame in the meantime (a gift card always counts).
+  useEffect(() => {
+    const stored = loadDiscountCode();
+    if (!stored || !frame) return;
+    startCode(async () => {
+      if (!looksLikeGiftCode(stored) && productProblem({ frame })) dropCode('Je kortingscode is vervallen: ze geldt alleen voor een poster zonder lijst.');
+      else await applyCode(stored, frame);
+    });
+  }, [frame]);
+
   // dataLayer (only product and price; never the details typed in this form).
   const tracked = useRef({ checkout: false, shipping: false });
   // Collection and "several routes" come from the design itself. A poster without a price yet cannot be ordered.
@@ -42,12 +77,28 @@ export function CheckoutForm() {
     tracked.current.checkout = true;
     pushEvent(beginCheckoutEvent(orderable.product, unitCents));
   }, [orderable, unitCents]);
-  const detailsFilled = !!(email.trim() && billing.name.trim() && billing.street.trim() && billing.postalCode.trim() && billing.city.trim());
+  const detailsFilled = !!(email.trim() && billing.firstName.trim() && billing.lastName.trim() && billing.street.trim() && billing.houseNumber.trim() && billing.postalCode.trim() && billing.city.trim());
   useEffect(() => {
     if (!orderable || !detailsFilled || tracked.current.shipping) return;
     tracked.current.shipping = true;
     pushEvent(addShippingInfoEvent(orderable.product, unitCents));
   }, [orderable, detailsFilled, unitCents]);
+
+  // Expected delivery for the address the poster goes to, as soon as country and postal code are known.
+  const to = isGift ? shipping : billing;
+  const delivery = useDelivery(
+    orderable && isPostalCode(to.country, to.postalCode)
+      ? JSON.stringify({
+          format: orderable.product.format,
+          paper: orderable.product.paper,
+          frame: orderable.product.frame,
+          orientation: orientationOf(orderable.config),
+          country: to.country,
+          postalCode: to.postalCode.trim(),
+          city: to.city.trim(),
+        })
+      : null,
+  );
 
   if (design === undefined) return <div className="band"><div className="wrap">Even laden…</div></div>;
   if (design === null || design.config.route.demo || !orderable)
@@ -64,46 +115,81 @@ export function CheckoutForm() {
     );
 
   const country = isGift ? shipping.country : billing.country;
-  const price = priceBreakdown(choice!, country);
+  const fullPrice = priceBreakdown(choice!, country);
+  // Only for showing: the server calculates the discount again.
+  const giftCard = applied?.kind === 'cadeaubon' ? applied : null;
+  const price = { ...fullPrice, discountCents: 0, giftCardCents: 0, ...(giftCard ? applyGiftCard(fullPrice, giftCard.balanceCents) : applied ? applyDiscount(fullPrice) : {}) };
+  const appliedCode = applied?.code ?? null;
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     setMessage(null);
     start(async () => {
-      const res = await createOrderAction({ design, email, phone, billing, isGift, shipping: isGift ? shipping : undefined, giftMessage, giftWrap: false, acceptTerms });
+      // A code that was typed but not applied yet: never go on to pay an amount the customer did not expect.
+      if (!appliedCode && code.trim()) {
+        const ok = await applyCode(code, design.product.frame);
+        setMessage(ok ? 'Je code is toegepast. Kijk het totaal na en klik nog eens op de knop.' : 'Je code werkt niet. Pas ze aan of maak het vak leeg om verder te gaan.');
+        return;
+      }
+      const res = await createOrderAction({ design, email, phone, billing, isGift, shipping: isGift ? shipping : undefined, giftMessage: GIFT_NOTE_AVAILABLE ? giftMessage : '', giftWrap: false, discountCode: appliedCode ?? '', expectedTotalCents: price.totalCents, acceptTerms });
       if (res.ok) {
         const url = res.checkoutUrl;
-        pushEvent(addPaymentInfoEvent(design.product, unitCents), () => window.location.assign(url));
+        saveDiscountCode(null);
+        pushEvent(addPaymentInfoEvent(design.product, Math.max(0, unitCents - price.discountCents)), () => window.location.assign(url));
         return;
       }
       setErrors(res.errors ?? {});
+      if (res.discount) dropCode(res.message);
       setMessage(res.message);
     });
   };
 
-  const addrFields = (prefix: 'billing' | 'shipping', a: Addr, set: (a: Addr) => void, nameLabel: string) => (
-    <>
-      <Field id={`${prefix}.name`} label={nameLabel} value={a.name} onChange={(v) => set({ ...a, name: v })} error={errors[`${prefix}.name`]} autoComplete={prefix === 'billing' ? 'name' : 'off'} />
-      <Field id={`${prefix}.street`} label="Straat en huisnummer" value={a.street} onChange={(v) => set({ ...a, street: v })} error={errors[`${prefix}.street`]} autoComplete={prefix === 'billing' ? 'street-address' : 'off'} />
-      <div className="grid gap-x-3 sm:grid-cols-[10rem_1fr]">
-        <Field id={`${prefix}.postalCode`} label="Postcode" value={a.postalCode} onChange={(v) => set({ ...a, postalCode: v })} error={errors[`${prefix}.postalCode`]} autoComplete={prefix === 'billing' ? 'postal-code' : 'off'} />
-        <Field id={`${prefix}.city`} label="Gemeente" value={a.city} onChange={(v) => set({ ...a, city: v })} error={errors[`${prefix}.city`]} autoComplete={prefix === 'billing' ? 'address-level2' : 'off'} />
-      </div>
-      <div className="fld">
-        <label htmlFor={`${prefix}.country`}>Land</label>
-        <select id={`${prefix}.country`} value={a.country} onChange={(e) => set({ ...a, country: e.target.value as Country })}>
-          <option value="BE">België</option>
-          <option value="NL">Nederland</option>
-        </select>
-      </div>
-    </>
-  );
+  // Autofill only for the customer's own details, not for the person who gets the gift.
+  const addrFields = (prefix: 'billing' | 'shipping', a: Addr, set: (a: Addr) => void) => {
+    const field = (key: Exclude<keyof Addr, 'country'>, label: string, autoComplete: string, extra: { hint?: string; placeholder?: string; maxLength?: number } = {}) => (
+      <Field
+        id={`${prefix}.${key}`}
+        label={label}
+        value={a[key]}
+        onChange={(v) => set({ ...a, [key]: v })}
+        error={errors[`${prefix}.${key}`]}
+        autoComplete={prefix === 'billing' ? autoComplete : 'off'}
+        {...extra}
+      />
+    );
+    return (
+      <>
+        <div className="grid items-start gap-x-3 sm:grid-cols-2">
+          {field('firstName', 'Voornaam', 'given-name', { maxLength: 50 })}
+          {field('lastName', 'Familienaam', 'family-name', { maxLength: 50 })}
+        </div>
+        {field('street', 'Straat', 'address-line1', { maxLength: 100 })}
+        <div className="grid grid-cols-[6rem_minmax(0,1fr)] items-start gap-x-3 sm:grid-cols-[10rem_minmax(0,1fr)]">
+          {field('houseNumber', 'Huisnummer', 'off', { maxLength: 10 })}
+          {field('addition', 'Bus of toevoeging', 'address-line2', { maxLength: 10, hint: 'Niet verplicht.', placeholder: a.country === 'BE' ? 'bus 3' : 'A of 2-hoog' })}
+        </div>
+        <div className="grid items-start gap-x-3 sm:grid-cols-[10rem_1fr]">
+          {field('postalCode', 'Postcode', 'postal-code')}
+          {field('city', 'Gemeente', 'address-level2')}
+        </div>
+        <div className="fld">
+          <label htmlFor={`${prefix}.country`}>Land</label>
+          <select id={`${prefix}.country`} value={a.country} onChange={(e) => set({ ...a, country: e.target.value as Country })}>
+            <option value="BE">België</option>
+            <option value="NL">Nederland</option>
+          </select>
+        </div>
+      </>
+    );
+  };
 
   return (
     <section className="band pt-[clamp(28px,4vw,56px)]">
       <div className="wrap">
         <p className="muted text-sm">
-          <Link href="/maak">← Terug naar je ontwerp</Link>
+          <Link href="/maak" className="inline-flex min-h-11 items-center">
+            ← Terug naar je ontwerp
+          </Link>
         </p>
         <h1 className="text-[clamp(30px,4vw,48px)]">Bestellen</h1>
         <div className="mt-7 grid items-start gap-[clamp(20px,3vw,48px)] lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
@@ -121,7 +207,7 @@ export function CheckoutForm() {
                 <dt className="muted">Formaat</dt>
                 <dd className="m-0 text-right">{FORMATS[design.product.format].label}</dd>
                 <dt className="muted">Lijst</dt>
-                <dd className="m-0 text-right">{FRAMES[design.product.frame].label}</dd>
+                <dd className="m-0 text-right">{FRAME_LABELS[design.product.frame]}</dd>
                 <dt className="muted">Papier</dt>
                 <dd className="m-0 text-right">{PAPERS[design.product.paper].label}</dd>
               </dl>
@@ -136,10 +222,29 @@ export function CheckoutForm() {
                 <span>Verzending naar {country === 'BE' ? 'België' : 'Nederland'}</span>
                 <span>{price.shippingCents ? formatEuro(price.shippingCents) : 'inbegrepen'}</span>
               </div>
+              {applied && (
+                <div className="flex justify-between gap-4 text-[15px] font-semibold" data-testid="korting">
+                  <span>
+                    {giftCard ? 'Cadeaubon' : 'Kortingscode'} {applied.code}
+                  </span>
+                  <span className="whitespace-nowrap tabular-nums">{formatEuro(-(giftCard ? price.giftCardCents : price.discountCents))}</span>
+                </div>
+              )}
               <div className="mt-2 flex justify-between gap-4 font-titel text-xl font-bold">
-                <span>Totaal</span>
+                <span>{giftCard ? 'Nog te betalen' : 'Totaal'}</span>
                 <span data-testid="totaal">{formatEuro(price.totalCents)}</span>
               </div>
+              {giftCard && (
+                <p className="mb-0 mt-2 text-[15px]" data-testid="restsaldo">
+                  Na deze bestelling staat er nog {formatEuro(giftCard.balanceCents - price.giftCardCents)} op je cadeaubon, geldig tot en met{' '}
+                  {formatDay(giftCard.expiresOn)}.
+                </p>
+              )}
+              {delivery && (
+                <p className="mb-0 mt-3 text-[15px] font-semibold" role="status" data-testid="levertijd">
+                  {delivery}
+                </p>
+              )}
               <p className="muted mb-0 mt-1 text-[13px]">Incl. btw. Voorlopige prijzen.</p>
             </div>
           </aside>
@@ -149,28 +254,82 @@ export function CheckoutForm() {
               <h2 className="mb-3.5 text-lg">Je gegevens</h2>
               <Field id="email" label="E-mailadres" type="email" value={email} onChange={setEmail} error={errors.email} autoComplete="email" hint="Hierheen sturen we je bevestiging en de track-en-trace." />
               <Field id="phone" label="Telefoon (optioneel)" type="tel" value={phone} onChange={setPhone} error={errors.phone} autoComplete="tel" hint="Alleen voor de vervoerder, als er iets misloopt met de levering." />
-              {addrFields('billing', billing, setBilling, 'Naam')}
+              {addrFields('billing', billing, setBilling)}
             </div>
 
             <div className="blk">
               <h2 className="mb-2 text-lg">Cadeau</h2>
               <label className="tog">
                 <input type="checkbox" checked={isGift} onChange={(e) => setIsGift(e.target.checked)} />
-                Dit is een cadeau (ander leveradres, boodschap)
+                Dit is een cadeau ({GIFT_NOTE_AVAILABLE ? 'ander leveradres, boodschap' : 'ander leveradres'})
               </label>
               {isGift && (
                 <div className="mt-3 grid gap-1">
                   <p className="muted text-sm">We versturen naar de ontvanger, zonder prijs in het pakket.</p>
-                  {addrFields('shipping', shipping, setShipping, 'Naam van de ontvanger')}
-                  <div className="fld">
-                    <label htmlFor="giftMessage">Boodschap op het kaartje (optioneel)</label>
-                    <textarea id="giftMessage" maxLength={200} value={giftMessage} onChange={(e) => setGiftMessage(e.target.value)} className="min-h-20" />
-                    <small>{giftMessage.length}/200</small>
+                  <h3 className="mb-2 text-base">Naam en adres van de ontvanger</h3>
+                  {addrFields('shipping', shipping, setShipping)}
+                  {GIFT_NOTE_AVAILABLE && (
+                    <div className="fld">
+                      <label htmlFor="giftMessage">Boodschap op het kaartje (optioneel)</label>
+                      <textarea id="giftMessage" maxLength={200} value={giftMessage} onChange={(e) => setGiftMessage(e.target.value)} className="min-h-20" />
+                      <small>{giftMessage.length}/200</small>
+                    </div>
+                  )}
+                  {/* Gift wrap stays hidden until it has a price in lib/pricing.ts and can be ordered (docs/lancering.md). */}
+                </div>
+              )}
+            </div>
+
+            <div className="blk">
+              <h2 className="mb-3.5 text-lg">Kortingscode of cadeaubon</h2>
+              {appliedCode ? (
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <p role="status" className="m-0">
+                    <strong>{appliedCode}</strong> is toegepast.
+                  </p>
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-alt"
+                    onClick={() => {
+                      setCode('');
+                      dropCode(null);
+                    }}
+                  >
+                    Code verwijderen
+                  </button>
+                </div>
+              ) : (
+                <div className="fld m-0">
+                  <label htmlFor="discountCode">Kortingscode of cadeaubon (als je er een hebt)</label>
+                  <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
+                    <input
+                      id="discountCode"
+                      value={code}
+                      maxLength={60}
+                      autoComplete="off"
+                      autoCapitalize="characters"
+                      spellCheck={false}
+                      aria-invalid={!!codeError || undefined}
+                      aria-describedby={codeError ? 'discountCode-err' : undefined}
+                      onChange={(e) => {
+                        setCode(e.target.value);
+                        setCodeError(null);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key !== 'Enter') return;
+                        e.preventDefault(); // apply the code, do not order
+                        if (code.trim()) startCode(async () => void (await applyCode(code, design.product.frame)));
+                      }}
+                    />
+                    <button type="button" className="btn btn-sm btn-alt" disabled={checkingCode || !code.trim()} onClick={() => startCode(async () => void (await applyCode(code, design.product.frame)))}>
+                      Toepassen
+                    </button>
                   </div>
-                  <label className="tog opacity-60">
-                    <input type="checkbox" disabled checked={false} readOnly />
-                    Cadeauverpakking ({PRICES.giftWrap === null ? 'prijs volgt, nog niet beschikbaar' : formatEuro(PRICES.giftWrap)})
-                  </label>
+                  {codeError && (
+                    <small id="discountCode-err" role="alert" className="err">
+                      {codeError}
+                    </small>
+                  )}
                 </div>
               )}
             </div>
@@ -192,16 +351,48 @@ export function CheckoutForm() {
                   {message}
                 </p>
               )}
-              <button className="btn mt-2 w-full" type="submit" disabled={pending}>
-                {pending ? 'Even geduld…' : `Betalen (${formatEuro(price.totalCents)})`}
+              <button className="btn mt-2 w-full" type="submit" disabled={pending || checkingCode}>
+                {pending ? 'Even geduld…' : price.totalCents === 0 ? 'Bestellen met je cadeaubon' : `Betalen (${formatEuro(price.totalCents)})`}
               </button>
-              <p className="muted mt-2 text-center text-[13px]">Je kiest je betaalmethode op de volgende pagina (Mollie).</p>
+              <p className="muted mt-2 text-center text-[13px]">{price.totalCents === 0 ? 'Je cadeaubon dekt het hele bedrag. Je hoeft niets meer te betalen.' : 'Je kiest je betaalmethode op de volgende pagina (Mollie).'}</p>
             </div>
           </form>
         </div>
       </div>
     </section>
   );
+}
+
+type Period = Pick<DeliveryEstimate, 'from' | 'to'>;
+
+/**
+ * The delivery line in the overview: the expected period, the general wording when the quote fails, or null (nothing).
+ * Ordering never waits for this.
+ */
+function useDelivery(query: string | null): string | null {
+  const [answer, setAnswer] = useState<{ query: string; estimate: Period | null } | null>(null);
+  useEffect(() => {
+    if (!query) return;
+    const abort = new AbortController();
+    // Wait until typing stops.
+    const timer = setTimeout(async () => {
+      let estimate: Period | null = null;
+      try {
+        const res = await fetch('/api/levertijd', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: query, signal: abort.signal });
+        estimate = ((await res.json()) as { estimate?: Period | null }).estimate ?? null;
+      } catch {
+        /* no estimate: the general wording, or nothing */
+      }
+      if (!abort.signal.aborted) setAnswer({ query, estimate });
+    }, 500);
+    return () => {
+      clearTimeout(timer);
+      abort.abort();
+    };
+  }, [query]);
+  if (!query) return deliveryText(null);
+  if (answer?.query !== query) return 'Verwachte levering: even opzoeken…';
+  return deliveryText(answer.estimate);
 }
 
 function Field({
@@ -213,6 +404,8 @@ function Field({
   type = 'text',
   autoComplete,
   hint,
+  placeholder,
+  maxLength,
 }: {
   id: string;
   label: string;
@@ -222,11 +415,13 @@ function Field({
   type?: string;
   autoComplete?: string;
   hint?: string;
+  placeholder?: string;
+  maxLength?: number;
 }) {
   return (
     <div className="fld">
       <label htmlFor={id}>{label}</label>
-      <input id={id} type={type} value={value} autoComplete={autoComplete} onChange={(e) => onChange(e.target.value)} aria-invalid={!!error || undefined} aria-describedby={error ? `${id}-err` : undefined} />
+      <input id={id} type={type} value={value} autoComplete={autoComplete} placeholder={placeholder} maxLength={maxLength} onChange={(e) => onChange(e.target.value)} aria-invalid={!!error || undefined} aria-describedby={error ? `${id}-err` : undefined} />
       {error ? (
         <small id={`${id}-err`} className="err">
           {error}

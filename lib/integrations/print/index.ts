@@ -3,7 +3,7 @@ import type { PrintProvider } from './types';
 import { createGelatoPrint } from './live';
 import { mockPrintProvider } from './mock';
 
-export type { PrintProvider, PrintOrderInput, PrintCall, PrintItem } from './types';
+export type { PrintProvider, PrintOrderInput, PrintCall, PrintItem, QuoteInput } from './types';
 
 /** Printumo is not built (STAPPENPLAN fase 6); a second partner implements the same PrintProvider. */
 export function printProvider(): PrintProvider {

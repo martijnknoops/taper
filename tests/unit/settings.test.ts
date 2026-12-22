@@ -18,7 +18,7 @@ function checkoutData() {
     design: { config: { ...config, route: { ...config.route, demo: false } }, product: { format: '30x40', paper: 'mat', frame: 'geen' } },
     email: 'koper@voorbeeld.test',
     phone: '',
-    billing: { name: 'Test Koper', street: 'Voorbeeldstraat 5', postalCode: '9000', city: 'Gent', country: 'BE' },
+    billing: { firstName: 'Test', lastName: 'Koper', street: 'Voorbeeldstraat', houseNumber: '5', addition: '', postalCode: '9000', city: 'Gent', country: 'BE' },
     isGift: false,
     acceptTerms: true,
   });
