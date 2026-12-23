@@ -35,8 +35,9 @@ type Json = Record<string, unknown>;
 const isObject = (v: unknown): v is Json => typeof v === 'object' && v !== null && !Array.isArray(v);
 
 /**
- * ASSUMPTION: which field holds our order is not in the summary we have, so the likely ones are tried, at the top level
- * and one level down (e.g. `data`). Check with the first real webhook (docs/lancering.md).
+ * ASSUMPTION: which field holds our order is not in the summary we have. The names are those of the API answers
+ * (`data.order_id` = the order, `data.id` = the order or the image order), at the top level and one level down.
+ * The order id goes first. Check with the first real webhook (docs/lancering.md).
  */
 function orderIds(body: string): string[] {
   let json: unknown;
@@ -46,6 +47,7 @@ function orderIds(body: string): string[] {
     return [];
   }
   if (!isObject(json)) return [];
-  const found = [json, ...Object.values(json).filter(isObject)].flatMap((o) => [o.api_image_order_id, o.id]);
-  return [...new Set(found.filter((v) => typeof v === 'string' || typeof v === 'number').map(String))];
+  const found = [json, ...Object.values(json).filter(isObject)];
+  const ids = [...found.map((o) => o.order_id), ...found.map((o) => o.id)];
+  return [...new Set(ids.filter((v) => typeof v === 'string' || typeof v === 'number').map(String))];
 }

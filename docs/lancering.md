@@ -291,6 +291,8 @@ Alleen een test. De live winkel blijft op Gelato tot je de stappen in "Overstap 
    naar Printumo gestuurd. Kijk de PNG na, typ het bestelnummer en klik op "Bevestigen en naar Printumo sturen".
 6. Het order-id begint met `sandbox-`. Klik op "Status ophalen bij drukker" en kijk bij "Aanroepen" of het antwoord een echte status
    bevat (het adres en de veldnaam daarvan zijn een aanname, zie `docs/beslissingen.md`).
+7. Staat een bestelling op "Drukker onzeker" omdat het order-id ontbrak (zoals TP-2026-00021)? Klik op "Status ophalen bij drukker": Taper
+   zoekt het order-id op en zet de status goed. Bevestig ze niet opnieuw.
 
 ## Overstap naar Printumo
 

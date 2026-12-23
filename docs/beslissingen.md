@@ -1288,3 +1288,13 @@ op 6 zetten; dan breekt het inloggen als die instelling ooit verandert.
 toegelaten tekens komt uit de lettertypes zelf (`lib/poster/metrics.json`, regels in `lib/poster/text.ts`), zodat een nieuw lettertype ze vanzelf
 aanpast. Wat ontbreekt (★, Cyrillisch, Chinees …) valt weg met de melding "Sommige tekens kunnen niet op de poster en zijn weggelaten."
 Alternatief: een extra lettertype met emoji; dat past niet bij de stijl en is in PDF en PNG niet gelijk te krijgen.
+
+**2026-12-23: Printumo geeft twee nummers; het order-id staat in `data.order_id`.**
+Gezien in het echte antwoord op TP-2026-00021: `data.order_id` is de order (dat bewaren we), `data.id` is het nummer van de aanvraag, voor
+`GET /api_image_orders/{id}`. De eerdere veldnaam `api_image_order_id` bestond niet. Geen migratie: het nummer van de aanvraag wordt uit het
+bewaarde antwoord in `print_jobs` gelezen.
+
+**2026-12-23: Eén soort "drukker onzeker" lost zichzelf op.**
+Heeft Printumo de order aanvaard maar ontbreekt het order-id, dan zoekt "Status ophalen" (en de webhook en de dagelijkse taak) het op en gaat
+de bestelling naar "In productie" of verder. Dat leest alleen, er wordt nooit opnieuw besteld, en alleen de laatste poging telt. Alle andere
+gevallen, zoals een time-out, blijven mensenwerk. Alternatief: ook dit met de hand oplossen; dan ontbreekt het order-id om op te volgen.

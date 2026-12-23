@@ -1,11 +1,12 @@
-import { and, asc, desc, eq, exists, inArray, isNotNull, lt } from 'drizzle-orm';
+import { and, asc, desc, eq, exists, inArray, isNotNull, lt, or, sql } from 'drizzle-orm';
 import { assertWinkel } from '@/lib/site-mode';
 import { getDb } from '@/db/client';
-import { orderItems, orders, payments, printJobs, type Order } from '@/db/schema';
+import { orderItems, orders, payments, printJobs, type Order, type PrintJob } from '@/db/schema';
 import { env } from '@/lib/env';
 import { heldByOrder } from '@/lib/gift-cards/ledger';
 import { asPartner, mapPrinterStatus, PARTNER_NAMES, PRINT_FILE_TYPE, printProvider, printProviderFor, printumoBlocked, shipmentMethods, type PrintCall, type PrintOrderInput, type PrintProvider } from '@/lib/integrations/print';
 import type { PrintPartner } from '@/lib/env';
+import { imageOrderIdOf } from '@/lib/integrations/print/printumo';
 import { printumoRefusal } from '@/lib/integrations/print/printumo-body';
 import { mapGelatoStatus } from '@/lib/integrations/print/gelato-body';
 import { productKey, productUid } from '@/lib/integrations/print/products';
@@ -282,8 +283,57 @@ async function latestDraft(orderId: string) {
     .where(and(eq(printJobs.orderId, orderId), inArray(printJobs.action, ['draft', 'confirm']), isNotNull(printJobs.externalId)))
     .orderBy(desc(printJobs.createdAt))
     .limit(1);
-  return job ? { externalId: job.externalId!, mode: job.mode, provider: printProviderFor(asPartner(job.partner)) } : null;
+  return job ? { externalId: job.externalId!, imageOrderId: job.partner === 'printumo' ? imageOrderIdOf(job.response) : null, mode: job.mode, provider: printProviderFor(asPartner(job.partner)) } : null;
 }
+
+/** imageOrderIdOf() in SQL. */
+const imageOrderIdSql = sql<string | null>`${printJobs.response}->'body'->'data'->>'id'`;
+
+/** Printumo accepted the order, but we do not know its order id (yet). */
+export function isLostOrder(job: Pick<PrintJob, 'partner' | 'action' | 'status' | 'externalId' | 'response'>): boolean {
+  return job.partner === 'printumo' && job.action === 'confirm' && job.status === 'fout: onzeker' && !job.externalId && !!imageOrderIdOf(job.response);
+}
+
+/** Only the LAST attempt counts: after a newer one, an earlier answer says nothing about the order anymore. */
+async function lostOrder(order: Order): Promise<PrintJob | null> {
+  if (!['drukker_onzeker', 'in_productie', 'verzonden'].includes(order.status)) return null;
+  const db = await getDb();
+  const [job] = await db
+    .select()
+    .from(printJobs)
+    .where(and(eq(printJobs.orderId, order.id), inArray(printJobs.action, ['draft', 'confirm'])))
+    .orderBy(desc(printJobs.createdAt))
+    .limit(1);
+  return job && isLostOrder(job) ? job : null;
+}
+
+/**
+ * Finds the order id of a lost order with its image order id, and puts the order in production. Only reads at Printumo,
+ * never a second order. The one case where "drukker onzeker" solves itself: Printumo's own answer says what happened.
+ */
+async function recoverOrder(order: Order, lost: PrintJob, actorLabel: string): Promise<{ ok: boolean; message: string }> {
+  const provider = printProviderFor('printumo');
+  if (lost.mode !== 'mock' && provider.mode === 'mock') return { ok: false, message: notConnected('printumo') };
+  if (!provider.findOrder) return { ok: false, message: 'Er is nog geen order bij de drukker.' };
+  const found = await provider.findOrder(imageOrderIdOf(lost.response)!);
+  const job = await logCall(provider, order.id, 'status', found);
+  if (!found.ok || !found.externalId) {
+    await logEvent(await getDb(), { orderId: order.id, type: 'drukker', actor: actorLabel, reason: `Order-id zoeken mislukt: ${found.error}`, data: { jobId: job.id } });
+    return { ok: false, message: `Order-id zoeken mislukt: ${found.error}` };
+  }
+  const { externalId } = found;
+  // First the status, then the id: after a crash in between, the next time does both again.
+  await transition(order.id, 'in_productie', 'print', {
+    actorLabel,
+    reason: `Order ${externalId} teruggevonden bij Printumo`,
+    data: { externalId, jobId: lost.id },
+    expectFrom: ['drukker_onzeker'],
+  });
+  await (await getDb()).update(printJobs).set({ externalId, status: 'aanvaard', error: null }).where(eq(printJobs.id, lost.id));
+  return { ok: true, message: `Order ${externalId} teruggevonden bij Printumo.` };
+}
+
+const notConnected = (partner: PrintPartner) => `Deze order staat bij ${PARTNER_NAMES[partner]}, maar die koppeling is nu niet actief. Kijk bij Beheer → Systeem.`;
 
 /**
  * Only via the admin button. Gelato: turns the draft into a real (paid) order, only with PRINT_MODE=live.
@@ -315,14 +365,22 @@ export async function confirmDraftOrder(orderId: string, actorLabel: string): Pr
 export async function refreshPrintStatus(orderId: string, actorLabel: string): Promise<{ ok: boolean; message: string }> {
   const { order } = await load(orderId);
   await assertPrintable(order);
+  const lost = await lostOrder(order);
+  if (lost) {
+    const found = await recoverOrder(order, lost, actorLabel);
+    if (!found.ok) return found;
+    // Now it is an ordinary order. The order is found, whatever this second question gives.
+    const status = await refreshPrintStatus(orderId, actorLabel);
+    return { ok: true, message: `${found.message} ${status.message}` };
+  }
   // An id from before the order was put back belongs to an earlier attempt.
   const draft = order.status === 'wacht_op_bevestiging' ? null : await latestDraft(orderId);
   if (!draft) return { ok: false, message: 'Er is nog geen order bij de drukker.' };
   const { provider, externalId } = draft;
   // A really sent order may not get an invented status because the key or PRINT_MODE is gone.
   if (draft.mode !== 'mock' && provider.mode === 'mock')
-    return { ok: false, message: `Deze order staat bij ${PARTNER_NAMES[provider.partner]}, maar die koppeling is nu niet actief. Kijk bij Beheer → Systeem.` };
-  const call = await provider.getStatus(externalId);
+    return { ok: false, message: notConnected(provider.partner) };
+  const call = await provider.getStatus(externalId, draft.imageOrderId);
   const job = await logCall(provider, orderId, 'status', call);
   if (!call.ok) {
     await logEvent(await getDb(), { orderId, type: 'drukker', actor: actorLabel, reason: `Status ophalen mislukt: ${call.error}`, data: { jobId: job.id } });
@@ -355,12 +413,16 @@ async function applyPrinterStatus(order: Order, target: OrderStatus | null, trac
   return { ok: true, message: `Status bij de drukker: ${raw}.` };
 }
 
-/** Webhook of a printer: we only use it as a trigger and always fetch the real status ourselves. */
+/** Webhook of a printer (for Printumo also with the image order id): we only use it as a trigger and always fetch the real status ourselves. */
 export async function handlePrinterWebhook(externalId: string, partner: PrintPartner = 'gelato'): Promise<'onbekend' | 'verwerkt'> {
   assertWinkel();
   if (!/^[A-Za-z0-9_-]{1,100}$/.test(externalId)) return 'onbekend';
   const db = await getDb();
-  const [job] = await db.select().from(printJobs).where(and(eq(printJobs.externalId, externalId), eq(printJobs.partner, partner))).limit(1);
+  const [job] = await db
+    .select()
+    .from(printJobs)
+    .where(and(eq(printJobs.partner, partner), partner === 'printumo' ? or(eq(printJobs.externalId, externalId), and(eq(printJobs.action, 'confirm'), eq(imageOrderIdSql, externalId))) : eq(printJobs.externalId, externalId)))
+    .limit(1);
   if (!job) return 'onbekend';
   await refreshPrintStatus(job.orderId, `${partner}-webhook`);
   return 'verwerkt';
@@ -389,7 +451,7 @@ export async function checkPrintumoOrders(actorLabel: string): Promise<{ checked
           db
             .select({ id: printJobs.id })
             .from(printJobs)
-            .where(and(eq(printJobs.orderId, orders.id), eq(printJobs.partner, 'printumo'), isNotNull(printJobs.externalId))),
+            .where(and(eq(printJobs.orderId, orders.id), eq(printJobs.partner, 'printumo'), or(isNotNull(printJobs.externalId), and(eq(printJobs.action, 'confirm'), isNotNull(imageOrderIdSql))))),
         ),
       ),
     )
@@ -402,7 +464,8 @@ export async function checkPrintumoOrders(actorLabel: string): Promise<{ checked
     }
     try {
       // Put back and sent to Gelato afterwards: then it is no longer an order at Printumo.
-      if ((await latestDraft(o.id))?.provider.partner !== 'printumo') continue;
+      const order = (await load(o.id)).order;
+      if (!(await lostOrder(order)) && (await latestDraft(o.id))?.provider.partner !== 'printumo') continue;
       if ((await refreshPrintStatus(o.id, actorLabel)).ok) result.checked++;
       else result.failed++;
     } catch (e) {

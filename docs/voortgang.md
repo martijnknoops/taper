@@ -734,3 +734,20 @@ Opdracht `docs/opdrachten/login-code-2026-12-23.md`, branch `printumo/2026-12-22
 **Getest**
 - `npm test`: 584 groen, met o.a. "De Warmste Week 🔥 loop in Oudsbergen". Typecheck en lint schoon.
 - Browsertests, volledige reeks: 368 groen, 35 overgeslagen (zoals voordien). Een PNG met lastige tekens ook met het oog nagekeken.
+
+## Printumo: order-id goed gelezen, onzekere bestellingen herstellen – klaar (23 december 2026)
+
+**Klaar**
+- Het order-id komt uit `data.order_id`, zoals in het echte antwoord op TP-2026-00021. Status en webhook gebruiken dezelfde velden.
+- "Status ophalen bij drukker" vindt bij een onzekere bestelling het order-id terug via het nummer van de aanvraag en zet de status goed,
+  zonder nieuwe order. De webhook en de dagelijkse taak doen dat ook.
+
+**Getest**
+- `npm test`: 593 groen, met antwoorden in de echte vorm. Typecheck en lint schoon.
+- Browsertests rond drukker, beheer en etalage: 48 groen. De volledige reeks is niet opnieuw gedraaid.
+
+**Niet getest**
+- De echte API. Het adres `GET /orders/{order_id}` en de inhoud van de webhook blijven een aanname.
+
+**Open (Martijn)**
+- Na de deploy op TP-2026-00021 op "Status ophalen bij drukker" klikken en kijken wat er bij "Aanroepen" staat.

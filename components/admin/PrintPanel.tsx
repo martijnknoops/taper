@@ -1,6 +1,7 @@
 import type { Order, PrintJob } from '@/db/schema';
 import { env } from '@/lib/env';
 import { asPartner, PARTNER_NAMES, PRINT_FILE_TYPE, printProvider, printProviderFor, printumoBlocked } from '@/lib/integrations/print';
+import { isLostOrder } from '@/lib/print/service';
 import { isPaidStatus } from '@/lib/orders/status';
 import { AdminForm } from './AdminForm';
 import { confirmDraftAction, createDraftAction, makePrintFileAction, refreshPrintStatusAction, simulatePrinterAction } from '@/app/beheer/actions';
@@ -107,7 +108,7 @@ export function PrintPanel({ order, jobs }: { order: Order; jobs: PrintJob[] }) 
                 {!canConfirm && <small className="muted">Bevestigen kan alleen met PRINT_MODE=live en een Gelato-sleutel. Dit kost geld.</small>}
               </AdminForm>
             )}
-            {!waiting && jobs.some((j) => j.externalId) && (
+            {!waiting && jobs.some((j) => j.externalId || isLostOrder(j)) && (
               <AdminForm action={refreshPrintStatusAction}>
                 <input type="hidden" name="orderId" value={order.id} />
                 <button className="btn btn-sm btn-alt">Status ophalen bij drukker</button>

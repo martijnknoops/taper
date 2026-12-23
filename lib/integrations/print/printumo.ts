@@ -10,6 +10,11 @@ import type { PrintCall, PrintProvider } from './types';
  * documentation we have names no way to ask whether a key is a sandbox key, so the order id is the check afterwards:
  * - outside production PRINTUMO_SANDBOX=true is required (lib/env.ts) and an id without `sandbox-` is an alarm;
  * - on production an id with `sandbox-` is refused: nothing is printed, so the key is the wrong one.
+ *
+ * Two ids (real answer to a sandbox order, 23 December 2026: HTTP 202 with
+ * {"data":{"id":1488,"status":"completed","order_id":"sandbox-...","image_url":...,"error_message":null},"message":...,"success":true}):
+ * - `data.order_id` is the order: our externalId;
+ * - `data.id` is the image order (the request), for GET /api_image_orders/{id}. It stays in the logged answer.
  * Rules (CLAUDE.md): never retry automatically. A time-out or 5xx is `uncertain`.
  */
 const TIMEOUT_MS = 20_000;
@@ -17,6 +22,12 @@ const TIMEOUT_MS = 20_000;
 type Json = Record<string, unknown>;
 const isObject = (v: unknown): v is Json => typeof v === 'object' && v !== null && !Array.isArray(v);
 const idOf = (v: unknown): string | null => (typeof v === 'string' && v ? v : typeof v === 'number' ? String(v) : null);
+
+/** The image order id in a logged answer to POST /api_image_orders (print_jobs.response). */
+export function imageOrderIdOf(response: unknown): string | null {
+  const body = isObject(response) ? response.body : null;
+  return isObject(body) && isObject(body.data) ? idOf(body.data.id) : null;
+}
 
 const NO_CONFIRM = 'Printumo kent geen conceptorders: er is niets om te bevestigen.';
 const SANDBOX_ON_PRODUCTION = 'PRINTUMO_API_KEY op productie is een sandbox-sleutel';
@@ -60,6 +71,22 @@ export function createPrintumoPrint(apiKey: string, mode: 'draft' | 'live' = 'dr
     return rest;
   };
 
+  /** Why this order id may not be used here, or null. */
+  function idProblem(orderId: string): Pick<PrintCall, 'externalId' | 'status' | 'error' | 'uncertain'> | null {
+    const sandbox = orderId.startsWith(PRINTUMO_SANDBOX_PREFIX);
+    // Certain, not uncertain: a sandbox order is never printed. Without externalId, so it never counts as sent.
+    if (production && sandbox)
+      return { externalId: null, status: 'geweigerd', error: `${SANDBOX_ON_PRODUCTION} (order ${orderId}). Er wordt niets gedrukt. Zet de productiesleutel in Vercel, deploy opnieuw en bevestig daarna nog eens`, uncertain: false };
+    if (!production && !sandbox)
+      return {
+        externalId: orderId,
+        status: 'geen sandbox',
+        error: `OPGELET: order ${orderId} begint niet met "${PRINTUMO_SANDBOX_PREFIX}". Dit is misschien een echte order: annuleer hem bij Printumo en gebruik een sandbox-sleutel`,
+        uncertain: true,
+      };
+    return null;
+  }
+
   return {
     partner: 'printumo',
     mode,
@@ -73,48 +100,56 @@ export function createPrintumoPrint(apiKey: string, mode: 'draft' | 'live' = 'dr
       if (refusal) return refusal;
       const r = await call('POST', '/api_image_orders', buildPrintumoOrderBody(input));
       if (!r.ok) return strip(r);
-      const externalId = idOf(r.data?.api_image_order_id);
-      // Accepted, but without an id: never offer to send it again as if nothing happened.
-      if (!externalId) return { ...strip(r), ok: false, status: 'onzeker', error: 'Printumo aanvaardde de order maar gaf geen order-id', uncertain: true };
-      const sandbox = externalId.startsWith(PRINTUMO_SANDBOX_PREFIX);
-      // Certain, not uncertain: a sandbox order is never printed. Without externalId, so it never counts as sent.
-      if (production && sandbox)
-        return { ...strip(r), ok: false, status: 'geweigerd', error: `${SANDBOX_ON_PRODUCTION} (order ${externalId}). Er wordt niets gedrukt. Zet de productiesleutel in Vercel, deploy opnieuw en bevestig daarna nog eens`, uncertain: false };
-      if (!production && !sandbox)
-        return {
-          ...strip(r),
-          ok: false,
-          externalId,
-          status: 'geen sandbox',
-          error: `OPGELET: order ${externalId} begint niet met "${PRINTUMO_SANDBOX_PREFIX}". Dit is misschien een echte order: annuleer hem bij Printumo en gebruik een sandbox-sleutel`,
-          uncertain: true,
-        };
+      const externalId = idOf(r.data?.order_id);
+      // Accepted, but without an order id: never offer to send it again as if nothing happened. With the image order id,
+      // "Status ophalen" finds the order later (lib/print/service.ts).
+      if (!externalId) {
+        const imageOrderId = idOf(r.data?.id);
+        const error = imageOrderId
+          ? `Printumo aanvaardde de order (aanvraag ${imageOrderId}) maar gaf nog geen order-id. Klik straks op "Status ophalen bij drukker"`
+          : 'Printumo aanvaardde de order maar gaf geen order-id';
+        return { ...strip(r), ok: false, status: 'onzeker', error, uncertain: true };
+      }
+      const problem = idProblem(externalId);
+      if (problem) return { ...strip(r), ok: false, ...problem };
       return { ...strip(r), externalId, status: 'aanvaard', warnings: warningsOf(r) };
     },
     async confirmDraft() {
       throw new Error(NO_CONFIRM);
     },
-    async getStatus(externalId) {
+    async findOrder(imageOrderId) {
+      const r = await call('GET', `/api_image_orders/${encodeURIComponent(imageOrderId)}`);
+      if (!r.ok) return strip(r);
+      const orderId = idOf(r.data?.order_id);
+      const status = statusOf(r.data);
+      if (!orderId) {
+        const detail = typeof r.data?.error_message === 'string' && r.data.error_message ? `: ${r.data.error_message}` : '';
+        return { ...strip(r), ok: false, status, error: `Aanvraag ${imageOrderId} heeft (nog) geen order-id. Printumo meldt "${status}"${detail}` };
+      }
+      const problem = idProblem(orderId);
+      return problem ? { ...strip(r), ok: false, ...problem } : { ...strip(r), externalId: orderId, status };
+    },
+    async getStatus(externalId, imageOrderId) {
       if (production && externalId.startsWith(PRINTUMO_SANDBOX_PREFIX))
         return { ok: false, request: null, response: null, externalId, status: 'geweigerd', trackingUrl: null, error: `Order ${externalId} is een sandbox-order: die telt niet op productie`, uncertain: false };
-      const image = await call('GET', `/api_image_orders/${encodeURIComponent(externalId)}`);
-      if (!image.ok) return strip(image);
-      const imageStatus = typeof image.data?.status === 'string' ? image.data.status : 'onbekend';
-      const orderId = idOf(image.data?.order_id);
-      if (!orderId) return { ...strip(image), externalId, status: imageStatus };
+      // The image order says whether the poster file itself was accepted.
+      const image = imageOrderId ? await call('GET', `/api_image_orders/${encodeURIComponent(imageOrderId)}`) : null;
+      if (image && !image.ok) return { ...strip(image), externalId };
+      if (image && statusOf(image.data).toLowerCase() === 'failed') return { ...strip(image), externalId, status: 'failed' };
       // TODO: path and field names of the order itself are not in the assignment; check them with the first sandbox order.
-      const order = await call('GET', `/orders/${encodeURIComponent(orderId)}`);
+      const order = await call('GET', `/orders/${encodeURIComponent(externalId)}`);
       return {
         ...strip(order),
         externalId,
-        request: [image.request, order.request],
-        response: { imageOrder: image.response, order: order.response },
-        status: order.ok ? (typeof order.data?.status === 'string' ? order.data.status : 'onbekend') : order.status,
+        ...(image ? { request: [image.request, order.request], response: { imageOrder: image.response, order: order.response } } : {}),
+        status: order.ok ? statusOf(order.data) : order.status,
         trackingUrl: trackingOf(order.data),
       };
     },
   };
 }
+
+const statusOf = (data: Json | null): string => (typeof data?.status === 'string' ? data.status : 'onbekend');
 
 function warningsOf(r: PrintCall & { data: Json | null }): string[] {
   const body = (r.response as { body?: unknown } | null)?.body;
@@ -154,12 +189,12 @@ export const mockPrintumoProvider: PrintProvider = {
     const refusal = printumoRefusal(input);
     if (refusal) return refusal;
     const id = `${PRINTUMO_SANDBOX_PREFIX}dryrun-${randomBytes(6).toString('hex')}`;
-    return dry('POST', '/api_image_orders', buildPrintumoOrderBody(input), { api_image_order_id: id }, 'aanvaard', id);
+    return dry('POST', '/api_image_orders', buildPrintumoOrderBody(input), { id: randomBytes(3).readUIntBE(0, 3), status: 'completed', order_id: id, error_message: null }, 'aanvaard', id);
   },
   async confirmDraft() {
     throw new Error(NO_CONFIRM);
   },
   async getStatus(externalId) {
-    return dry('GET', `/api_image_orders/${externalId}`, null, { status: 'pending' }, 'pending', externalId);
+    return dry('GET', `/orders/${externalId}`, null, { status: 'pending' }, 'pending', externalId);
   },
 };
