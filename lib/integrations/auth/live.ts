@@ -3,7 +3,7 @@ import { createServerClient } from '@supabase/ssr';
 import type { AuthProvider } from './types';
 
 /**
- * Supabase Auth with a 6-digit code by mail, server side (the login link still works as a fallback).
+ * Supabase Auth with a code by mail (6 to 10 digits, set in Supabase), server side (the login link still works as a fallback).
  * Docs: https://supabase.com/docs/guides/auth/server-side/creating-a-client?framework=nextjs
  *       https://supabase.com/docs/guides/auth/auth-email-passwordless (signInWithOtp, verifyOtp)
  *       https://supabase.com/docs/guides/auth/debugging/error-codes

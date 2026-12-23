@@ -709,7 +709,7 @@ sleutel gebruikt.
 Opdracht `docs/opdrachten/login-code-2026-12-23.md`, branch `printumo/2026-12-22`.
 
 **Klaar**
-- `/beheer/login` vraagt na je e-mailadres een code van 6 cijfers. De oude inloglink blijft werken als terugval.
+- `/beheer/login` vraagt na je e-mailadres de code uit je mail (6 tot 10 cijfers). De oude inloglink blijft werken als terugval.
 - Meldingen voor een foute code, een verlopen code en te veel pogingen. Alleen adressen uit `ADMIN_EMAILS` komen binnen.
 - De code staat niet in logs, URL's of de database. Geen migratie nodig.
 

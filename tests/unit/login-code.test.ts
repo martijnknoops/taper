@@ -62,7 +62,6 @@ describe('inlogcode met de nep-login', () => {
 
   it('een foute code logt niet in', async () => {
     expect((await verify('000000')).error).toMatch(/klopt niet/);
-    expect((await verify('12345')).error).toMatch(/6 cijfers/);
     expect(jar.size).toBe(0);
   });
 
@@ -106,6 +105,22 @@ describe('inlogcode met Supabase (nagebootst)', () => {
     expect(sb.signInWithOtp).not.toHaveBeenCalled();
     await requestCodeAction({}, form({ email: ADMIN }));
     expect(sb.signInWithOtp).toHaveBeenCalledWith({ email: ADMIN, options: expect.objectContaining({ shouldCreateUser: false }) });
+  });
+
+  it.each([
+    ['123456', '123456'],
+    ['12345678', '12345678'],
+    ['1234 5678', '12345678'],
+    [' 1 2 3 4 5 6 7 8 9 0 ', '1234567890'],
+  ])('aanvaardt een code van 6 tot 10 cijfers, met of zonder spaties: "%s"', async (typed, token) => {
+    sb.verifyOtp.mockResolvedValue({ data: { session: {}, user: { email: ADMIN } }, error: null });
+    await expect(verify(typed)).rejects.toThrow('REDIRECT /beheer/bestellingen');
+    expect(sb.verifyOtp).toHaveBeenCalledWith({ email: ADMIN, token, type: 'email' });
+  });
+
+  it.each(['', '12345', '12345678901', '1234567a', '1234-5678'])('weigert "%s" zonder Supabase aan te spreken', async (typed) => {
+    expect((await verify(typed)).error).toMatch(/geen geldige code/);
+    expect(sb.verifyOtp).not.toHaveBeenCalled();
   });
 
   it('controleert de code met type email en logt in', async () => {

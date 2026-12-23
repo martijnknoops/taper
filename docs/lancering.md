@@ -122,7 +122,7 @@ Terugdraaien: er is geen automatische "down"-migratie. Vraag het eerst als er ie
 
 ### 4. Controle na de deploy
 
-1. Open de preview (je bent aangemeld bij Vercel) en ga naar `/beheer`. Meld je aan met de code van 6 cijfers uit de mail.
+1. Open de preview (je bent aangemeld bij Vercel) en ga naar `/beheer`. Meld je aan met de code uit je mail.
 2. **Beheer → Systeem**: site `winkel`, winkel `test`, betalingen `mock`, mails `mock`, drukker `draft` met sleutel
    "ja", database `postgres`, opslag `live`. Onder "Omgeving en webhooks": Vercel `ja (preview)`, nep-betaalpagina
    `beschikbaar`. **Geen waarschuwingen.**
@@ -226,7 +226,7 @@ Eerst migratie `0007_fase18_cadeaubonnen` uitvoeren (stap 3) en in Beheer → In
 
 ## Inlogcode voor het beheer (23 december 2026)
 
-Je logt in met een code van 6 cijfers in plaats van met een link. Een mailscanner kan een link openen en zo opgebruiken; met een
+Je logt in met een code in plaats van met een link. Een mailscanner kan een link openen en zo opgebruiken; met een
 code kan dat niet. De site is klaar, maar **Supabase bepaalt wat er in de mail staat**. Zolang je dit niet aanpast, krijg je nog
 een link en geen code.
 
@@ -240,7 +240,7 @@ Doe dit in **beide** projecten:
 1. Open het project in Supabase → **Authentication → Email Templates → Magic Link** (kan ook "Magic link or OTP" heten).
 2. Vervang het onderwerp en de volledige tekst door het voorstel hieronder. `{{ .ConfirmationURL }}` mag er nergens meer in staan.
 3. Doe hetzelfde bij **Confirm signup**. Supabase gebruikt die mail als je account nog niet bevestigd is, bv. bij je eerste login.
-4. Bewaar. Zie je bij de e-mailinstellingen een lengte voor de code, laat die dan op **6** staan.
+4. Bewaar. De lengte van de code stelt Supabase in; de site aanvaardt 6 tot 10 cijfers, dus daar hoef je niets aan te doen.
 
 Onderwerp:
 

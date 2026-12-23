@@ -18,7 +18,7 @@ export default async function LoginPage() {
         <h1 className="mb-6 text-[clamp(28px,4vw,40px)]">Beheer</h1>
         {live ? (
           <>
-            <p className="muted">Vul je e-mailadres in, dan mailen we je een code van 6 cijfers. Alleen adressen uit ADMIN_EMAILS krijgen toegang.</p>
+            <p className="muted">Vul je e-mailadres in, dan mailen we je een inlogcode. Alleen adressen uit ADMIN_EMAILS krijgen toegang.</p>
             <LoginCodeForm />
           </>
         ) : devLoginAllowed() ? (

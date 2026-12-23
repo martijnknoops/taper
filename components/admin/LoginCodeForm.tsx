@@ -4,7 +4,7 @@ import { useActionState } from 'react';
 import { requestCodeAction, verifyCodeAction } from '@/app/beheer/actions';
 
 /**
- * Login in two steps: ask for a code by mail, then type the 6 digits. The code only travels in the POST body of the
+ * Login in two steps: ask for a code by mail, then type the digits. The code only travels in the POST body of the
  * server action: never in the URL, never stored.
  */
 export function LoginCodeForm() {
@@ -30,13 +30,13 @@ export function LoginCodeForm() {
   const codeError = verified.sentAt === sentAt ? verified.error : undefined;
   return (
     <div className="grid gap-4">
-      <p role="status">Als {email} toegang heeft, krijg je zo een mail met een code van 6 cijfers.</p>
+      <p role="status">Als {email} toegang heeft, krijg je zo een mail met een inlogcode. Vul hieronder de code uit je mail in.</p>
       <form action={verifyAction} className="grid gap-2">
         <input type="hidden" name="email" value={email} />
         <input type="hidden" name="sentAt" value={sentAt} />
         <div className="fld">
-          <label htmlFor="code">Code uit de mail</label>
-          <input id="code" name="code" type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={12} required autoFocus />
+          <label htmlFor="code">De code uit je mail</label>
+          <input id="code" name="code" type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={24} required autoFocus />
         </div>
         <button className="btn" disabled={verifying}>
           Inloggen

@@ -84,7 +84,8 @@ export async function verifyCodeAction(_prev: LoginCodeState, form: FormData): P
   const code = String(form.get('code') ?? '').replace(/\s/g, '');
   const sentAt = Number(form.get('sentAt')) || 0;
   const fail = (error: string): LoginCodeState => ({ email, sentAt, error });
-  if (!/^\d{6}$/.test(code)) return fail('De code bestaat uit 6 cijfers. Kijk ze nog eens na.');
+  // Supabase decides the length per project (6 to 10 digits): https://supabase.com/docs/guides/local-development/cli/config
+  if (!/^\d{6,10}$/.test(code)) return fail('Dat is geen geldige code. Vul alle cijfers in van de code uit je mail.');
 
   // Count first, give back after a right code. Per visitor, and per address against guessing from many computers.
   const limits = [['beheer-code-ip', await clientIp(), 10], ['beheer-code-adres', email, 20]] as const;

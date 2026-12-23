@@ -1261,7 +1261,7 @@ lijst. Bij naturel hout ligt dat enkele euro's hoger. De drempel staat in `lib/p
 
 ## Inloggen met een code (23 december 2026)
 
-**2026-12-23: Het beheer gebruikt een code van 6 cijfers; de inloglink blijft alleen als terugval.**
+**2026-12-23: Het beheer gebruikt een code uit de mail; de inloglink blijft alleen als terugval.**
 Vermoedelijk opent een mailscanner de link en is hij daardoor opgebruikt. Een code kan een scanner niet opgebruiken. Alternatief: een
 tussenpagina met een knop; dat is meer werk en de link staat dan nog in de mail.
 
@@ -1279,3 +1279,7 @@ per bezoeker tellen; dan is raden makkelijker.
 **2026-12-23: Lokaal is de code altijd 123456.**
 Ze werkt alleen waar de dev-login al werkte: zonder Supabase-sleutels, nooit in een productiebuild en nooit op Vercel. `next dev` toont geen
 argumenten van server-acties meer in de terminal, zodat ook daar geen code verschijnt.
+
+**2026-12-23: De site aanvaardt elke code van 6 tot 10 cijfers.**
+Supabase stuurde een code van 8 cijfers; de lengte is een instelling per project. Spaties worden genegeerd. Alternatief: de lengte in Supabase
+op 6 zetten; dan breekt het inloggen als die instelling ooit verandert.
