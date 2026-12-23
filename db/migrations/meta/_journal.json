@@ -64,6 +64,13 @@
       "when": 1797626536606,
       "tag": "0008_fase19_naam_gesplitst",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798052217965,
+      "tag": "0009_kortingscodes_bedrag_en_lijst",
+      "breakpoints": true
     }
   ]
 }

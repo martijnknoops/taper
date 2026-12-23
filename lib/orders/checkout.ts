@@ -2,7 +2,7 @@ import { and, desc, eq } from 'drizzle-orm';
 import { getDb } from '@/db/client';
 import { orderEvents, orderItems, orders, payments, type Order } from '@/db/schema';
 import { payments as paymentProvider } from '@/lib/integrations/payments';
-import { applyDiscount, normalizeCode, productProblem } from '@/lib/discount';
+import { applyDiscount, productProblem } from '@/lib/discount';
 import { applyGiftCard, looksLikeGiftCode } from '@/lib/gift-card';
 import { GiftCardError, findGiftCard, releaseGiftCard, reserveGiftCard, usableGiftCard } from '@/lib/gift-cards/ledger';
 import { formatEuro, priceBreakdown } from '@/lib/pricing';
@@ -15,7 +15,7 @@ import { assertWinkel } from '@/lib/site-mode';
 import { env } from '@/lib/env';
 import { webhookUrl } from '@/lib/webhooks';
 import { fullName } from './address';
-import { DiscountError, releaseCode, reserveCode } from './discount';
+import { DiscountError, findCode, releaseCode, reserveCode } from './discount';
 import { logEvent, nextOrderNumber } from './service';
 import { MOLLIE_ACTOR } from './status';
 import { transition } from './transition';
@@ -39,12 +39,14 @@ export async function createOrder(data: CheckoutData): Promise<Order> {
   const product = productFor(data.design.product, data.design.config);
   const fullPrice = priceBreakdown(product, shipping.country, quantity);
   const giftCard = looksLikeGiftCode(data.discountCode) ? await usableGiftCard(data.discountCode) : null;
-  const discountCode = data.discountCode && !giftCard ? normalizeCode(data.discountCode) : null;
+  // The rule (amount, frame) always comes from the database, never from the browser. reserveCode() below checks the status.
+  const discount = data.discountCode && !giftCard ? await findCode(data.discountCode) : null;
+  const discountCode = discount?.code ?? null;
   if (data.discountCode && !giftCard) {
-    const problem = discountCode ? productProblem(product, quantity) : 'onbekend';
+    const problem = discount ? productProblem(product, discount, quantity) : 'onbekend';
     if (problem) throw new DiscountError(problem);
   }
-  const price = { ...fullPrice, discountCents: 0, giftCardCents: 0, ...(discountCode ? applyDiscount(fullPrice) : giftCard ? applyGiftCard(fullPrice, giftCard.balanceCents) : {}) };
+  const price = { ...fullPrice, discountCents: 0, giftCardCents: 0, ...(discount ? applyDiscount(fullPrice, discount) : giftCard ? applyGiftCard(fullPrice, giftCard.balanceCents) : {}) };
   if (giftCard && data.expectedTotalCents !== undefined && data.expectedTotalCents !== price.totalCents) throw new GiftCardError('gewijzigd');
   return db.transaction(async (tx) => {
     const number = await nextOrderNumber(tx);

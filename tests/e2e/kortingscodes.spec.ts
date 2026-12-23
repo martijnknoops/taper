@@ -10,13 +10,18 @@ const total = (page: Page) => page.getByTestId('totaal');
 const codeField = (page: Page) => page.getByLabel(/^Kortingscode/);
 const codeRow = (page: Page, code: string) => page.getByTestId('kortingscodes').locator('tr', { hasText: code });
 
-async function newCode(page: Page, tester: string): Promise<string> {
+async function newCode(page: Page, tester: string, rule?: { kind: string; amount?: string; appliesTo: string }): Promise<string> {
   await page.goto('/beheer/login');
   await page.getByRole('button', { name: 'Dev-login' }).click();
   await expect(page).toHaveURL(/\/beheer\/bestellingen/);
   await page.goto('/beheer/kortingscodes');
   await page.getByLabel('Naam van de tester').fill(tester);
   await page.getByLabel('Geldig tot en met').fill('2099-12-31');
+  if (rule) {
+    await page.getByLabel('Soort korting').selectOption({ label: rule.kind });
+    if (rule.amount) await page.getByLabel('Bedrag in euro').fill(rule.amount);
+    await page.getByLabel('Geldt voor').selectOption({ label: rule.appliesTo });
+  }
   await page.getByRole('button', { name: 'Code aanmaken' }).click();
   const said = page.getByRole('status').filter({ hasText: `Code voor ${tester}` });
   await expect(said).toHaveText(/TAPER-[2-9A-Z]{4}-[2-9A-Z]{4}$/);
@@ -120,6 +125,80 @@ test('lijst kiezen laat de code vervallen, met een melding', async ({ page }) =>
   await codeField(page).fill(code);
   await page.getByRole('button', { name: 'Toepassen' }).click();
   await expect(page.locator('#discountCode-err')).toHaveText('Deze kortingscode geldt alleen voor een poster zonder lijst.');
+});
+
+test('€ 5 korting voor een poster met lijst: van beheer tot bevestigingsmail', async ({ page }, info) => {
+  // No amount filled in: choosing "Bedrag af" sets it to 5.
+  const code = await newCode(page, `Lijst${Date.now()}`, { kind: 'Bedrag af', appliesTo: 'Posters met lijst' });
+  await expect(codeRow(page, code)).toContainText(/€\s5 korting · met lijst/);
+  await page.screenshot({ path: `test-results/kortingscodes-beheer-${info.project.name}.png`, fullPage: true });
+
+  await toCheckout(page);
+  await codeField(page).fill(code);
+  await page.getByRole('button', { name: 'Toepassen' }).click();
+  await expect(page.locator('#discountCode-err')).toHaveText('Deze kortingscode geldt alleen voor een poster met lijst.');
+  await expect(total(page)).toHaveText('€ 39');
+
+  await page.getByRole('link', { name: /Terug naar je ontwerp/ }).click();
+  await page.getByTestId('bestand').setInputFiles('tests/fixtures/loop-10k.gpx');
+  await page.getByRole('group', { name: 'Lijst' }).getByRole('button', { name: 'Zwart hout' }).click();
+  await page.getByRole('button', { name: 'Bestellen' }).click();
+  await expect(total(page)).toHaveText('€ 69');
+  const email = await fillAndAccept(page);
+  await codeField(page).fill(code);
+  await page.getByRole('button', { name: 'Toepassen' }).click();
+  await expect(page.getByTestId('korting')).toHaveText(new RegExp(`Kortingscode ${code}\\s*-€\\s5$`));
+  await expect(total(page)).toHaveText('€ 64');
+  await page.getByRole('button', { name: 'Betalen (€ 64)' }).click();
+  await expect(page.getByText('€ 64,00')).toBeVisible();
+  await page.getByRole('button', { name: 'Betaald', exact: true }).click();
+  await expect(page.getByTestId('prijs')).toContainText('€ 64');
+  const mail = await waitForMail((m) => m.to === email && m.type === 'bestelbevestiging');
+  expect(mail.text.replace(/\s+/g, ' ')).toContain(`Kortingscode ${code}: -€ 5`);
+
+  await page.goto('/beheer/bestellingen');
+  await page.getByTestId('bestellingen').locator('tr', { hasText: email }).getByRole('link', { name: /TP-/ }).click();
+  await expect(page.locator('body')).toContainText(/-€\s5/);
+  await expect(page.locator('body')).toContainText(/€\s64/);
+});
+
+test('een code met lijst vervalt als je daarna geen lijst meer kiest', async ({ page }) => {
+  const code = await newCode(page, 'Testzonderlijst', { kind: 'Vaste eindprijs', amount: '12,50', appliesTo: 'Posters met lijst' });
+  await expect(codeRow(page, code)).toContainText(/Eindprijs €\s12,50 · met lijst/);
+  await page.goto('/maak');
+  await page.getByTestId('bestand').setInputFiles('tests/fixtures/loop-10k.gpx');
+  await page.getByRole('group', { name: 'Lijst' }).getByRole('button', { name: 'Zwart hout' }).click();
+  await page.getByRole('button', { name: 'Bestellen' }).click();
+  await codeField(page).fill(code);
+  await page.getByRole('button', { name: 'Toepassen' }).click();
+  await expect(total(page)).toHaveText('€ 12,50');
+  await page.getByRole('link', { name: /Terug naar je ontwerp/ }).click();
+  await page.getByTestId('bestand').setInputFiles('tests/fixtures/loop-10k.gpx');
+  await page.getByRole('group', { name: 'Lijst' }).getByRole('button', { name: 'Geen lijst' }).click();
+  await page.getByRole('button', { name: 'Bestellen' }).click();
+  await expect(page.locator('#discountCode-err')).toHaveText('Je kortingscode is vervallen: ze geldt alleen voor een poster met lijst.');
+  await expect(total(page)).toHaveText('€ 39');
+});
+
+test('beheer weigert een bedrag buiten € 1 tot € 200', async ({ page }) => {
+  await page.goto('/beheer/login');
+  await page.getByRole('button', { name: 'Dev-login' }).click();
+  await expect(page).toHaveURL(/\/beheer\/bestellingen/);
+  await page.goto('/beheer/kortingscodes');
+  const rows = await page.getByTestId('kortingscodes').locator('tr').count();
+  for (const [amount, message] of [
+    ['0,99', 'Het bedrag is minstens € 1.'],
+    ['200,01', 'Het bedrag is hoogstens € 200.'],
+    ['10%', 'Vul een bedrag in euro in'],
+  ] as const) {
+    await page.getByLabel('Naam van de tester').fill('Testbedrag');
+    await page.getByLabel('Geldig tot en met').fill('2099-12-31');
+    await page.getByLabel('Bedrag in euro').fill(amount);
+    await page.getByRole('button', { name: 'Code aanmaken' }).click();
+    await expect(page.getByRole('alert').filter({ hasText: message })).toBeVisible();
+  }
+  await page.reload();
+  await expect(page.getByTestId('kortingscodes').locator('tr')).toHaveCount(rows);
 });
 
 test('code ingevuld maar niet toegepast: eerst € 1 tonen, dan pas betalen', async ({ page }) => {

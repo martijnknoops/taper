@@ -10,6 +10,7 @@ import { listOrders, orderDetail } from '@/lib/admin/queries';
 import { setMockPaymentStatus } from '@/lib/integrations/payments/mock';
 import { createOrder, startPayment } from '@/lib/orders/checkout';
 import { createCode, disableCode, listCodes } from '@/lib/orders/discount';
+import { EURO_1 } from './fixtures';
 import { processMolliePayment } from '@/lib/orders/payments';
 import { checkoutSchema } from '@/lib/orders/validation';
 import { demoPosterConfig } from '@/lib/poster/demo-config';
@@ -107,7 +108,7 @@ describe('de winkel met een rol zonder superuser', () => {
     const [me] = (await db.execute(sql`select rolsuper or rolbypassrls as bypass from pg_roles where rolname = current_user`)).rows;
     expect(me).toEqual({ bypass: false });
 
-    const code = await createCode('Testernaam', '2099-12-31', 'beheer:test');
+    const code = await createCode('Testernaam', '2099-12-31', 'beheer:test', EURO_1);
     const config = demoPosterConfig('half');
     const order = await createOrder(
       checkoutSchema.parse({
@@ -127,7 +128,7 @@ describe('de winkel met een rol zonder superuser', () => {
     expect(await listOrders({ q: order.number })).toHaveLength(1);
     expect(await orderDetail(order.id)).toBeTruthy();
     expect((await listCodes())[0]).toMatchObject({ orderNumber: order.number });
-    const other = await createCode('Testernaam', '2099-12-31', 'beheer:test');
+    const other = await createCode('Testernaam', '2099-12-31', 'beheer:test', EURO_1);
     expect(await disableCode(other.id)).toBe(true);
   });
 });

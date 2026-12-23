@@ -875,3 +875,22 @@ Opdracht van Martijn in de chat, branch `lettertypes/2026-12-23` vanaf `main`.
 
 **Getest**
 - `npm test`: 630 groen. Volledige browsertests: 382 groen, 37 overgeslagen. Typecheck en lint schoon.
+
+## Kortingscodes met eigen bedrag en keuze van de lijst: klaar op de branch, migratie nog niet uitgevoerd (23 december 2026)
+
+Opdracht `docs/opdrachten/kortingscodes-2026-12-23.md`, branch `kortingscodes/2026-12-23` vanaf `origin/main`.
+
+**Klaar**
+- Per code kies je in Beheer → Kortingscodes een vaste eindprijs of een bedrag af (€ 1 tot € 200), en of ze geldt zonder lijst, met lijst of voor allebei.
+- Onder elke code staat een samenvatting, bv. "€ 5 korting · met lijst". Bestaande codes blijven € 1, zonder lijst.
+- Het juiste bedrag staat in de checkout, bij Mollie, in de mails en in het beheer; de export gebruikt hetzelfde bewaarde bedrag. Er blijft altijd
+  minstens € 1 te betalen bij een bedrag af.
+
+**Getest** (lokaal, alles in nepmodus)
+- `npm test`: 638 groen. Volledige browsertests: 388 groen, 37 overgeslagen. Typecheck en lint schoon. Na de volledige reeks is alleen de samenvatting
+  in de lijst verplaatst (van een eigen kolom naar onder de code); daarna zijn de browsertests van de kortingscodes opnieuw gedraaid: 14 groen.
+
+**Open**
+- Migratie `0009_kortingscodes_bedrag_en_lijst` op de preview-database, met toestemming van Martijn. Pas daarna de branch pushen: zonder de migratie werken
+  kortingscodes op de preview niet. Dan op de preview een code van € 5 voor met lijst testen (stappen in `docs/lancering.md`).
+- Dezelfde migratie op productie, opnieuw met toestemming, vlak vóór de merge naar `main`.

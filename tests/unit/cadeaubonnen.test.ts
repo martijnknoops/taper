@@ -23,6 +23,7 @@ import {
   validityText,
 } from '@/lib/gift-card';
 import { normalizeCode } from '@/lib/discount';
+import { EURO_1 } from './fixtures';
 import { correctGiftCard, disableGiftCard, parseCorrection, setGiftCardRecipient } from '@/lib/gift-cards/admin';
 import { checkGiftCardForVisitor, giftCardStatus, heldByOrder } from '@/lib/gift-cards/ledger';
 import { isPaidCard, sendDueGiftCards, sendGiftCard } from '@/lib/gift-cards/mails';
@@ -567,7 +568,7 @@ describe('gebruiken', () => {
   });
 
   it('een kortingscode blijft gewoon werken; één code per bestelling', async () => {
-    const code = (await createCode('Testernaam', '2099-12-31', 'test')).code;
+    const code = (await createCode('Testernaam', '2099-12-31', 'test', EURO_1)).code;
     expect(await createOrder(checkout(code))).toMatchObject({ totalCents: 100, giftCardCode: null, giftCardCents: 0 });
   });
 });

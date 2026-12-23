@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import type { DiscountRule } from '@/lib/discount';
 import { parseFit } from '@/lib/route/fit';
 import { parseGpx } from '@/lib/route/gpx';
 import { applyDefaults, buildMultiRoute, loadLeg, type LoadedLeg } from '@/lib/route/multi';
@@ -70,3 +71,6 @@ export async function singleConfig(file: string, o: { collection?: Collection; o
     facts,
   };
 }
+
+/** The discount code from before 23 December 2026: € 1 in total, only without a frame. */
+export const EURO_1: DiscountRule = { kind: 'eindprijs', amountCents: 100, appliesTo: 'zonder_lijst' };
