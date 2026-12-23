@@ -772,3 +772,30 @@ Opdracht `docs/opdrachten/printumo-webhook-url-2026-12-23.md`, branch `printumo-
 - Echte orders sturen `webhook_url` mee; sandbox-orders niet. De dry-run toont dezelfde body. Het bypass-geheim van Vercel gaat nooit mee.
 - `npm test`, typecheck en lint groen. Browsertests van Printumo groen.
 - Niet getest: een echte webhook. Dat kan pas bij de eerste echte order; kijk dan in de tijdlijn naar `printumo-webhook`.
+
+## Kleinere lettertypes: klaar (23 december 2026)
+
+Opdracht van Martijn in de chat, branch `lettertypes/2026-12-23` vanaf `main`.
+
+**Klaar**
+- 14 lettertypes als WOFF2 van 18 tot 31 kB (waren 68 tot 319 kB), gemaakt met `npm run fonts`. Vooraf geladen: drie, op pagina's met de slogan vier.
+- De TTF-bestanden zijn onveranderd (checksum vergeleken) en aan de code voor PDF en PNG is niets gewijzigd.
+
+**Gemeten met Lighthouse 13, in de container** (productiebuild op localhost, 3 keer, mediaan; overal CLS 0 en toegankelijkheid 100)
+
+| | Score voor | Score na | LCP voor | LCP na | Geladen voor | Geladen na |
+|---|---|---|---|---|---|---|
+| Home, gsm | 78 | 98 | 5,9 s | 2,3 s | 1815 kB | 589 kB |
+| Home, computer | 98 | 100 | 1,1 s | 0,6 s | 1793 kB | 567 kB |
+| Editor, gsm | 96 | 100 | 0,9 s | 0,9 s | 1672 kB | 424 kB |
+| Editor, computer | 100 | 100 | 0,2 s | 0,2 s | 1732 kB | 483 kB |
+
+**Screenshots voor en na** (390 en 1440 px: home, editor met route, poster, Zone 2, formaten, vragen)
+- Pixel voor pixel gelijk en geen enkel blok verschoven. Eén uitzondering: op gsm staat de tekst "300 m" in de keuzelijst van de privacyzone in de
+  editor 1 px lager. De oorzaak is niet uitgezocht.
+
+**Getest**
+- `npm test`: 616 groen. Volledige browsertests: 368 groen, 35 overgeslagen. Typecheck en lint schoon.
+
+**Open**
+- `hero-scene/2026-12-23` gebruikt Montserrat 800 voor de titel. Komen de twee branches samen, laad dan op de homepage ook dat bestand vooraf.

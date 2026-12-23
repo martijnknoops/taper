@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { pageMetadata } from '@/lib/page-meta';
 import Image from 'next/image';
+import { preloadSloganFont } from '@/lib/web-fonts';
 
 export const metadata: Metadata = pageMetadata('/over');
 
@@ -9,6 +10,7 @@ export const metadata: Metadata = pageMetadata('/over');
  * Without the old slogan (replaced everywhere in phase 15).
  */
 export default function OverPage() {
+  preloadSloganFont();
   return (
     <section className="band">
       <div className="wrap grid items-start gap-[clamp(24px,5vw,80px)] md:grid-cols-2">
