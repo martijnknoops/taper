@@ -801,3 +801,38 @@ Laagste contrast van de tekst op de muur: 7,6:1 (avond), gemeten in de drie lich
 **Open**
 - Lighthouse op de preview zelf: die bestaat pas na de push en zit achter de login van Vercel.
 - Martijn bekijkt de preview en beslist.
+
+## Hero met foto in drie lichtstanden: klaar om te testen op de preview (23 december 2026)
+
+Opdracht `docs/opdrachten/hero-foto-2026-12-23.md`, zelfde branch `hero-scene/2026-12-23`. Niet mergen zonder akkoord van Martijn.
+
+**Klaar**
+- De foto's van Martijn (ochtend, middag, avond) in plaats van de getekende muur, met de echte, bewegende poster in de lijst.
+- AVIF en WebP zonder metadata in 640, 960 en 1344 px (`npm run hero`). De originelen staan niet in Git.
+- Label "Impressie, gemaakt met AI" onder de foto.
+
+**Gemeten met Lighthouse 13, in de container** (productiebuild op localhost, 3 keer, mediaan)
+
+| | Score | LCP | CLS |
+|---|---|---|---|
+| Mobiel, klassiek | 78 | 5,9 s | 0 |
+| Mobiel, getekende muur | 98 | 1,1 s | 0 |
+| Mobiel, foto | 79 | 5,6 s | 0 |
+| Computer, klassiek | 98 | 1,1 s | 0 |
+| Computer, getekende muur | 100 | 0,3 s | 0 |
+| Computer, foto | 99 | 1,0 s | 0 |
+
+Eén van de drie metingen op de computer gaf 78 in plaats van 99, door een piek in rekentijd die in de andere twee niet voorkwam.
+Op een gsm is de foto (40 kB) niet het probleem: de site laadt op elke pagina eerst ruim 1 MB aan lettertypes (8 TTF-bestanden), en de foto wacht
+daarop. Dat gold ook voor de klassieke homepage. Kleinere lettertypebestanden (WOFF2) zouden de hele site sneller maken; dat is een aparte opdracht.
+Toegankelijkheid: 100. Laagste contrast van de tekst op de foto's: 5,1:1 (titel, ochtend), gemeten op 390, 1024, 1280, 1440 en 1920 px.
+
+**Getest**
+- `npm test`: 614 groen. Volledige browsertests: 382 groen, 37 overgeslagen. Typecheck en lint schoon.
+- Nieuw: de poster ligt op tien breedtes (320 tot 1920 px) binnen 1 px van de foto in de opening van de lijst; de juiste foto per uur; een foto die
+  niet laadt; alle bestanden zonder metadata.
+
+**Open**
+- Lighthouse op de preview zelf, na de push.
+- Martijn bekijkt de preview en beslist.
+- Lettertypes verkleinen (zie hierboven), als Martijn dat wil.

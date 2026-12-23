@@ -25,6 +25,8 @@ public/sfeer/*.heic
 public/sfeer/*.tif
 public/sfeer/*.tiff
 public/sfeer/voorbeeld/
+# Homepage photos: only the processed files (npm run hero)
+public/hero/origineel/
 
 # Review images (phase 17), made with: npx tsx scripts/poster-review.ts
 docs/review/

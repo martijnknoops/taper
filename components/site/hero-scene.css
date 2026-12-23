@@ -1,105 +1,55 @@
 /*
- * Homepage scene (HOME_HERO = 'scene'). Everything is drawn here: no photos, no external files.
- * The wall has its own colours per light, also in the dark mode of the site: --ink is set again so .btn-alt follows.
+ * Homepage scene (HOME_HERO = 'scene'): a photo of a room with the real poster in its frame.
+ * .hs-foto shows a crop of the photo: --x, --y, --w, --h, in pixels of the photo. The photo and the poster are both
+ * placed from those numbers (--foto-… and --op-… come from lib/hero-photo.ts), so the poster stays in the frame.
  */
-.hs {
-  --ink: #16213a;
-  --hs-wall: #ebe8e1;
-  --hs-window: rgba(255, 255, 255, 0.45);
-  --hs-glow: 0;
-  --hs-dark: 0;
-  --hs-shade: #d9d1c3;
-  --hs-shadow: 0 16px 30px rgba(22, 33, 58, 0.24);
-  --hs-shine: linear-gradient(160deg, transparent 25%, rgba(255, 255, 255, 0.2) 40%, transparent 55%);
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  border-radius: 22px;
-  background: var(--hs-wall);
-  color: var(--ink);
-  display: grid;
+.hs-foto {
+  /* Phone: 4:5 around the frame. */
+  --x: 697; --y: 60; --w: 400; --h: 500;
+  position: relative; overflow: hidden; margin-top: 24px; border-radius: 22px;
+  aspect-ratio: var(--w) / var(--h);
+  background: #cfc6ba;
 }
-.hs[data-licht='ochtend'] {
-  --hs-wall: #efe3cf;
-  --hs-window: rgba(255, 240, 200, 0.75);
-  --hs-shadow: 18px 22px 34px rgba(80, 50, 20, 0.3);
-  --hs-shine: linear-gradient(115deg, transparent 30%, rgba(255, 236, 200, 0.22) 45%, transparent 60%);
+.hs-foto picture { position: absolute; inset: 0; transition: opacity 0.8s ease; }
+.hs-foto img {
+  position: absolute; max-width: none; height: auto;
+  width: calc(var(--foto-w) / var(--w) * 100%);
+  left: calc(var(--x) / var(--w) * -100%);
+  top: calc(var(--y) / var(--h) * -100%);
 }
-.hs[data-licht='avond'] {
-  --ink: #ffffff;
-  --hs-wall: #3a3940;
-  --hs-window: rgba(255, 255, 255, 0);
-  --hs-glow: 1;
-  --hs-dark: 0.45;
-  --hs-shade: #f6d9a6;
-  --hs-shadow: -16px 18px 36px rgba(0, 0, 0, 0.5);
-  --hs-shine: linear-gradient(230deg, transparent 25%, rgba(255, 200, 130, 0.2) 40%, transparent 55%);
+.hs-foto i { display: block; position: absolute; inset: 0; pointer-events: none; }
+.hs-poster {
+  position: absolute; overflow: hidden; display: flex; align-items: center;
+  left: calc((var(--op-x) - var(--x)) / var(--w) * 100%);
+  top: calc((var(--op-y) - var(--y)) / var(--h) * 100%);
+  width: calc(var(--op-w) / var(--w) * 100%);
+  height: calc(var(--op-h) / var(--h) * 100%);
+  background: var(--papier);
 }
-.hs,
-.hs * { transition: background-color 1.2s ease, color 1.2s ease, opacity 1.2s ease; }
-.hs i { display: block; }
+.hs-poster .poster-frame { width: 100%; box-shadow: none !important; }
+/* Behind glass: the frame throws a small shadow on the paper, and the paper takes the light of the room. */
+.hs-glas { box-shadow: inset 0 3px 7px rgba(0, 0, 0, 0.35), inset 0 0 3px rgba(0, 0, 0, 0.3); transition: background-color 0.8s ease; }
+.hs[data-licht='ochtend'] .hs-glas { background-color: rgba(255, 214, 150, 0.1); }
+.hs[data-licht='avond'] .hs-glas { background-color: rgba(58, 40, 24, 0.14); }
+.hs-foto i.hs-tint { display: none; }
 
-.hs-licht { position: absolute; inset: 0; z-index: -1; }
-/* Sunlight through a window of six panes, falling on the wall at an angle. */
-.hs-raam {
-  position: absolute; left: 26%; top: -4%; width: clamp(180px, 30%, 360px); height: 78%; transform: skew(-18deg, 6deg);
-  background-color: var(--hs-window);
-  mask: linear-gradient(90deg, #000 48%, transparent 48% 52%, #000 52%), linear-gradient(180deg, #000 31%, transparent 31% 34%, rgba(0, 0, 0, 0.75) 34% 65%, transparent 65% 68%, rgba(0, 0, 0, 0.45) 68%);
-  mask-composite: intersect;
-}
-.hs-gloed {
-  position: absolute; inset: 0; opacity: var(--hs-glow);
-  background: radial-gradient(circle at 50% 62%, rgba(255, 196, 120, 0.2), transparent 60%);
-}
-.hs-vloer { position: absolute; inset: auto 0 0; height: 56px; background: linear-gradient(rgba(0, 0, 0, var(--hs-dark)), rgba(0, 0, 0, var(--hs-dark))) #b9a68a; }
-
-.hs-tekst { padding: 32px 24px 0; }
+.hs-tekst { padding-top: 12px; }
 .hs-tekst h1 { font-size: clamp(34px, 4.6vw, 58px); font-weight: 800; }
 .hs-knop { min-height: 44px; padding: 0; border: 0; background: none; font-weight: 600; font-size: 15px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 
-.hs-kamer { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding: 24px 24px 84px; }
-.hs-poster { margin: 0; width: min(100%, 270px); }
-.hs-poster .poster-frame { box-shadow: var(--hs-shadow) !important; transition: box-shadow 1.2s ease; }
-.hs-glans { position: absolute; inset: 3.2%; background: var(--hs-shine); pointer-events: none; }
-.hs-poster figcaption { position: relative; /* above the shadow of the poster */ margin: 14px auto 0; max-width: 34ch; text-align: center; font-size: 13px; line-height: 1.4; }
-.hs-kast, .hs-lamp { display: none; }
-
 @media (min-width: 640px) {
-  .hs-tekst { padding: 48px 48px 0; }
-  .hs-poster { width: 300px; }
-  .hs-kamer { padding-bottom: 40px; }
-  .hs-kast {
-    display: block; position: relative; margin-top: 20px; width: min(100%, 440px); height: 150px;
-    /* Top, doors with a seam, and two legs. */
-    background:
-      linear-gradient(#a7825a, #a7825a) 0 0 / 100% 18px,
-      linear-gradient(#a7825a, #a7825a) 50% 18px / 2px 104px,
-      linear-gradient(#c09a6e, #c09a6e) 0 18px / 100% 104px,
-      linear-gradient(#6d5238, #6d5238) 24px 100% / 12px 28px,
-      linear-gradient(#6d5238, #6d5238) calc(100% - 24px) 100% / 12px 28px;
-    background-repeat: no-repeat;
-  }
-  .hs-kast::after { content: ''; position: absolute; inset: 0 0 28px; background: #000; opacity: calc(var(--hs-dark) * 0.7); transition: opacity 1.2s ease; }
-  .hs-vaas { position: absolute; left: 12px; bottom: 100%; width: 40px; height: 58px; border-radius: 18px 18px 6px 6px; background: linear-gradient(rgba(0, 0, 0, calc(var(--hs-dark) * 0.6)), rgba(0, 0, 0, calc(var(--hs-dark) * 0.6))) #dccfb9; }
+  /* Tablet: 4:3, with the whole sideboard. */
+  .hs-foto { --x: 577; --y: 72; --w: 640; --h: 480; }
 }
 
 @media (min-width: 1024px) {
-  .hs { grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.2fr); }
-  .hs-tekst { padding: clamp(56px, 6vw, 88px) 0 96px 56px; }
-  .hs-kamer { padding: 28px 150px 40px 0; }
-  .hs i.hs-vaas { display: none; }
-  .hs-raam { left: 34%; }
-  .hs-lamp { display: block; position: absolute; right: 40px; bottom: 40px; width: 100px; height: 440px; }
-  /* Pole and foot. */
-  .hs-lamp { background: linear-gradient(#2b2b2e, #2b2b2e) 50% 100% / 4px 370px no-repeat, linear-gradient(#2b2b2e, #2b2b2e) 50% 100% / 60px 8px no-repeat; }
-  .hs-lamp i { height: 78px; clip-path: polygon(22% 0, 78% 0, 100% 100%, 0 100%); background-color: var(--hs-shade); }
-  .hs-gloed {
-    background:
-      radial-gradient(circle at calc(100% - 90px) calc(100% - 420px), rgba(255, 196, 120, 0.55), rgba(255, 196, 120, 0.16) 260px, transparent 520px);
-  }
-}
-
-/* Room for the vase next to the caption. */
-@media (min-width: 1200px) {
-  .hs i.hs-vaas { display: block; }
+  /* The whole photo, with the text on the wall. The wall has its own colours, also in the dark mode of the site. */
+  .hs { display: grid; --ink: #16213a; }
+  .hs[data-licht='avond'] { --ink: #ffffff; }
+  .hs > * { grid-area: 1 / 1; }
+  .hs-foto { --x: 0; --y: 0; --w: var(--foto-w); --h: var(--foto-h); margin: 0; }
+  .hs-tekst { position: relative; z-index: 1; width: 45%; padding: clamp(40px, 6vw, 88px) 0 0 clamp(40px, 4.5vw, 56px); color: var(--ink); transition: color 0.8s ease; }
+  /* Evening: a soft dark layer behind the white text (contrast at least 4.5:1). */
+  .hs-foto i.hs-tint { display: block; opacity: 0; background: linear-gradient(90deg, rgba(20, 15, 12, 0.5) 0 38%, transparent 56%); transition: opacity 0.8s ease; }
+  .hs[data-licht='avond'] .hs-tint { opacity: 1; }
 }

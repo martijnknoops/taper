@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { lightAt, type Light } from '@/lib/hero-light';
+import { HERO_PHOTO, HERO_SIZES, heroSrcSet, lightAt, type Light } from '@/lib/hero-photo';
 import { createReplay, type Replay, type ReplayFacts } from '@/lib/poster/replay';
 
 const DURATION_MS = 6000;
@@ -25,6 +25,9 @@ const ease = (t: number) => 1 - Math.pow(1 - t, 1.6);
  */
 export function HeroPlayer({ text, poster, facts, accent }: { text: ReactNode; poster: ReactNode; facts: ReplayFacts; accent: { fill: string; border: string } }) {
   const light = useSyncExternalStore(watchClock, lightNow, lightOnServer);
+  // The room and the colour of the text change together, only when the photo is there.
+  const [loaded, setLoaded] = useState<Light>('middag');
+  const shown = loaded === light ? light : 'middag';
   const [playing, setPlaying] = useState(false);
   const stage = useRef<HTMLDivElement>(null);
   const againButton = useRef<HTMLButtonElement>(null);
@@ -103,12 +106,7 @@ export function HeroPlayer({ text, poster, facts, accent }: { text: ReactNode; p
   }, []);
 
   return (
-    <div className="hs" data-licht={light} data-testid="hero-muur">
-      <div className="hs-licht" aria-hidden="true">
-        <i className="hs-raam" />
-        <i className="hs-gloed" />
-        <i className="hs-vloer" />
-      </div>
+    <div className="hs" data-licht={shown} data-testid="hero-muur">
       <div className="hs-tekst">
         {text}
         {/* Hidden with less motion: there is nothing to play then. */}
@@ -123,21 +121,34 @@ export function HeroPlayer({ text, poster, facts, accent }: { text: ReactNode; p
           )}
         </div>
       </div>
-      <div className="hs-kamer">
-        <figure className="hs-poster" data-testid="hero-poster" data-speelt={playing}>
-          <div className="relative" ref={stage}>
-            {poster}
-            <i className="hs-glans" aria-hidden="true" />
-          </div>
-          <figcaption>Voorbeeldposter met een verzonnen route en verzonnen gegevens.</figcaption>
-        </figure>
-        <div className="hs-kast" aria-hidden="true">
-          <i className="hs-vaas" />
-        </div>
-        <div className="hs-lamp" aria-hidden="true">
-          <i />
+      <div className="hs-foto">
+        <Photo light="middag" />
+        {light !== 'middag' && <Photo key={light} light={light} ready={shown === light} onReady={() => setLoaded(light)} />}
+        <i className="hs-tint" aria-hidden="true" />
+        <div className="hs-poster" ref={stage} data-testid="hero-poster" data-speelt={playing}>
+          {poster}
+          <i className="hs-glas" aria-hidden="true" />
         </div>
       </div>
     </div>
+  );
+}
+
+/** The room, decorative. The afternoon comes with the page; another light lies on top and appears once it has loaded. */
+function Photo({ light, ready = true, onReady }: { light: Light; ready?: boolean; onReady?: () => void }) {
+  return (
+    <picture data-foto={light} style={{ opacity: ready ? 1 : 0 }}>
+      <source type="image/avif" srcSet={heroSrcSet(light, 'avif')} sizes={HERO_SIZES} />
+      <img
+        src={`/hero/hero-${light}-1344.webp`}
+        srcSet={heroSrcSet(light, 'webp')}
+        sizes={HERO_SIZES}
+        width={HERO_PHOTO.width}
+        height={HERO_PHOTO.height}
+        alt=""
+        fetchPriority="high"
+        onLoad={onReady}
+      />
+    </picture>
   );
 }

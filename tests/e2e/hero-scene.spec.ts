@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { HOME_HERO } from '../../lib/features';
+import { HERO_OPENING, HERO_PHOTO } from '../../lib/hero-photo';
 
 /** Homepage scene (HOME_HERO = 'scene'): light by the hour, the replay, and less motion. */
 test.skip(HOME_HERO !== 'scene', "alleen met HOME_HERO = 'scene' (lib/features.ts)");
@@ -99,6 +100,50 @@ test('het licht volgt het uur van de bezoeker, zonder waarschuwing in de console
     await page.clock.setFixedTime(new Date(2026, 11, 23, hour, 0));
     await page.goto('/');
     await expect(page.getByTestId('hero-muur')).toHaveAttribute('data-licht', light);
+    const photo = page.locator(`[data-foto="${light}"]`);
+    await expect(photo).toHaveCSS('opacity', '1');
+    await expect(photo.locator('img')).toHaveAttribute('alt', '');
+    expect(await photo.locator('img').evaluate((i: HTMLImageElement) => i.currentSrc)).toContain(`/hero/hero-${light}-`);
+    await expect(page.locator('[data-foto]')).toHaveCount(light === 'middag' ? 1 : 2);
+    await expect(page.getByTestId('hero-scene').getByTestId('ai-bijschrift')).toHaveText('Impressie, gemaakt met AI');
   }
   expect(problems).toEqual([]);
+});
+
+test('een foto die niet laadt: de middag blijft staan, met donkere tekst', async ({ page }) => {
+  await page.route(/hero-avond/, (r) => r.abort());
+  await page.clock.setFixedTime(new Date(2026, 11, 23, 21, 0));
+  await page.goto('/');
+  await expect(page.locator('[data-foto="avond"]')).toHaveCSS('opacity', '0');
+  await expect(page.getByTestId('hero-muur')).toHaveAttribute('data-licht', 'middag');
+});
+
+test('de poster ligt precies in de opening van de lijst, op elke breedte', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  for (const width of [320, 390, 639, 640, 768, 1023, 1024, 1280, 1440, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    const r = await page.evaluate(() => {
+      const box = (s: string) => document.querySelector(s)!.getBoundingClientRect();
+      const plain = (b: DOMRect) => ({ x: b.x, y: b.y, w: b.width, h: b.height });
+      return { img: plain(box('[data-foto="middag"] img')), sheet: plain(box('[data-testid="hero-poster"]')), svg: plain(box('[data-testid="hero-poster"] svg')), view: plain(box('.hs-foto')) };
+    });
+    const at = `${width} px`;
+    const scale = r.img.w / HERO_PHOTO.width;
+    expect(Math.abs(r.img.h - HERO_PHOTO.height * scale), `${at}: foto niet vervormd`).toBeLessThan(1);
+    // The sheet fills the opening, within one pixel of the photo.
+    const tol = Math.max(1, scale);
+    expect(Math.abs(r.sheet.x - (r.img.x + HERO_OPENING.left * scale)), `${at}: links`).toBeLessThan(tol);
+    expect(Math.abs(r.sheet.y - (r.img.y + HERO_OPENING.top * scale)), `${at}: boven`).toBeLessThan(tol);
+    expect(Math.abs(r.sheet.w - HERO_OPENING.width * scale), `${at}: breedte`).toBeLessThan(tol);
+    expect(Math.abs(r.sheet.h - HERO_OPENING.height * scale), `${at}: hoogte`).toBeLessThan(tol);
+    // The drawing itself is not cut off by the frame.
+    expect(r.svg.y, at).toBeGreaterThanOrEqual(r.sheet.y - 0.5);
+    expect(r.svg.y + r.svg.h, at).toBeLessThanOrEqual(r.sheet.y + r.sheet.h + 0.5);
+    expect(r.svg.w, at).toBeGreaterThan(r.sheet.w - 1);
+    // The whole box is covered by the photo.
+    expect(r.img.x, at).toBeLessThanOrEqual(r.view.x + 0.5);
+    expect(r.img.x + r.img.w, at).toBeGreaterThanOrEqual(r.view.x + r.view.w - 0.5);
+    expect(r.img.y + r.img.h, at).toBeGreaterThanOrEqual(r.view.y + r.view.h - 0.5);
+  }
 });

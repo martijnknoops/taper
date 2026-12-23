@@ -1,7 +1,9 @@
+import fs from 'node:fs';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import sharp from 'sharp';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { lightAt } from '@/lib/hero-light';
+import { HERO_OPENING, HERO_PHOTO, HERO_WIDTHS, LIGHTS, heroSrcSet, lightAt } from '@/lib/hero-photo';
 import { demoPosterConfig } from '@/lib/poster/demo-config';
 import { renderPosterSvg } from '@/lib/poster/render';
 
@@ -17,6 +19,30 @@ describe('licht volgens het uur', () => {
     [17, 'avond'],
     [23, 'avond'],
   ])('%i uur: %s', (hour, light) => expect(lightAt(hour)).toBe(light));
+});
+
+describe("foto's van de hero", () => {
+  it('per uur de juiste foto', () => {
+    expect(heroSrcSet(lightAt(8), 'avif')).toContain('/hero/hero-ochtend-1344.avif 1344w');
+    expect(heroSrcSet(lightAt(13), 'webp')).toContain('/hero/hero-middag-640.webp 640w');
+    expect(heroSrcSet(lightAt(22), 'avif')).toContain('/hero/hero-avond-960.avif 960w');
+  });
+
+  it('elk bestand bestaat, met de juiste maat en zonder metadata', async () => {
+    for (const light of LIGHTS)
+      for (const w of HERO_WIDTHS)
+        for (const ext of ['avif', 'webp']) {
+          const file = `public/hero/hero-${light}-${w}.${ext}`;
+          expect(fs.existsSync(file), file).toBe(true);
+          const m = await sharp(file).metadata();
+          expect([m.width, m.height], file).toEqual([w, Math.round((w * HERO_PHOTO.height) / HERO_PHOTO.width)]);
+          expect([m.exif, m.xmp, m.iptc], file).toEqual([undefined, undefined, undefined]);
+        }
+  });
+
+  it('de opening heeft ongeveer de verhouding van een poster van 50 × 70', () => {
+    expect(Math.abs(HERO_OPENING.width / HERO_OPENING.height - 5 / 7)).toBeLessThan(0.01);
+  });
 });
 
 describe('poster met replay', () => {
@@ -51,9 +77,12 @@ describe('schakelaar HOME_HERO', () => {
     expect(order).toEqual([...order].sort((a, b) => a - b));
   });
 
-  it("'scene': de getekende muur in middaglicht, zonder het blok met de sfeerbeelden; de rest is gelijk", async () => {
+  it("'scene': de kamer in middaglicht, zonder het blok met de sfeerbeelden; de rest is gelijk", async () => {
     const [scene, classic] = [await home('scene'), await home('klassiek')];
     expect(scene).toContain('data-licht="middag"');
+    expect(scene).toContain('hero-middag-1344.avif');
+    expect(scene).not.toMatch(/hero-(ochtend|avond)/);
+    expect(scene).toContain('Impressie, gemaakt met AI');
     expect(scene).not.toContain('home-mix');
     expect(scene).toContain('Voorbeeldposter met een verzonnen route en verzonnen gegevens.');
     const rest = (html: string) => html.slice(html.indexOf('Zo werkt het'));

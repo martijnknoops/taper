@@ -1331,3 +1331,18 @@ In welk veld het ordernummer staat, blijft een aanname; `order_id` en `id` worde
 - *De muur volgt de klok, niet de donkere modus.* 's Middags blijft de muur dus licht, ook met een donkere site eromheen.
 - *Weggelaten met `'scene'`:* het blok met de twee sfeerbeelden en de voorbeeldposter. Kast en lamp staan niet op een gsm, de lamp pas vanaf 1024 px.
 - *Met minder beweging is "Opnieuw afspelen" verborgen:* er valt dan niets af te spelen.
+
+**2026-12-23: De hero toont een foto van een kamer in drie lichtstanden, met de echte poster in de lijst.** Vervangt de getekende muur van eerder
+vandaag; de keuzes over de animatie blijven gelden.
+- *Plaats van de poster:* de opening van de lijst is nagemeten op de helderheid van de drie originelen: x 789 tot 1003, y 138 tot 441, in alle
+  drie gelijk (`HERO_OPENING` in `lib/hero-photo.ts`). Foto en poster worden uit dezelfde getallen geplaatst, ook als de foto bijgesneden is.
+  De poster staat er als 50 × 70, de verhouding van de opening. Nieuwe foto's: opnieuw meten.
+- *Uitsnede:* vanaf 1024 px de hele foto (16:9), op een gsm 4:5 rond de lijst, daartussen 4:3. Onder 1024 px staat de tekst boven de foto, op de
+  gewone achtergrond.
+- *Laden:* altijd eerst de middagfoto; 's ochtends of 's avonds komt de andere erbij en wisselt ze samen met de tekstkleur, pas als ze geladen is.
+  Lukt dat niet, dan blijft de middag staan. Dat is een tweede bestand van minder dan 50 kB (AVIF). Alternatief: een scriptje dat vóór het laden
+  het uur kiest; dat bespaart weinig en maakt de code kwetsbaarder.
+- *Een eigen script (`npm run hero`)* en niet `npm run sfeer`: dat laatste maakt de lijst van sfeerbeelden, met andere breedtes en plaatsen.
+  De kwaliteit staat iets hoger, omdat de originelen klein zijn en een gsm ze vergroot.
+- *Contrast:* 's avonds ligt er een zachte donkere laag achter de witte tekst.
+- *Label:* "Impressie, gemaakt met AI" staat links onder de foto, zoals bij de sfeerbeelden.
