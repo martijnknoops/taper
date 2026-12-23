@@ -1318,3 +1318,16 @@ die volgt de dagelijkse taak op.
 Nagekeken in de route: de handtekening (HMAC-SHA256 van de ruwe body met de API-sleutel, lowercase hex) klopt met de documentatie, en de drie
 topics (`completed`, `failed`, `shipped`) mogen dezelfde behandeling krijgen: de status ophalen, wat bij een tweede pakket niets dubbel doet.
 In welk veld het ordernummer staat, blijft een aanname; `order_id` en `id` worden herkend, anders worden alle open bestellingen nagekeken.
+
+**2026-12-23: Nieuwe hero met muur en licht (`HOME_HERO` in `lib/features.ts`), alleen om te testen.**
+- *De poster animeren:* de server tekent de gewone, afgewerkte poster en zet er alleen merktekens op (`replay`, uit tenzij gevraagd).
+  `lib/poster/replay.ts` verbergt en toont in de browser stukken van die tekening en zet daarna alles exact terug. Zo blijven editor, PDF en PNG
+  ongewijzigd (een test vergelijkt de tekening) en ziet wie geen JavaScript of minder beweging heeft meteen de hele poster.
+  Alternatief: de poster 60 keer per seconde opnieuw tekenen; dat is trager en vraagt een aparte voortgang in de tekencode.
+- *De poster staat even afgewerkt en begint dan te lopen.* Leeg starten zou bij een trage verbinding een lege poster tonen.
+- *Het gemiddelde tempo telt niet mee op:* dat is een gemiddelde, geen teller.
+- *De slogan in plaats van de zin uit de schets* ("Elke dag opnieuw in een ander licht"), met de zin die er al stond. Het labeltje "Avondlamp" uit de
+  schets staat niet op de site, net als de knoppen voor het moment.
+- *De muur volgt de klok, niet de donkere modus.* 's Middags blijft de muur dus licht, ook met een donkere site eromheen.
+- *Weggelaten met `'scene'`:* het blok met de twee sfeerbeelden en de voorbeeldposter. Kast en lamp staan niet op een gsm, de lamp pas vanaf 1024 px.
+- *Met minder beweging is "Opnieuw afspelen" verborgen:* er valt dan niets af te spelen.

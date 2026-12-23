@@ -772,3 +772,32 @@ Opdracht `docs/opdrachten/printumo-webhook-url-2026-12-23.md`, branch `printumo-
 - Echte orders sturen `webhook_url` mee; sandbox-orders niet. De dry-run toont dezelfde body. Het bypass-geheim van Vercel gaat nooit mee.
 - `npm test`, typecheck en lint groen. Browsertests van Printumo groen.
 - Niet getest: een echte webhook. Dat kan pas bij de eerste echte order; kijk dan in de tijdlijn naar `printumo-webhook`.
+
+## Hero met muur en licht: klaar om te testen op de preview (23 december 2026)
+
+Opdracht `docs/opdrachten/hero-scene-2026-12-23.md`, branch `hero-scene/2026-12-23`. Niet mergen zonder akkoord van Martijn.
+
+**Klaar**
+- Getekende muur met kast, lamp en de echte voorbeeldposter. Licht volgens het uur van de bezoeker; de route loopt in 6 seconden af.
+- Schakelaar `HOME_HERO` in `lib/features.ts`. Met `'klassiek'` is de homepage gelijk aan de vorige (HTML één keer volledig vergeleken: identiek).
+
+**Gemeten met Lighthouse 13, in de container** (productiebuild op localhost, telkens 3 keer, mediaan)
+
+| | Score | LCP | CLS |
+|---|---|---|---|
+| Mobiel, voor | 78 | 5,9 s | 0 |
+| Mobiel, na | 98 | 1,1 s | 0 |
+| Computer, voor | 98 | 1,1 s | 0 |
+| Computer, na | 100 | 0,3 s | 0 |
+
+De winst komt vooral doordat bovenaan geen foto meer moet laden. Toegankelijkheid: 100, voor en na.
+Laagste contrast van de tekst op de muur: 7,6:1 (avond), gemeten in de drie lichtstanden op 390, 768, 1024 en 1440 px.
+
+**Getest**
+- `npm test`: 611 groen. Volledige browsertests: 378 groen, 37 overgeslagen (waaronder twee over het blok met de sfeerbeelden, dat met `'scene'` niet
+  bestaat). Typecheck en lint schoon.
+- Nieuw: grenzen 6, 11 en 17 uur, `'klassiek'`, afspelen, overslaan, minder beweging, verborgen tab, geen waarschuwing in de console.
+
+**Open**
+- Lighthouse op de preview zelf: die bestaat pas na de push en zit achter de login van Vercel.
+- Martijn bekijkt de preview en beslist.

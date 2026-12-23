@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { HOME_HERO } from '../../lib/features';
 import { answerText, faq } from '../../content/vragen';
 
 /** Phase 13: socials, findability, mood photos (example photos via TAPER_SFEER_VOORBEELD) and the editor steps. */
@@ -78,21 +79,23 @@ test('korte feitelijke alinea op home, zone-2, formaten en vragen; wedstrijden n
 
 test('sfeerbeelden: AVIF en WebP zonder metadata, alleen het eerste beeld boven de vouw niet lazy', async ({ page, request }) => {
   await page.goto('/');
-  // Homepage block: photo · poster · photo (HOME_MIX), the first photo is above the fold.
-  const mix = page.getByTestId('home-mix');
-  await expect(mix).toHaveAttribute('aria-label', 'Taper aan de muur en een voorbeeldposter');
-  const parts = await mix.locator('[data-testid="home-mix-beeld"], [data-testid="home-mix-poster"]').evaluateAll((els) =>
-    els.map((e) => e.querySelector('[data-sfeer]')?.getAttribute('data-sfeer') ?? 'poster'),
-  );
-  expect(parts).toEqual(['zone2-1-de-muur', 'poster', 'zone2-6-watersportbaan']);
-  await expect(mix.getByTestId('ai-bijschrift')).toHaveCount(2);
-  await expect(mix.getByTestId('ai-bijschrift').first()).toHaveText('Impressie, gemaakt met AI');
-  await expect(mix.getByTestId('home-mix-poster')).toContainText('Voorbeeldposter met een verzonnen route en verzonnen gegevens.');
-  const mixImgs = mix.locator('img');
-  await expect(mixImgs.first()).toHaveAttribute('loading', 'eager');
-  await expect(mixImgs.last()).toHaveAttribute('loading', 'lazy');
-  await expect(mix.locator('source[type="image/avif"]').first()).toHaveAttribute('srcset', /zone2-1-de-muur-640\.avif 640w/);
-  await expect.poll(() => mixImgs.first().evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0)).toBe(true);
+  if (HOME_HERO === 'klassiek') {
+    // Homepage block: photo · poster · photo (HOME_MIX), the first photo is above the fold.
+    const mix = page.getByTestId('home-mix');
+    await expect(mix).toHaveAttribute('aria-label', 'Taper aan de muur en een voorbeeldposter');
+    const parts = await mix.locator('[data-testid="home-mix-beeld"], [data-testid="home-mix-poster"]').evaluateAll((els) =>
+      els.map((e) => e.querySelector('[data-sfeer]')?.getAttribute('data-sfeer') ?? 'poster'),
+    );
+    expect(parts).toEqual(['zone2-1-de-muur', 'poster', 'zone2-6-watersportbaan']);
+    await expect(mix.getByTestId('ai-bijschrift')).toHaveCount(2);
+    await expect(mix.getByTestId('ai-bijschrift').first()).toHaveText('Impressie, gemaakt met AI');
+    await expect(mix.getByTestId('home-mix-poster')).toContainText('Voorbeeldposter met een verzonnen route en verzonnen gegevens.');
+    const mixImgs = mix.locator('img');
+    await expect(mixImgs.first()).toHaveAttribute('loading', 'eager');
+    await expect(mixImgs.last()).toHaveAttribute('loading', 'lazy');
+    await expect(mix.locator('source[type="image/avif"]').first()).toHaveAttribute('srcset', /zone2-1-de-muur-640\.avif 640w/);
+    await expect.poll(() => mixImgs.first().evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0)).toBe(true);
+  } else await expect(page.getByTestId('home-mix')).toHaveCount(0);
   // The single home photo (example photo in the tests) sits lower on the page: lazy.
   const home = page.getByTestId('sfeer-home').locator('picture');
   await expect(home).toHaveCount(1);

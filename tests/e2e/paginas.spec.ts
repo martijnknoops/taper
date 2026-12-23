@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { HOME_HERO } from '../../lib/features';
 
 /** Phase 12, part A: new and reworked pages, footer, TODO markers. */
 
@@ -91,10 +92,12 @@ test('homepage: nieuwe inleiding; korte feiten in vier alinea\'s met de leverter
   ]);
   const kortSectie = page.locator('section').filter({ has: page.getByRole('heading', { name: 'In het kort', level: 2 }) });
   await expect(kortSectie.getByTestId('kort')).toBeVisible();
-  // Room above the buttons: at least 32 px between the list and "Maak je poster".
-  const list = await page.getByTestId('home-feiten').boundingBox();
-  const button = await page.locator('main').getByRole('link', { name: 'Maak je poster' }).first().boundingBox();
-  expect(button!.y - (list!.y + list!.height)).toBeGreaterThanOrEqual(31.5);
+  if (HOME_HERO === 'klassiek') {
+    // Room above the buttons: at least 32 px between the list and "Maak je poster".
+    const list = await page.getByTestId('home-feiten').boundingBox();
+    const button = await page.locator('main').getByRole('link', { name: 'Maak je poster' }).first().boundingBox();
+    expect(button!.y - (list!.y + list!.height)).toBeGreaterThanOrEqual(31.5);
+  }
   for (const p of ['/', '/formaten', '/zone-2', '/vragen']) {
     await page.goto(p);
     const kort = page.getByTestId('kort').locator('p');

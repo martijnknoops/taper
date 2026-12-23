@@ -164,6 +164,8 @@ export function mix(a: string, b: string, f: number): string {
 
 // ---------- route helpers ----------
 
+const replayMark = (ro: RenderOptions, part: 'route' | 'profiel' | 'km' | 'tijd' | 'hoogte') => (ro.replay ? ` data-replay="${part}"` : '');
+
 /** Like pointAt, but a distance in the part that was cut off (privacy zone) gives the nearest visible end of the route. */
 function nearestPointAt(p: RoutePoint[], dist: number): RoutePoint {
   if (dist <= p[0]![3]) return p[0]!;
@@ -186,6 +188,11 @@ export interface RenderOptions {
   title?: string;
   /** Only for the comparison sheet (scripts/poster-review.ts); everything else uses MIN_MAP_SHARE. */
   minMapShare?: number;
+  /**
+   * Only for the replay on the homepage (lib/poster/replay.ts): marks the route, the profile and the figures with
+   * `data-replay`. Without it the SVG is exactly the same as before, so editor, PDF and PNG never change.
+   */
+  replay?: boolean;
 }
 
 /**
@@ -462,7 +469,7 @@ export function renderPoster(input: PosterConfig, ro: RenderOptions): { svg: str
     if (zone3) parts.push(z3.style === 'ringen' ? renderRings(cfg, pal, legColour, bx, by, bw, bh) : renderRidges(cfg, pal, legColour, bx, by, bw, bh));
     else if (multi && multi.kind === 'etappes' && multi.layout === 'raster') parts.push(renderGrid(cfg, pal, legColour, bx, by, bw, bh, landscape));
     else if (multi) parts.push(renderMultiMap(cfg, pal, legColour, bx, by, bw, bh));
-    else parts.push(renderMap(cfg, pal, bx, by, bw, bh));
+    else parts.push(renderMap(cfg, pal, bx, by, bw, bh, replayMark(ro, 'route')));
   };
 
   if (landscape) {
@@ -482,7 +489,7 @@ export function renderPoster(input: PosterConfig, ro: RenderOptions): { svg: str
   }
 
   if (showProfile) {
-    parts.push(renderProfile(cfg.route.points, pal, colX, y, CW, profileHeight, f.distanceM));
+    parts.push(renderProfile(cfg.route.points, pal, colX, y, CW, profileHeight, f.distanceM, replayMark(ro, 'profiel')));
     y += profileHeight + 16;
   }
 
@@ -515,7 +522,8 @@ export function renderPoster(input: PosterConfig, ro: RenderOptions): { svg: str
       const x = colX + (i % perRow) * (cellW + gap);
       const cy = y + Math.floor(i / perRow) * (statRowH + 10);
       const valueSize = Math.min(statSize, (statSize * (cellW - 6)) / Math.max(1, textWidth(v, roles.title, statSize)));
-      parts.push(textEl(x, cy + 24 + statSize * 0.8, v, roles.title, valueSize, pal.ink));
+      const part = ({ kilometer: 'km', tijd: 'tijd', hoogtemeters: 'hoogte' } as Record<string, 'km' | 'tijd' | 'hoogte' | undefined>)[label];
+      parts.push(textEl(x, cy + 24 + statSize * 0.8, v, roles.title, valueSize, pal.ink, part ? replayMark(ro, part) : ''));
       const labelSize = Math.max(16, Math.min(25, (25 * (cellW - 6)) / Math.max(1, textWidth(label, BODY, 25))));
       parts.push(textEl(x, cy + 24 + statSize + 8 + 25, label, BODY, labelSize, pal.ink, ' opacity="0.75"'));
     });
@@ -862,7 +870,7 @@ function renderTexture(kind: Exclude<Texture, 'auto'>, x: number, y: number, w: 
   return '';
 }
 
-function renderMap(cfg: PosterConfig, pal: Palette, bx: number, by: number, bw: number, bh: number): string {
+function renderMap(cfg: PosterConfig, pal: Palette, bx: number, by: number, bw: number, bh: number, mark: string): string {
   const o = cfg.options;
   const f = cfg.facts;
   const pts = cfg.route.points;
@@ -904,7 +912,7 @@ function renderMap(cfg: PosterConfig, pal: Palette, bx: number, by: number, bw: 
       g.push(`<line x1="${n(X(c.a))}" y1="${n(Y(c.a))}" x2="${n(X(c.b))}" y2="${n(Y(c.b))}" stroke="${mix(pal.fast, pal.slow, fr)}"/>`);
     }
   }
-  out.push(`<g fill="none" stroke-width="${n(lw)}" stroke-linecap="round" stroke-linejoin="round">${g.join('')}</g>`);
+  out.push(`<g fill="none" stroke-width="${n(lw)}" stroke-linecap="round" stroke-linejoin="round"${mark}>${g.join('')}</g>`);
 
   if (o.kms) {
     const step = f.distanceM >= 40000 ? 20000 : f.distanceM >= 8000 ? 5000 : 1000;
@@ -934,7 +942,7 @@ function renderMap(cfg: PosterConfig, pal: Palette, bx: number, by: number, bw: 
   return out.join('');
 }
 
-function renderProfile(pts: RoutePoint[], pal: Palette, bx: number, by: number, bw: number, bh: number, total: number): string {
+function renderProfile(pts: RoutePoint[], pal: Palette, bx: number, by: number, bw: number, bh: number, total: number, mark: string): string {
   const ep = pts.filter((p) => p[2] !== null);
   if (ep.length < 2) return '';
   const d0 = pts[0]![3];
@@ -948,7 +956,7 @@ function renderProfile(pts: RoutePoint[], pal: Palette, bx: number, by: number, 
     .map((p) => `${n(bx + ((p[3] - d0) / span) * bw)},${n(by + bh * 0.92 - ((p[2]! - e0) / (e1 - e0 || 1)) * bh * 0.84)}`)
     .join(' ');
   return (
-    `<polygon points="${n(bx)},${n(by + bh)} ${line} ${n(bx + bw)},${n(by + bh)}" fill="${pal.ink}" opacity="0.15"/>` +
+    `<polygon points="${n(bx)},${n(by + bh)} ${line} ${n(bx + bw)},${n(by + bh)}" fill="${pal.ink}" opacity="0.15"${mark}/>` +
     `<polyline points="${line}" fill="none" stroke="${pal.ink}" stroke-width="2"/>`
   );
 }
