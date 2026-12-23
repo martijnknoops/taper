@@ -417,7 +417,7 @@ persoonlijke code € 1 voor één poster zonder lijst. Jij bevestigt elke order
   vermelding "Voorlopige prijzen" aanpassen: die staat nu vast in de site, ook als de winkel live is.
 - [ ] Testbetaling in Mollie-testmodus geslaagd ("Testkoppeling op de preview", stap 6, volledige testlijst).
 - [ ] Productiedatabase klaar: alle migraties uitgevoerd met `--doel=productie` en gecontroleerd (zie "Productiedatabase
-  (eenmalig)"). Op de preview-database zijn `0000` tot en met `0008` al uitgevoerd (`0009`, kortingscodes, nog niet: eerst uitvoeren, dan pas de nieuwe code online); `0006` (16 december 2026) sloot daar de tabellen
+  (eenmalig)"). Op de preview-database zijn `0000` tot en met `0009` al uitgevoerd (`0009`, kortingscodes, op 23 december 2026; op productie eerst `0009`, dan pas de nieuwe code online); `0006` (16 december 2026) sloot daar de tabellen
   af voor de publieke API. Controle, alleen-lezen: `npx tsx scripts/check-db-access.ts --doel=preview` of `--doel=productie` toont
   bij elke tabel `rls: true` en niets onder `anon` en `authenticated`.
 - [ ] Vragen aan de boekhouder gesteld (zie "Vragen voor de boekhouder"). De winkel maakt nu zelf geen facturen en splitst de btw niet uit: klanten krijgen een bevestiging met

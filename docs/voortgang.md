@@ -876,7 +876,7 @@ Opdracht van Martijn in de chat, branch `lettertypes/2026-12-23` vanaf `main`.
 **Getest**
 - `npm test`: 630 groen. Volledige browsertests: 382 groen, 37 overgeslagen. Typecheck en lint schoon.
 
-## Kortingscodes met eigen bedrag en keuze van de lijst: klaar op de branch, migratie nog niet uitgevoerd (23 december 2026)
+## Kortingscodes met eigen bedrag en keuze van de lijst: klaar op de branch, test op de preview staat open (23 december 2026)
 
 Opdracht `docs/opdrachten/kortingscodes-2026-12-23.md`, branch `kortingscodes/2026-12-23` vanaf `origin/main`.
 
@@ -891,6 +891,6 @@ Opdracht `docs/opdrachten/kortingscodes-2026-12-23.md`, branch `kortingscodes/20
   in de lijst verplaatst (van een eigen kolom naar onder de code); daarna zijn de browsertests van de kortingscodes opnieuw gedraaid: 14 groen.
 
 **Open**
-- Migratie `0009_kortingscodes_bedrag_en_lijst` op de preview-database, met toestemming van Martijn. Pas daarna de branch pushen: zonder de migratie werken
-  kortingscodes op de preview niet. Dan op de preview een code van € 5 voor met lijst testen (stappen in `docs/lancering.md`).
+- Migratie `0009_kortingscodes_bedrag_en_lijst` is op 23 december 2026 uitgevoerd op de preview-database, met toestemming van Martijn (10 van de 10).
+- Na het pushen op de preview een code van € 5 voor met lijst testen (stappen in `docs/lancering.md`).
 - Dezelfde migratie op productie, opnieuw met toestemming, vlak vóór de merge naar `main`.
