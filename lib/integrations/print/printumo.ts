@@ -87,6 +87,29 @@ export function createPrintumoPrint(apiKey: string, mode: 'draft' | 'live' = 'dr
     return null;
   }
 
+  /**
+   * Looks for orders in GET /orders, newest first, until all are found, the list ends or LIST_PAGES pages are read.
+   * Only the order itself is kept for the log, never the list: that holds the data of other customers.
+   */
+  async function searchList(ids: string[]): Promise<{ found: Map<string, PrintCall>; error: string | null; pages: number }> {
+    const found = new Map<string, PrintCall>();
+    const wanted = new Set(ids);
+    let pages = 0;
+    while (found.size < wanted.size && pages < LIST_PAGES) {
+      const r = await call('GET', listPath(++pages));
+      if (!r.ok) return { found, error: r.error, pages };
+      const { status, body } = r.response as { status: number; body: Json };
+      if (!Array.isArray(body.data)) return { found, error: 'Onverwacht antwoord', pages };
+      // Not "fewer than per_page": Printumo may use a lower maximum than we ask for.
+      if (!body.data.length) break;
+      for (const order of body.data.filter(isObject)) {
+        const id = idOf(order.id);
+        if (id && wanted.has(id) && !found.has(id)) found.set(id, { ...strip(r), externalId: id, response: { status, page: pages, order }, ...orderStatus(order) });
+      }
+    }
+    return { found, error: null, pages };
+  }
+
   return {
     partner: 'printumo',
     mode,
@@ -129,27 +152,39 @@ export function createPrintumoPrint(apiKey: string, mode: 'draft' | 'live' = 'dr
       const problem = idProblem(orderId);
       return problem ? { ...strip(r), ok: false, ...problem } : { ...strip(r), externalId: orderId, status };
     },
-    async getStatus(externalId, imageOrderId) {
+    async getStatus(externalId, opts) {
       if (production && externalId.startsWith(PRINTUMO_SANDBOX_PREFIX))
         return { ok: false, request: null, response: null, externalId, status: 'geweigerd', trackingUrl: null, error: `Order ${externalId} is een sandbox-order: die telt niet op productie`, uncertain: false };
-      // The image order says whether the poster file itself was accepted.
-      const image = imageOrderId ? await call('GET', `/api_image_orders/${encodeURIComponent(imageOrderId)}`) : null;
-      if (image && !image.ok) return { ...strip(image), externalId };
-      if (image && statusOf(image.data).toLowerCase() === 'failed') return { ...strip(image), externalId, status: 'failed' };
-      // TODO: path and field names of the order itself are not in the assignment; check them with the first sandbox order.
-      const order = await call('GET', `/orders/${encodeURIComponent(externalId)}`);
+      const path = `/orders/${encodeURIComponent(externalId)}`;
+      const direct = await call('GET', path);
+      if (direct.ok) return { ...strip(direct), externalId, ...orderStatus(direct.data) };
+      // Sandbox orders are only in the list: their own address gives a 404 (tested by Martijn, 23 December 2026).
+      if ((direct.response as { status?: number } | null)?.status !== 404 || opts?.listChecked) return { ...strip(direct), externalId };
+      const { found, error, pages } = await searchList([externalId]);
+      const hit = found.get(externalId);
+      if (hit) return { ...hit, request: [direct.request, hit.request] };
       return {
-        ...strip(order),
+        ...strip(direct),
         externalId,
-        ...(image ? { request: [image.request, order.request], response: { imageOrder: image.response, order: order.response } } : {}),
-        status: order.ok ? statusOf(order.data) : order.status,
-        trackingUrl: trackingOf(order.data),
+        request: [direct.request, { method: 'GET', url: listUrl(1), pages }],
+        error: error ? `Orderlijst van Printumo niet gelezen: ${error}` : `Order ${externalId} niet gevonden bij Printumo: niet op zijn eigen adres (404) en niet in de lijst met de nieuwste orders (${pages} ${pages === 1 ? 'pagina' : "pagina's"} bekeken)`,
       };
+    },
+    async getStatuses(externalIds) {
+      const { found, error } = await searchList(externalIds.filter((id) => !(production && id.startsWith(PRINTUMO_SANDBOX_PREFIX))));
+      return { found, error };
     },
   };
 }
 
+const LIST_PAGES = 4;
+const LIST_PER_PAGE = 250;
+const listPath = (page: number) => `/orders?page=${page}&per_page=${LIST_PER_PAGE}`;
+const listUrl = (page: number) => `${PRINTUMO_BASE_URL}${listPath(page)}`;
+
 const statusOf = (data: Json | null): string => (typeof data?.status === 'string' ? data.status : 'onbekend');
+/** An order has the same fields on its own address and in the list. */
+const orderStatus = (order: Json | null) => ({ status: statusOf(order), trackingUrl: trackingOf(order) });
 
 function warningsOf(r: PrintCall & { data: Json | null }): string[] {
   const body = (r.response as { body?: unknown } | null)?.body;

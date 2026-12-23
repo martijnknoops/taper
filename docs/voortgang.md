@@ -751,3 +751,16 @@ Opdracht `docs/opdrachten/login-code-2026-12-23.md`, branch `printumo/2026-12-22
 
 **Open (Martijn)**
 - Na de deploy op TP-2026-00021 op "Status ophalen bij drukker" klikken en kijken wat er bij "Aanroepen" staat.
+
+## Printumo: status uit de orderlijst – klaar (23 december 2026)
+
+**Klaar**
+- "Status ophalen" zoekt een order zonder eigen adres (404, zoals bij sandbox-orders) in de orderlijst van Printumo, met een duidelijke
+  melding als hij daar ook niet in staat.
+- De dagelijkse controle haalt die lijst één keer op voor alle open bestellingen.
+
+**Getest**
+- `npm test`: 598 groen, met antwoorden in de echte vorm. Typecheck en lint schoon. Browsertests rond drukker en beheer groen.
+
+**Niet getest**
+- De echte API vanuit Taper, en `fulfillments` met een echte track-en-trace. De inhoud van de webhook blijft een aanname.

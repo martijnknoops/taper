@@ -283,7 +283,7 @@ async function latestDraft(orderId: string) {
     .where(and(eq(printJobs.orderId, orderId), inArray(printJobs.action, ['draft', 'confirm']), isNotNull(printJobs.externalId)))
     .orderBy(desc(printJobs.createdAt))
     .limit(1);
-  return job ? { externalId: job.externalId!, imageOrderId: job.partner === 'printumo' ? imageOrderIdOf(job.response) : null, mode: job.mode, provider: printProviderFor(asPartner(job.partner)) } : null;
+  return job ? { externalId: job.externalId!, mode: job.mode, provider: printProviderFor(asPartner(job.partner)) } : null;
 }
 
 /** imageOrderIdOf() in SQL. */
@@ -363,6 +363,11 @@ export async function confirmDraftOrder(orderId: string, actorLabel: string): Pr
 
 /** Fetches the status at the printer (button in /beheer, and after every webhook). */
 export async function refreshPrintStatus(orderId: string, actorLabel: string): Promise<{ ok: boolean; message: string }> {
+  return refresh(orderId, actorLabel);
+}
+
+/** `list`: the orders found in one look at the printer's list (checkPrintumoOrders), so they need no call of their own. */
+async function refresh(orderId: string, actorLabel: string, list?: Map<string, PrintCall>): Promise<{ ok: boolean; message: string }> {
   const { order } = await load(orderId);
   await assertPrintable(order);
   const lost = await lostOrder(order);
@@ -370,7 +375,7 @@ export async function refreshPrintStatus(orderId: string, actorLabel: string): P
     const found = await recoverOrder(order, lost, actorLabel);
     if (!found.ok) return found;
     // Now it is an ordinary order. The order is found, whatever this second question gives.
-    const status = await refreshPrintStatus(orderId, actorLabel);
+    const status = await refresh(orderId, actorLabel);
     return { ok: true, message: `${found.message} ${status.message}` };
   }
   // An id from before the order was put back belongs to an earlier attempt.
@@ -380,7 +385,7 @@ export async function refreshPrintStatus(orderId: string, actorLabel: string): P
   // A really sent order may not get an invented status because the key or PRINT_MODE is gone.
   if (draft.mode !== 'mock' && provider.mode === 'mock')
     return { ok: false, message: notConnected(provider.partner) };
-  const call = await provider.getStatus(externalId, draft.imageOrderId);
+  const call = list?.get(externalId) ?? (await provider.getStatus(externalId, { listChecked: !!list }));
   const job = await logCall(provider, orderId, 'status', call);
   if (!call.ok) {
     await logEvent(await getDb(), { orderId, type: 'drukker', actor: actorLabel, reason: `Status ophalen mislukt: ${call.error}`, data: { jobId: job.id } });
@@ -432,8 +437,9 @@ const CHECK_BUDGET_MS = 240_000;
 
 /**
  * Fetches the status of every order at Printumo that is not delivered or cancelled yet. Printumo sends each webhook only
- * once, so the daily task (app/api/cron/printumo) does this too. One by one, the longest untouched first; what does not
- * fit in the time is for the next run.
+ * once, so the daily task (app/api/cron/printumo) does this too. The list of orders is fetched once for all of them; only
+ * an order that is not in it (too old) gets a call of its own. The longest untouched first; what does not fit in the time
+ * is for the next run.
  */
 export async function checkPrintumoOrders(actorLabel: string): Promise<{ checked: number; failed: number; skipped: number }> {
   assertWinkel();
@@ -457,22 +463,46 @@ export async function checkPrintumoOrders(actorLabel: string): Promise<{ checked
     )
     .orderBy(asc(orders.updatedAt));
   const end = Date.now() + CHECK_BUDGET_MS;
-  for (const o of open) {
-    if (Date.now() > end) {
-      result.skipped++;
-      continue;
+  const eachInTime = async <T extends { number: string }>(list: T[], work: (o: T) => Promise<void>) => {
+    for (const o of list) {
+      if (Date.now() > end) {
+        result.skipped++;
+        continue;
+      }
+      try {
+        await work(o);
+      } catch (e) {
+        result.failed++;
+        console.error(`[printumo] status van ${o.number} niet opgehaald:`, e instanceof Error ? e.message : e);
+      }
     }
-    try {
-      // Put back and sent to Gelato afterwards: then it is no longer an order at Printumo.
-      const order = (await load(o.id)).order;
-      if (!(await lostOrder(order)) && (await latestDraft(o.id))?.provider.partner !== 'printumo') continue;
-      if ((await refreshPrintStatus(o.id, actorLabel)).ok) result.checked++;
-      else result.failed++;
-    } catch (e) {
-      result.failed++;
-      console.error(`[printumo] status van ${o.number} niet opgehaald:`, e instanceof Error ? e.message : e);
+  };
+
+  // First which order ids to look for, also for orders whose id we do not know yet.
+  const sent: { id: string; number: string; externalId: string }[] = [];
+  await eachInTime(open, async (o) => {
+    const { order } = await load(o.id);
+    const lost = await lostOrder(order);
+    if (lost) {
+      await assertPrintable(order);
+      if (!(await recoverOrder(order, lost, actorLabel)).ok) {
+        result.failed++;
+        return;
+      }
     }
-  }
+    // Put back and sent to Gelato afterwards: then it is no longer an order at Printumo.
+    const draft = await latestDraft(o.id);
+    if (draft?.provider.partner === 'printumo') sent.push({ ...o, externalId: draft.externalId });
+  });
+  if (!sent.length) return result;
+
+  const list = await printProviderFor('printumo').getStatuses!(sent.map((o) => o.externalId));
+  if (list.error) console.error('[printumo] orderlijst niet (helemaal) gelezen:', list.error);
+  await eachInTime(sent, async (o) => {
+    // Without the list there is no point in asking for every order separately: the next run tries again.
+    if ((!list.error || list.found.has(o.externalId)) && (await refresh(o.id, actorLabel, list.found)).ok) result.checked++;
+    else result.failed++;
+  });
   return result;
 }
 

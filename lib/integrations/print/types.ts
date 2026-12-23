@@ -49,8 +49,10 @@ export interface PrintProvider {
   createDraft(input: PrintOrderInput): Promise<PrintCall>;
   /** Turns a draft into a real order. Only allowed when mode === 'live' (checked by the caller AND here). */
   confirmDraft(externalId: string): Promise<PrintCall>;
-  /** `imageOrderId`: Printumo's own number for the request that led to the order (see imageOrderIdOf). */
-  getStatus(externalId: string, imageOrderId?: string | null): Promise<PrintCall>;
+  /** `listChecked`: the order was already looked for with getStatuses(), so do not fetch the same list again. */
+  getStatus(externalId: string, opts?: { listChecked?: boolean }): Promise<PrintCall>;
+  /** Printumo only: many orders with one look at the list. `found` has only the orders in it; `error`: the list could not be read. */
+  getStatuses?(externalIds: string[]): Promise<{ found: Map<string, PrintCall>; error: string | null }>;
   /** Printumo only: looks up the order id of an accepted request. Read-only; ok only with an order id we may use. */
   findOrder?(imageOrderId: string): Promise<PrintCall>;
 }

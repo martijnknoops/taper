@@ -1303,3 +1303,9 @@ bewaarde antwoord in `print_jobs` gelezen.
 Heeft Printumo de order aanvaard maar ontbreekt het order-id, dan zoekt "Status ophalen" (en de webhook en de dagelijkse taak) het op en gaat
 de bestelling naar "In productie" of verder. Dat leest alleen, er wordt nooit opnieuw besteld, en alleen de laatste poging telt. Alle andere
 gevallen, zoals een time-out, blijven mensenwerk. Alternatief: ook dit met de hand oplossen; dan ontbreekt het order-id om op te volgen.
+
+**2026-12-23: De status van een Printumo-order komt zo nodig uit de lijst.**
+`GET /orders/{order_id}` geeft 404 voor sandbox-orders (getest door Martijn). Bij een 404 zoekt Taper de order in
+`GET /orders?page=N&per_page=250`, nieuwste eerst, hoogstens 4 pagina's (tot 1000 orders). De dagelijkse taak haalt die lijst één keer op voor
+alle open bestellingen; alleen een order die er niet in staat, krijgt nog een eigen aanvraag. In "Aanroepen" bewaren we alleen de gezochte
+order, nooit de lijst: daar staan gegevens van andere klanten in. Dit vervangt de eerdere aanname over het adres van de order.

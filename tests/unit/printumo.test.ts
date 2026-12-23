@@ -69,6 +69,13 @@ const imageIdOf = (orderId: string | null) => imageIds.get(orderId) ?? imageIds.
 const accepted = (id: string | null, extra: object = {}) => ({ [`POST ${API}/api_image_orders`]: () => json(imageOrder(id, extra), 202) });
 const imageStatus = (id: string, extra: object = {}) => ({ [`GET ${API}/api_image_orders/${imageIdOf(id)}`]: () => json(imageOrder(id, extra)) });
 
+/** GET /orders, shape of the real answer (23 December 2026). Every page after the given ones is empty. */
+const listed = (id: string, status: string, extra: object = {}) => ({ id, status, source_type: 'SandboxOrder', line_items: [], ...extra });
+const ordersList = (...pages: object[][]) => Object.fromEntries([1, 2, 3, 4].map((n) => [`GET ${API}/orders?page=${n}&per_page=250`, () => json({ success: true, data: pages[n - 1] ?? [] })]));
+/** The own address of an order: a 404 for sandbox orders. */
+const noAddress = { [`GET ${API}/orders/`]: () => json({ success: false, error: 'Not found' }, 404) };
+const gets = (spy: ReturnType<typeof mockFetch>) => spy.mock.calls.map((c) => String(c[0]).replace(API, ''));
+
 afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllEnvs();
@@ -281,17 +288,49 @@ describe('Printumo-client', () => {
     expect(await client.createDraft(input('30x40-mat-zwart'))).toMatchObject({ ok: false, uncertain: true, externalId: null, error: expect.stringContaining(`aanvraag ${imageIdOf(null)}`) });
   });
 
-  it('status: eerst de aanvraag, dan de order zelf met track-en-trace', async () => {
-    const order = { [`GET ${API}/orders/sandbox-1`]: () => json({ success: true, data: { status: 'IN_TRANSIT', fulfillments: [{ tracking_url: null }, { tracking_url: 'https://track.test/1' }] } }) };
-    const image = String(imageIdOf('sandbox-1'));
-    mockFetch({ ...imageStatus('sandbox-1'), ...order });
-    expect(await client.getStatus('sandbox-1', image)).toMatchObject({ ok: true, externalId: 'sandbox-1', status: 'IN_TRANSIT', trackingUrl: 'https://track.test/1' });
+  it('status van een echte order: van zijn eigen adres, zonder de lijst', async () => {
+    const spy = mockFetch({ [`GET ${API}/orders/4711`]: () => json({ success: true, data: { id: '4711', status: 'IN_TRANSIT', fulfillments: [{ tracking_url: null }, { tracking_url: 'https://track.test/1' }] } }) });
+    expect(await client.getStatus('4711')).toMatchObject({ ok: true, externalId: '4711', status: 'IN_TRANSIT', trackingUrl: 'https://track.test/1' });
+    expect(gets(spy)).toEqual(['/orders/4711']);
+  });
+
+  it('status van een sandbox-order: na een 404 uit de lijst, die zelf niet bewaard wordt', async () => {
+    const spy = mockFetch({
+      ...noAddress,
+      ...ordersList([listed('sandbox-ander', 'DELIVERED', { email: 'iemand@anders.test' })], [listed('sandbox-1', 'IN_TRANSIT', { fulfillments: [{ tracking_url: 'https://track.test/1' }] })], [listed('sandbox-oud', 'PRINTED')]),
+    });
+    const r = await client.getStatus('sandbox-1');
+    expect(r).toMatchObject({ ok: true, externalId: 'sandbox-1', status: 'IN_TRANSIT', trackingUrl: 'https://track.test/1', error: null });
+    // Stops at the page where it was found.
+    expect(gets(spy)).toEqual(['/orders/sandbox-1', '/orders?page=1&per_page=250', '/orders?page=2&per_page=250']);
+    expect(JSON.stringify(r)).not.toMatch(/iemand@anders|sandbox-ander/);
+  });
+
+  it('zonder fulfillments in de lijst: gewoon geen track-en-trace', async () => {
+    mockFetch({ ...noAddress, ...ordersList([listed('sandbox-1', 'UNFULFILLED')]) });
+    expect(await client.getStatus('sandbox-1')).toMatchObject({ ok: true, status: 'UNFULFILLED', trackingUrl: null });
+  });
+
+  it('nergens gevonden: een duidelijke melding, na het einde van de lijst of na 4 pagina\'s', async () => {
+    const other = [listed('sandbox-x', 'PRINTED')];
+    for (const [pages, calls] of [
+      [[other], 3],
+      [[other, other, other, other], 5],
+    ] as const) {
+      const spy = mockFetch({ ...noAddress, ...ordersList(...pages) });
+      expect(await client.getStatus('sandbox-1')).toMatchObject({ ok: false, uncertain: false, error: expect.stringMatching(/sandbox-1 niet gevonden bij Printumo.*lijst met de nieuwste orders/) });
+      expect(spy).toHaveBeenCalledTimes(calls);
+      spy.mockRestore();
+    }
+  });
+
+  it('alleen een 404 leidt naar de lijst; een onleesbare lijst is een fout', async () => {
+    const spy = mockFetch({ [`GET ${API}/orders/`]: () => json({ success: false }, 500) });
+    expect(await client.getStatus('sandbox-1')).toMatchObject({ ok: false, error: 'HTTP 500' });
+    expect(spy).toHaveBeenCalledTimes(1);
     vi.restoreAllMocks();
-    mockFetch(order);
-    expect(await client.getStatus('sandbox-1')).toMatchObject({ ok: true, status: 'IN_TRANSIT' });
-    vi.restoreAllMocks();
-    mockFetch(imageStatus('sandbox-1', { status: 'failed', error_message: 'kapot' }));
-    expect(await client.getStatus('sandbox-1', image)).toMatchObject({ ok: true, status: 'failed', trackingUrl: null });
+    mockFetch({ ...noAddress, [`GET ${API}/orders?`]: () => json({ success: false }, 503) });
+    expect(await client.getStatus('sandbox-1')).toMatchObject({ ok: false, error: expect.stringContaining('Orderlijst van Printumo niet gelezen: HTTP 503') });
   });
 
   it('vertaalt elke status uit de opdracht', () => {
@@ -327,8 +366,8 @@ describe('bestelling bij Printumo', () => {
     const spy = mockFetch({
       ...profiles,
       ...accepted('sandbox-77', { warnings: ['let op de rand'] }),
-      ...imageStatus('sandbox-77'),
-      [`GET ${API}/orders/sandbox-77`]: () => json({ success: true, data: { status: 'PRINTED', fulfillments: [] } }),
+      ...noAddress,
+      ...ordersList([listed('sandbox-77', 'PRINTED', { fulfillments: [] })]),
     });
     const order = await waitingOrder();
     expect(spy).not.toHaveBeenCalled();
@@ -633,7 +672,6 @@ describe('productie', () => {
     mockFetch({
       ...profiles,
       ...accepted('4242'),
-      ...imageStatus('4242'),
       [`GET ${API}/orders/4242`]: () => json({ success: true, data: { status: 'IN_TRANSIT', fulfillments: [] } }),
     });
     await confirmDraftOrder(sent.id, 'test');
@@ -683,12 +721,12 @@ describe('onzekere bestelling herstellen met het nummer van de aanvraag', () => 
     await transition(order.id, 'drukker_onzeker', 'print', { reason: 'test' });
     return order;
   }
-  const orderStatus = (id: string, s: string) => ({ [`GET ${API}/orders/${id}`]: () => json({ success: true, data: { status: s, fulfillments: [{ tracking_url: 'https://track.test/h' }] } }) });
+  const orderStatus = (...found: [id: string, status: string][]) => ({ ...noAddress, ...ordersList(found.map(([id, s]) => listed(id, s, { fulfillments: [{ tracking_url: 'https://track.test/h' }] }))) });
   const confirmOf = async (id: string) => (await jobsOf(id)).find((j) => j.action === 'confirm')!;
 
   it('status ophalen vindt het order-id en zet de bestelling goed, zonder nieuwe order', async () => {
     use(PRINTUMO);
-    const spy = mockFetch({ ...imageStatus('sandbox-h1'), ...orderStatus('sandbox-h1', 'PRINTED') });
+    const spy = mockFetch({ ...imageStatus('sandbox-h1'), ...orderStatus(['sandbox-h1', 'PRINTED']) });
     const order = await lost('sandbox-h1');
     expect(await panel(order.id)).toContain('Status ophalen bij drukker');
     expect(await refreshPrintStatus(order.id, 'test')).toMatchObject({ ok: true, message: expect.stringContaining('Order sandbox-h1 teruggevonden') });
@@ -700,18 +738,18 @@ describe('onzekere bestelling herstellen met het nummer van de aanvraag', () => 
 
   it('is de poster al onderweg, dan komt de bestelling meteen op verzonden, met één mail', async () => {
     use(PRINTUMO);
-    mockFetch({ ...imageStatus('sandbox-h2'), ...orderStatus('sandbox-h2', 'IN_TRANSIT') });
+    mockFetch({ ...imageStatus('sandbox-h2'), ...orderStatus(['sandbox-h2', 'IN_TRANSIT']) });
     const order = await lost('sandbox-h2');
     await refreshPrintStatus(order.id, 'test');
     expect(await orderOf(order.id)).toMatchObject({ status: 'verzonden', trackingUrl: 'https://track.test/h' });
     expect(await mailsOf(order.id, 'verzonden')).toHaveLength(1);
   });
 
-  it('lukt alleen het adres van de order zelf niet, dan is de bestelling toch hersteld', async () => {
+  it('staat de order niet in de lijst, dan is de bestelling toch hersteld', async () => {
     use(PRINTUMO);
-    mockFetch({ ...imageStatus('sandbox-h3'), [`GET ${API}/orders/`]: () => json({ success: false, error: 'Not found' }, 404) });
+    mockFetch({ ...imageStatus('sandbox-h3'), ...noAddress, ...ordersList() });
     const order = await lost('sandbox-h3');
-    expect(await refreshPrintStatus(order.id, 'test')).toMatchObject({ ok: true, message: expect.stringMatching(/teruggevonden.*Status ophalen mislukt: HTTP 404/) });
+    expect(await refreshPrintStatus(order.id, 'test')).toMatchObject({ ok: true, message: expect.stringMatching(/teruggevonden.*Status ophalen mislukt: .*niet gevonden/) });
     expect((await orderOf(order.id)).status).toBe('in_productie');
   });
 
@@ -753,7 +791,7 @@ describe('onzekere bestelling herstellen met het nummer van de aanvraag', () => 
 
   it('ook de webhook (op het nummer van de aanvraag) en de dagelijkse controle herstellen', async () => {
     use(PRINTUMO);
-    mockFetch({ ...imageStatus('sandbox-h7'), ...orderStatus('sandbox-h7', 'PRINTED'), ...imageStatus('sandbox-h8'), ...orderStatus('sandbox-h8', 'PRINTED') });
+    mockFetch({ ...imageStatus('sandbox-h7'), ...imageStatus('sandbox-h8'), ...orderStatus(['sandbox-h7', 'PRINTED'], ['sandbox-h8', 'PRINTED']) });
     const [a, b] = [await lost('sandbox-h7'), await lost('sandbox-h8')];
     expect(await handlePrinterWebhook(String(imageIdOf('sandbox-h7')), 'printumo')).toBe('verwerkt');
     expect((await orderOf(a.id)).status).toBe('in_productie');
@@ -764,10 +802,8 @@ describe('onzekere bestelling herstellen met het nummer van de aanvraag', () => 
 });
 
 describe('webhook en dagelijkse controle', () => {
-  const status = (id: string, s: string) => ({
-    ...imageStatus(id),
-    [`GET ${API}/orders/${id}`]: () => json({ success: true, data: { status: s, fulfillments: [{ tracking_url: 'https://track.test/9' }] } }),
-  });
+  const item = (id: string, s: string) => listed(id, s, { fulfillments: [{ tracking_url: 'https://track.test/9' }] });
+  const status = (id: string, s: string) => ({ ...noAddress, ...ordersList([item(id, s)]) });
   const sign = (body: string, key = KEY) => createHmac('sha256', key).update(body).digest('hex');
   const hook = async (body: string, signature?: string) =>
     (await import('@/app/api/webhooks/printumo/route')).POST(new Request('http://localhost/api/webhooks/printumo', { method: 'POST', body, headers: signature ? { 'x-printumo-signature': signature } : {} }));
@@ -839,6 +875,38 @@ describe('webhook en dagelijkse controle', () => {
     use({ ...PRINTUMO, VERCEL_ENV: 'production', CRON_SECRET: 'geheim-voor-deze-test' });
     expect(await (await call('Bearer geheim-voor-deze-test')).json()).toEqual({ checked: 0, failed: 0, skipped: 0 });
     expect(spy).not.toHaveBeenCalled();
+  });
+});
+
+describe('dagelijkse controle met één lijst', () => {
+  it('zoekt alle open bestellingen in één lijst; alleen wat er niet in staat, krijgt een eigen aanvraag', async () => {
+    use(PRINTUMO);
+    const db = await getDb();
+    await db.update(orders).set({ status: 'geleverd' }); // nothing left of the other tests
+    const ids = ['sandbox-l1', 'sandbox-l2', 'sandbox-l3'];
+    const made = [];
+    for (const id of ids) {
+      mockFetch({ ...profiles, ...accepted(id) });
+      const order = await waitingOrder();
+      await confirmDraftOrder(order.id, 'test');
+      made.push(order.id);
+      vi.restoreAllMocks();
+    }
+    let spy = mockFetch({ ...noAddress, ...ordersList([listed('sandbox-l3', 'PRINTED'), listed('sandbox-l2', 'IN_TRANSIT')], [listed('sandbox-l1', 'IN_TRANSIT')]) });
+    expect(await checkPrintumoOrders('test')).toEqual({ checked: 3, failed: 0, skipped: 0 });
+    expect(gets(spy)).toEqual(['/orders?page=1&per_page=250', '/orders?page=2&per_page=250']);
+    expect(await Promise.all(made.map(async (id) => (await orderOf(id)).status))).toEqual(['verzonden', 'verzonden', 'in_productie']);
+
+    spy.mockRestore();
+    spy = mockFetch({ ...noAddress, ...ordersList([listed('sandbox-l2', 'DELIVERED'), listed('sandbox-l3', 'PRINTED')]) });
+    expect(await checkPrintumoOrders('test')).toEqual({ checked: 2, failed: 1, skipped: 0 });
+    expect(gets(spy)).toEqual(['/orders?page=1&per_page=250', '/orders?page=2&per_page=250', '/orders/sandbox-l1']);
+
+    // List down: no request per order.
+    spy.mockRestore();
+    spy = mockFetch({ [`GET ${API}/orders?`]: () => json({ success: false }, 500) });
+    expect(await checkPrintumoOrders('test')).toEqual({ checked: 0, failed: 2, skipped: 0 });
+    expect(spy).toHaveBeenCalledTimes(1);
   });
 });
 

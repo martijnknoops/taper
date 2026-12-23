@@ -289,8 +289,8 @@ Alleen een test. De live winkel blijft op Gelato tot je de stappen in "Overstap 
    `--pad=/...`. Geef de uitkomst door.
 5. Bestel een poster met en een zonder lijst. Na de (test)betaling staat de bestelling op **"Wacht op bevestiging"** en is er nog niets
    naar Printumo gestuurd. Kijk de PNG na, typ het bestelnummer en klik op "Bevestigen en naar Printumo sturen".
-6. Het order-id begint met `sandbox-`. Klik op "Status ophalen bij drukker" en kijk bij "Aanroepen" of het antwoord een echte status
-   bevat (het adres en de veldnaam daarvan zijn een aanname, zie `docs/beslissingen.md`).
+6. Het order-id begint met `sandbox-`. Klik op "Status ophalen bij drukker": je krijgt de status van Printumo te zien, bv.
+   `UNFULFILLED`. Een sandbox-order heeft geen eigen adres; Taper zoekt hem dan in de lijst met orders (zie `docs/beslissingen.md`).
 7. Staat een bestelling op "Drukker onzeker" omdat het order-id ontbrak (zoals TP-2026-00021)? Klik op "Status ophalen bij drukker": Taper
    zoekt het order-id op en zet de status goed. Bevestig ze niet opnieuw.
 
