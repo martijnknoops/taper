@@ -773,6 +773,69 @@ Opdracht `docs/opdrachten/printumo-webhook-url-2026-12-23.md`, branch `printumo-
 - `npm test`, typecheck en lint groen. Browsertests van Printumo groen.
 - Niet getest: een echte webhook. Dat kan pas bij de eerste echte order; kijk dan in de tijdlijn naar `printumo-webhook`.
 
+## Hero met muur en licht: klaar om te testen op de preview (23 december 2026)
+
+Opdracht `docs/opdrachten/hero-scene-2026-12-23.md`, branch `hero-scene/2026-12-23`. Niet mergen zonder akkoord van Martijn.
+
+**Klaar**
+- Getekende muur met kast, lamp en de echte voorbeeldposter. Licht volgens het uur van de bezoeker; de route loopt in 6 seconden af.
+- Schakelaar `HOME_HERO` in `lib/features.ts`. Met `'klassiek'` is de homepage gelijk aan de vorige (HTML één keer volledig vergeleken: identiek).
+
+**Gemeten met Lighthouse 13, in de container** (productiebuild op localhost, telkens 3 keer, mediaan)
+
+| | Score | LCP | CLS |
+|---|---|---|---|
+| Mobiel, voor | 78 | 5,9 s | 0 |
+| Mobiel, na | 98 | 1,1 s | 0 |
+| Computer, voor | 98 | 1,1 s | 0 |
+| Computer, na | 100 | 0,3 s | 0 |
+
+De winst komt vooral doordat bovenaan geen foto meer moet laden. Toegankelijkheid: 100, voor en na.
+Laagste contrast van de tekst op de muur: 7,6:1 (avond), gemeten in de drie lichtstanden op 390, 768, 1024 en 1440 px.
+
+**Getest**
+- `npm test`: 611 groen. Volledige browsertests: 378 groen, 37 overgeslagen (waaronder twee over het blok met de sfeerbeelden, dat met `'scene'` niet
+  bestaat). Typecheck en lint schoon.
+- Nieuw: grenzen 6, 11 en 17 uur, `'klassiek'`, afspelen, overslaan, minder beweging, verborgen tab, geen waarschuwing in de console.
+
+**Open**
+- Lighthouse op de preview zelf: die bestaat pas na de push en zit achter de login van Vercel.
+- Martijn bekijkt de preview en beslist.
+
+## Hero met foto in drie lichtstanden: klaar om te testen op de preview (23 december 2026)
+
+Opdracht `docs/opdrachten/hero-foto-2026-12-23.md`, zelfde branch `hero-scene/2026-12-23`. Niet mergen zonder akkoord van Martijn.
+
+**Klaar**
+- De foto's van Martijn (ochtend, middag, avond) in plaats van de getekende muur, met de echte, bewegende poster in de lijst.
+- AVIF en WebP zonder metadata in 640, 960 en 1344 px (`npm run hero`). De originelen staan niet in Git.
+- Label "Impressie, gemaakt met AI" onder de foto.
+
+**Gemeten met Lighthouse 13, in de container** (productiebuild op localhost, 3 keer, mediaan)
+
+| | Score | LCP | CLS |
+|---|---|---|---|
+| Mobiel, klassiek | 78 | 5,9 s | 0 |
+| Mobiel, getekende muur | 98 | 1,1 s | 0 |
+| Mobiel, foto | 79 | 5,6 s | 0 |
+| Computer, klassiek | 98 | 1,1 s | 0 |
+| Computer, getekende muur | 100 | 0,3 s | 0 |
+| Computer, foto | 99 | 1,0 s | 0 |
+
+Eén van de drie metingen op de computer gaf 78 in plaats van 99, door een piek in rekentijd die in de andere twee niet voorkwam.
+Op een gsm is de foto (40 kB) niet het probleem: de site laadt op elke pagina eerst ruim 1 MB aan lettertypes (8 TTF-bestanden), en de foto wacht
+daarop. Dat gold ook voor de klassieke homepage. Kleinere lettertypebestanden (WOFF2) zouden de hele site sneller maken; dat is een aparte opdracht.
+Toegankelijkheid: 100. Laagste contrast van de tekst op de foto's: 5,1:1 (titel, ochtend), gemeten op 390, 1024, 1280, 1440 en 1920 px.
+
+**Getest**
+- `npm test`: 614 groen. Volledige browsertests: 382 groen, 37 overgeslagen. Typecheck en lint schoon.
+- Nieuw: de poster ligt op tien breedtes (320 tot 1920 px) binnen 1 px van de foto in de opening van de lijst; de juiste foto per uur; een foto die
+  niet laadt; alle bestanden zonder metadata.
+
+**Open**
+- Lighthouse op de preview zelf, na de push.
+- Martijn bekijkt de preview en beslist.
+
 ## Kleinere lettertypes: klaar (23 december 2026)
 
 Opdracht van Martijn in de chat, branch `lettertypes/2026-12-23` vanaf `main`.
@@ -797,5 +860,18 @@ Opdracht van Martijn in de chat, branch `lettertypes/2026-12-23` vanaf `main`.
 **Getest**
 - `npm test`: 616 groen. Volledige browsertests: 368 groen, 35 overgeslagen. Typecheck en lint schoon.
 
-**Open**
-- `hero-scene/2026-12-23` gebruikt Montserrat 800 voor de titel. Komen de twee branches samen, laad dan op de homepage ook dat bestand vooraf.
+## Hero-branch bijgewerkt met de kleinere lettertypes (23 december 2026)
+
+`origin/main` (met `lettertypes/2026-12-23`) is in `hero-scene/2026-12-23` gemerged. De hero laadt nu ook Montserrat 800 vooraf, voor de grote titel.
+
+**Lighthouse 13, in de container** (homepage, productiebuild op localhost, 3 keer, mediaan; CLS 0 en toegankelijkheid 100)
+
+| Hero met foto | Score | LCP |
+|---|---|---|
+| Gsm, met de oude lettertypes | 79 | 5,6 s |
+| Gsm, nu | 98 | 2,4 s |
+| Computer, met de oude lettertypes | 99 | 1,0 s |
+| Computer, nu | 100 | 0,5 s |
+
+**Getest**
+- `npm test`: 630 groen. Volledige browsertests: 382 groen, 37 overgeslagen. Typecheck en lint schoon.

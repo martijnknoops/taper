@@ -1,0 +1,55 @@
+/*
+ * Homepage scene (HOME_HERO = 'scene'): a photo of a room with the real poster in its frame.
+ * .hs-foto shows a crop of the photo: --x, --y, --w, --h, in pixels of the photo. The photo and the poster are both
+ * placed from those numbers (--foto-… and --op-… come from lib/hero-photo.ts), so the poster stays in the frame.
+ */
+.hs-foto {
+  /* Phone: 4:5 around the frame. */
+  --x: 697; --y: 60; --w: 400; --h: 500;
+  position: relative; overflow: hidden; margin-top: 24px; border-radius: 22px;
+  aspect-ratio: var(--w) / var(--h);
+  background: #cfc6ba;
+}
+.hs-foto picture { position: absolute; inset: 0; transition: opacity 0.8s ease; }
+.hs-foto img {
+  position: absolute; max-width: none; height: auto;
+  width: calc(var(--foto-w) / var(--w) * 100%);
+  left: calc(var(--x) / var(--w) * -100%);
+  top: calc(var(--y) / var(--h) * -100%);
+}
+.hs-foto i { display: block; position: absolute; inset: 0; pointer-events: none; }
+.hs-poster {
+  position: absolute; overflow: hidden; display: flex; align-items: center;
+  left: calc((var(--op-x) - var(--x)) / var(--w) * 100%);
+  top: calc((var(--op-y) - var(--y)) / var(--h) * 100%);
+  width: calc(var(--op-w) / var(--w) * 100%);
+  height: calc(var(--op-h) / var(--h) * 100%);
+  background: var(--papier);
+}
+.hs-poster .poster-frame { width: 100%; box-shadow: none !important; }
+/* Behind glass: the frame throws a small shadow on the paper, and the paper takes the light of the room. */
+.hs-glas { box-shadow: inset 0 3px 7px rgba(0, 0, 0, 0.35), inset 0 0 3px rgba(0, 0, 0, 0.3); transition: background-color 0.8s ease; }
+.hs[data-licht='ochtend'] .hs-glas { background-color: rgba(255, 214, 150, 0.1); }
+.hs[data-licht='avond'] .hs-glas { background-color: rgba(58, 40, 24, 0.14); }
+.hs-foto i.hs-tint { display: none; }
+
+.hs-tekst { padding-top: 12px; }
+.hs-tekst h1 { font-size: clamp(34px, 4.6vw, 58px); font-weight: 800; }
+.hs-knop { min-height: 44px; padding: 0; border: 0; background: none; font-weight: 600; font-size: 15px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+
+@media (min-width: 640px) {
+  /* Tablet: 4:3, with the whole sideboard. */
+  .hs-foto { --x: 577; --y: 72; --w: 640; --h: 480; }
+}
+
+@media (min-width: 1024px) {
+  /* The whole photo, with the text on the wall. The wall has its own colours, also in the dark mode of the site. */
+  .hs { display: grid; --ink: #16213a; }
+  .hs[data-licht='avond'] { --ink: #ffffff; }
+  .hs > * { grid-area: 1 / 1; }
+  .hs-foto { --x: 0; --y: 0; --w: var(--foto-w); --h: var(--foto-h); margin: 0; }
+  .hs-tekst { position: relative; z-index: 1; width: 45%; padding: clamp(40px, 6vw, 88px) 0 0 clamp(40px, 4.5vw, 56px); color: var(--ink); transition: color 0.8s ease; }
+  /* Evening: a soft dark layer behind the white text (contrast at least 4.5:1). */
+  .hs-foto i.hs-tint { display: block; opacity: 0; background: linear-gradient(90deg, rgba(20, 15, 12, 0.5) 0 38%, transparent 56%); transition: opacity 0.8s ease; }
+  .hs[data-licht='avond'] .hs-tint { opacity: 1; }
+}

@@ -1319,6 +1319,34 @@ Nagekeken in de route: de handtekening (HMAC-SHA256 van de ruwe body met de API-
 topics (`completed`, `failed`, `shipped`) mogen dezelfde behandeling krijgen: de status ophalen, wat bij een tweede pakket niets dubbel doet.
 In welk veld het ordernummer staat, blijft een aanname; `order_id` en `id` worden herkend, anders worden alle open bestellingen nagekeken.
 
+**2026-12-23: Nieuwe hero met muur en licht (`HOME_HERO` in `lib/features.ts`), alleen om te testen.**
+- *De poster animeren:* de server tekent de gewone, afgewerkte poster en zet er alleen merktekens op (`replay`, uit tenzij gevraagd).
+  `lib/poster/replay.ts` verbergt en toont in de browser stukken van die tekening en zet daarna alles exact terug. Zo blijven editor, PDF en PNG
+  ongewijzigd (een test vergelijkt de tekening) en ziet wie geen JavaScript of minder beweging heeft meteen de hele poster.
+  Alternatief: de poster 60 keer per seconde opnieuw tekenen; dat is trager en vraagt een aparte voortgang in de tekencode.
+- *De poster staat even afgewerkt en begint dan te lopen.* Leeg starten zou bij een trage verbinding een lege poster tonen.
+- *Het gemiddelde tempo telt niet mee op:* dat is een gemiddelde, geen teller.
+- *De slogan in plaats van de zin uit de schets* ("Elke dag opnieuw in een ander licht"), met de zin die er al stond. Het labeltje "Avondlamp" uit de
+  schets staat niet op de site, net als de knoppen voor het moment.
+- *De muur volgt de klok, niet de donkere modus.* 's Middags blijft de muur dus licht, ook met een donkere site eromheen.
+- *Weggelaten met `'scene'`:* het blok met de twee sfeerbeelden en de voorbeeldposter. Kast en lamp staan niet op een gsm, de lamp pas vanaf 1024 px.
+- *Met minder beweging is "Opnieuw afspelen" verborgen:* er valt dan niets af te spelen.
+
+**2026-12-23: De hero toont een foto van een kamer in drie lichtstanden, met de echte poster in de lijst.** Vervangt de getekende muur van eerder
+vandaag; de keuzes over de animatie blijven gelden.
+- *Plaats van de poster:* de opening van de lijst is nagemeten op de helderheid van de drie originelen: x 789 tot 1003, y 138 tot 441, in alle
+  drie gelijk (`HERO_OPENING` in `lib/hero-photo.ts`). Foto en poster worden uit dezelfde getallen geplaatst, ook als de foto bijgesneden is.
+  De poster staat er als 50 × 70, de verhouding van de opening. Nieuwe foto's: opnieuw meten.
+- *Uitsnede:* vanaf 1024 px de hele foto (16:9), op een gsm 4:5 rond de lijst, daartussen 4:3. Onder 1024 px staat de tekst boven de foto, op de
+  gewone achtergrond.
+- *Laden:* altijd eerst de middagfoto; 's ochtends of 's avonds komt de andere erbij en wisselt ze samen met de tekstkleur, pas als ze geladen is.
+  Lukt dat niet, dan blijft de middag staan. Dat is een tweede bestand van minder dan 50 kB (AVIF). Alternatief: een scriptje dat vóór het laden
+  het uur kiest; dat bespaart weinig en maakt de code kwetsbaarder.
+- *Een eigen script (`npm run hero`)* en niet `npm run sfeer`: dat laatste maakt de lijst van sfeerbeelden, met andere breedtes en plaatsen.
+  De kwaliteit staat iets hoger, omdat de originelen klein zijn en een gsm ze vergroot.
+- *Contrast:* 's avonds ligt er een zachte donkere laag achter de witte tekst.
+- *Label:* "Impressie, gemaakt met AI" staat links onder de foto, zoals bij de sfeerbeelden.
+
 **2026-12-23: Kleinere lettertypes voor de browser (WOFF2), de TTF-bestanden blijven voor de druk.**
 - *Tekens:* Latin, Latin-1, Latin Extended-A, €, aanhalingstekens, streepjes, pijlen, en alles wat gedrukt kan worden (`lib/poster/metrics.json`).
   Zo toont het voorbeeld in de editor nooit een andere letter dan de druk. Een test vergelijkt per lettertype elk teken, de breedte en de

@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
+import { HOME_HERO } from '../../lib/features';
 
 /**
  * Phase 10: showcase mode. Runs against a PRODUCTION build (`next build` + `next start`, port 3102) with
@@ -181,12 +182,14 @@ test('fase 13: sfeerbeelden alleen waar er foto\'s zijn, nooit de testvoorbeelde
   }
   // Homepage: the two HOME_MIX photos left and right of the poster, each with the AI caption; no separate home block.
   await page.goto('/');
-  await expect(page.getByTestId('home-mix')).toHaveAttribute('aria-label', 'Taper aan de muur en een voorbeeldposter');
-  expect(await page.getByTestId('home-mix').locator('[data-sfeer]').evaluateAll((els) => els.map((e) => e.getAttribute('data-sfeer')))).toEqual([
-    'zone2-1-de-muur',
-    'zone2-6-watersportbaan',
-  ]);
-  await expect(page.getByTestId('home-mix').getByTestId('ai-bijschrift')).toHaveCount(2);
+  if (HOME_HERO === 'klassiek') {
+    await expect(page.getByTestId('home-mix')).toHaveAttribute('aria-label', 'Taper aan de muur en een voorbeeldposter');
+    expect(await page.getByTestId('home-mix').locator('[data-sfeer]').evaluateAll((els) => els.map((e) => e.getAttribute('data-sfeer')))).toEqual([
+      'zone2-1-de-muur',
+      'zone2-6-watersportbaan',
+    ]);
+    await expect(page.getByTestId('home-mix').getByTestId('ai-bijschrift')).toHaveCount(2);
+  } else await expect(page.getByTestId('home-mix')).toHaveCount(0);
   await expect(page.getByTestId('sfeer-home')).toHaveCount(0);
   // No photos for formaten yet: no block at all (no grey boxes).
   await page.goto('/formaten');

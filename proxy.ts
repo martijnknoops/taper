@@ -95,5 +95,5 @@ async function refreshSupabaseSession(request: NextRequest) {
   return response;
 }
 
-// Everything except build assets and files from public/ (fonts, logos, mood photos).
-export const config = { matcher: ['/((?!_next/static|_next/image|fonts/|logo/|sfeer/|favicon.ico).*)'] };
+// Everything except build assets and files from public/ (fonts, logos, mood photos, homepage photos).
+export const config = { matcher: ['/((?!_next/static|_next/image|fonts/|logo/|sfeer/|hero/|favicon.ico).*)'] };

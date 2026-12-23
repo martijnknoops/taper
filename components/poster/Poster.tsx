@@ -12,15 +12,18 @@ export function Poster({
   frame = 'geen',
   className = '',
   label,
+  replay,
 }: {
   config: PosterConfig;
   format?: Format;
   frame?: Frame;
   className?: string;
   label?: string;
+  /** Marks the parts that move in the homepage scene (RenderOptions.replay). The picture is the same. */
+  replay?: boolean;
 }) {
   const size = posterSizeMm(FORMATS[format], orientationOf(config));
-  const svg = renderPosterSvg(config, { ...size, title: label });
+  const svg = renderPosterSvg(config, { ...size, title: label, replay });
   const frameColour = FRAMES[frame].colour;
   return (
     <div

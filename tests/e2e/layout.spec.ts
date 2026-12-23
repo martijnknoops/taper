@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { PUBLIC_PAGES } from '../../components/site/nav';
+import { HOME_HERO } from '../../lib/features';
 import { layoutAudit } from './layout-audit';
 
 /**
@@ -108,6 +109,7 @@ for (const scheme of SCHEMES) {
     });
 
     test('homepage: foto · poster · foto naast elkaar vanaf 768 px, anders onder elkaar; foto\'s niet bijgesneden', async ({ page }) => {
+      test.skip(HOME_HERO === 'scene', 'this block is not shown with the scene (lib/features.ts)');
       await page.goto('/');
       const problems: string[] = [];
       for (const v of VIEWPORTS) {

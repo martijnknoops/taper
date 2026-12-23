@@ -22,6 +22,7 @@
     "db:migrate:remote": "tsx scripts/migrate-remote.ts",
     "print:voorbeeld": "tsx scripts/sample-pdf.ts",
     "sfeer": "tsx scripts/sfeer-verwerken.ts",
+    "hero": "tsx scripts/hero-verwerken.ts",
     "fonts": "tsx scripts/web-fonts.ts"
   },
   "dependencies": {
