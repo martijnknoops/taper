@@ -901,7 +901,7 @@ Melding van Martijn in de chat, branch `database-hangt/2026-12-23` vanaf `origin
 
 **Klaar**
 - Eén query tegelijk per databaseverbinding, en een tijdslimiet op elke query (zie `docs/beslissingen.md`).
-- Migratie `0010_statement_timeout` uitgevoerd op de **preview** (11 van de 11), met toestemming van Martijn; nog niet op productie. Nagekeken: een
+- Migratie `0010_statement_timeout` uitgevoerd op de **preview** (11 van de 11), en op **productie** (11 van de 11), telkens met toestemming van Martijn. Nagekeken op de preview: een
   nieuwe verbinding krijgt 10 s; een verbinding die de pooler al openhield, houdt 2 minuten tot ze vernieuwd wordt. De code werkt met en zonder die migratie.
 
 **Nagebootst** (lokaal, met een echte Postgres 19 en een eigen model van de fout in de pooler, niet met Supavisor zelf)
@@ -913,5 +913,4 @@ Melding van Martijn in de chat, branch `database-hangt/2026-12-23` vanaf `origin
 
 **Open**
 - Na de merge op productie opvolgen of er nog queries lang op "active" met "ClientRead" staan.
-- Migratie `0010` op productie, met toestemming van Martijn.
 - Mail (Resend) en Supabase (login en opslag) hebben in onze code geen eigen tijdslimiet.
