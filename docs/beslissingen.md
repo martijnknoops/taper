@@ -1357,3 +1357,15 @@ vandaag; de keuzes over de animatie blijven gelden.
 - *Bewaren in de browser:* een maand, omdat er geen versie in de bestandsnaam staat. Vervang je een lettertype, geef het bestand dan een nieuwe naam.
 - *Nieuw pakket:* `subset-font`, alleen om de bestanden te maken; het draait niet mee op de site. Alternatief: fonttools (Python), dat hier niet
   geïnstalleerd is.
+
+**2026-12-23: Kortingscodes met een eigen bedrag en keuze van de lijst (gekozen door Martijn).**
+- *Drie kolommen op `discount_codes`:* `kind` (`eindprijs` of `bedrag`), `amount_cents` en `applies_to` (`zonder_lijst`, `met_lijst`, `beide`).
+  De database weigert andere waarden en bedragen buiten € 1 tot € 200. Migratie `0009_kortingscodes_bedrag_en_lijst` voegt alleen toe.
+- *Bestaande codes* krijgen via de standaardwaarden eindprijs € 1, zonder lijst. De oude code blijft werken na de migratie, de nieuwe code werkt
+  niet zonder. Volgorde dus: eerst de migratie, dan de nieuwe code online.
+- *Minimum na korting: € 1.* Bij een bedrag af blijft er altijd minstens € 1 te betalen, zodat er een betaling bij Mollie is. Mollie zelf vraagt
+  minstens € 0,02 bij Bancontact (https://docs.mollie.com/docs/bancontact) en € 0,01 bij iDEAL (https://docs.mollie.com/docs/ideal), gelezen op
+  23 december 2026. Niet nagekeken: KBC/CBC, Belfius en achteraf betalen.
+- *Eindprijs hoger dan de gewone prijs:* de klant betaalt de gewone prijs, nooit meer. De code is dan wel gebruikt.
+- *De regel komt altijd uit de database.* De browser krijgt ze alleen om de prijs te tonen; de server rekent opnieuw.
+- Alternatief: percentages of codes voor meerdere keren. Niet gevraagd.

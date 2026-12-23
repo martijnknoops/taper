@@ -181,10 +181,13 @@ Pas na een geslaagde test met nepbetalingen. Migratie `0005` is uitgevoerd (16 d
 - [ ] **Gewone bestelling, betaald.** Je ziet: de testpagina van Mollie met het volle bedrag → "Bedankt voor je bestelling" →
   in het beheer status "Betaald", kort daarna "Conceptorder bij drukker" → in de tijdlijn `mollie-webhook` → in Uitgaande
   mails de bevestiging → in het Gelato-dashboard een **concept** (draft), geen echte order.
-- [ ] **Code maken:** Beheer → Kortingscodes → naam en vervaldatum → "Code aanmaken". Status "Ongebruikt".
-- [ ] **Bestelling met kortingscode.** Poster zonder lijst, code invullen bij het bestellen. Je ziet de volle prijs, de korting
+- [ ] **Code maken:** Beheer → Kortingscodes → naam, vervaldatum, soort korting, bedrag en "Geldt voor" → "Code aanmaken". Status
+  "Ongebruikt", met een samenvatting zoals "Eindprijs € 1 · zonder lijst" of "€ 5 korting · met lijst".
+- [ ] **Bestelling met kortingscode (eindprijs € 1, zonder lijst).** Poster zonder lijst, code invullen bij het bestellen. Je ziet de volle prijs, de korting
   en het totaal van € 1. Bij Mollie staat € 1,00. Na de betaling staat de code op "Gebruikt" met het bestelnummer, en toont het
   bestellingenoverzicht "Kortingscode" met de naam van de tester. De mail toont de korting, niet de naam van de tester.
+- [ ] **Code van € 5 voor een poster met lijst.** Maak ze met "Bedrag af", € 5, "Posters met lijst". Op een poster zonder lijst krijg je
+  "Deze kortingscode geldt alleen voor een poster met lijst." Met lijst gaat er precies € 5 af, ook bij Mollie, in de mails en in het beheer.
 - [ ] **Dezelfde code nog eens:** "Deze kortingscode is al gebruikt."
 - [ ] **Mislukte betaling met een nieuwe code.** Tijdens het betalen staat de code op "In gebruik". Kies bij Mollie "mislukt"
   (failed). Let op: Taper kiest geen betaalmethode vooraf, dus Mollie stuurt je dan terug naar de keuze van de betaalmethode
@@ -414,7 +417,7 @@ persoonlijke code € 1 voor één poster zonder lijst. Jij bevestigt elke order
   vermelding "Voorlopige prijzen" aanpassen: die staat nu vast in de site, ook als de winkel live is.
 - [ ] Testbetaling in Mollie-testmodus geslaagd ("Testkoppeling op de preview", stap 6, volledige testlijst).
 - [ ] Productiedatabase klaar: alle migraties uitgevoerd met `--doel=productie` en gecontroleerd (zie "Productiedatabase
-  (eenmalig)"). Op de preview-database zijn `0000` tot en met `0008` al uitgevoerd; `0006` (16 december 2026) sloot daar de tabellen
+  (eenmalig)"). Op de preview-database zijn `0000` tot en met `0009` al uitgevoerd (`0009`, kortingscodes, op 23 december 2026, ook op productie); `0006` (16 december 2026) sloot daar de tabellen
   af voor de publieke API. Controle, alleen-lezen: `npx tsx scripts/check-db-access.ts --doel=preview` of `--doel=productie` toont
   bij elke tabel `rls: true` en niets onder `anon` en `authenticated`.
 - [ ] Vragen aan de boekhouder gesteld (zie "Vragen voor de boekhouder"). De winkel maakt nu zelf geen facturen en splitst de btw niet uit: klanten krijgen een bevestiging met
@@ -453,7 +456,7 @@ bestelling in het beheer; de code is dan meteen weer vrij.
 - **Btw op cadeaubonnen:** is de btw verschuldigd bij de verkoop van de bon of pas bij het gebruik? Dat hangt af van het soort voucher
   (voor enkelvoudig of meervoudig gebruik). Maakt het verschil dat klanten in Nederland de bon ook kunnen gebruiken? De winkel berekent of
   splitst nu geen btw op bonnen.
-- **Bestellingen van € 1 met een kortingscode:** hoe boek je die? Btw op het betaalde bedrag of op de gewone waarde?
+- **Bestellingen met een kortingscode (eindprijs van bv. € 1, of een bedrag af):** hoe boek je die? Btw op het betaalde bedrag of op de gewone waarde?
 - **Facturen voor particulieren:** verplicht, of volstaat de bevestigingsmail? De winkel maakt nu geen facturen.
 - **Btw op bestellingen naar Nederland**, nu Gelato daar lokaal print: welke btw, en moet er iets geregistreerd worden?
 

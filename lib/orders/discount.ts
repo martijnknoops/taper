@@ -2,7 +2,7 @@ import { randomInt } from 'node:crypto';
 import { and, desc, eq, exists, gte, inArray, isNull, or, sql } from 'drizzle-orm';
 import { getDb, type Db } from '@/db/client';
 import { discountCodes, orders, type DiscountCode, type Order } from '@/db/schema';
-import { CODE_ALPHABET, DISCOUNT_MESSAGES, normalizeCode, productProblem, type DiscountReason } from '@/lib/discount';
+import { CODE_ALPHABET, DISCOUNT_MESSAGES, normalizeCode, productProblem, type DiscountReason, type DiscountRule } from '@/lib/discount';
 import type { ProductChoice } from '@/lib/pricing';
 import { rateLimit, refundRateLimit } from '@/lib/security/rate-limit';
 import type { OrderStatus } from './status';
@@ -44,33 +44,47 @@ export function codeStatus(c: Pick<DiscountCode, 'usedAt' | 'disabledAt' | 'orde
 
 const REASON: Record<Exclude<CodeStatus, 'ongebruikt'>, DiscountReason> = { in_gebruik: 'in_gebruik', gebruikt: 'gebruikt', verlopen: 'verlopen', uitgeschakeld: 'uitgeschakeld' };
 
-/** Why this code cannot be used now, or null when it can. Reserves nothing. */
-export async function codeProblem(input: string, db?: DbOrTx): Promise<DiscountReason | null> {
+/** The code with its rule, also when it can no longer be used; null when it does not exist. */
+export async function findCode(input: string, db?: DbOrTx): Promise<DiscountCode | null> {
   const code = normalizeCode(input);
-  if (!code) return 'onbekend';
+  if (!code) return null;
   const [row] = await (db ?? (await getDb())).select().from(discountCodes).where(eq(discountCodes.code, code));
+  return row ?? null;
+}
+
+function rowProblem(row: DiscountCode | null): DiscountReason | null {
   if (!row) return 'onbekend';
   const s = codeStatus(row);
   return s === 'ongebruikt' ? null : REASON[s];
+}
+
+/** Why this code cannot be used now, or null when it can. Reserves nothing. */
+export async function codeProblem(input: string, db?: DbOrTx): Promise<DiscountReason | null> {
+  return rowProblem(await findCode(input, db));
 }
 
 /** Limit on wrong codes per visitor, shared with the gift cards (lib/gift-cards/ledger.ts). */
 export const CODE_BUCKET = 'kortingscode';
 export const MAX_WRONG_PER_HOUR = 10;
 export const TOO_MANY_WRONG = 'Te veel foute codes. Probeer het over een uur opnieuw, of bestel zonder code.';
-/** A wrong guess. A valid code with a frame, or one that still waits for a payment, is not a guess. */
+/** A wrong guess. A valid code for the other frame choice, or one that still waits for a payment, is not a guess. */
 const WRONG: DiscountReason[] = ['onbekend', 'verlopen', 'gebruikt', 'uitgeschakeld'];
+
+export type CodeCheck = { ok: true; code: string; rule: DiscountRule } | { ok: false; message: string; reason?: DiscountReason };
 
 /**
  * Check for visitors, with a limit on wrong codes per visitor (`subject` = IP address, stored as a hash only).
- * Returns the message to show, or null when the code works for this poster. Every check by a visitor goes through here.
+ * Returns the rule of the code when it works for this poster, else the message to show. Every check by a visitor goes through here.
  */
-export async function checkCodeForVisitor(input: string, frame: ProductChoice['frame'], subject: string): Promise<string | null> {
-  if (!(await rateLimit(CODE_BUCKET, subject, MAX_WRONG_PER_HOUR, 3600)).ok) return TOO_MANY_WRONG;
-  const problem = await codeProblem(input);
+export async function checkCodeForVisitor(input: string, frame: ProductChoice['frame'], subject: string): Promise<CodeCheck> {
+  if (!(await rateLimit(CODE_BUCKET, subject, MAX_WRONG_PER_HOUR, 3600)).ok) return { ok: false, message: TOO_MANY_WRONG };
+  const row = await findCode(input);
+  const problem = rowProblem(row);
   if (!problem || !WRONG.includes(problem)) await refundRateLimit(CODE_BUCKET, subject, 3600);
-  const reason = problem ?? productProblem({ frame });
-  return reason ? DISCOUNT_MESSAGES[reason] : null;
+  const reason = problem ?? productProblem({ frame }, row!);
+  if (reason) return { ok: false, message: DISCOUNT_MESSAGES[reason], reason };
+  const { code, kind, amountCents, appliesTo } = row!;
+  return { ok: true, code, rule: { kind, amountCents, appliesTo } };
 }
 
 /**
@@ -142,9 +156,9 @@ export function randomCode(prefix = 'TAPER'): string {
   return `${prefix}-${part()}-${part()}`;
 }
 
-export async function createCode(label: string, expiresOn: string, createdBy: string): Promise<DiscountCode> {
+export async function createCode(label: string, expiresOn: string, createdBy: string, rule: DiscountRule): Promise<DiscountCode> {
   const db = await getDb();
-  const [row] = await db.insert(discountCodes).values({ code: randomCode(), label, expiresOn, createdBy }).returning();
+  const [row] = await db.insert(discountCodes).values({ code: randomCode(), label, expiresOn, createdBy, ...rule }).returning();
   return row!;
 }
 

@@ -1,11 +1,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { PGlite } from '@electric-sql/pglite';
 import { and, eq } from 'drizzle-orm';
-import { getDb } from '@/db/client';
+import { MIGRATIONS_FOLDER, getDb } from '@/db/client';
 import { discountCodes, emailLog, mockPayments, orderEvents, orders, payments, printJobs } from '@/db/schema';
 import { listOrders } from '@/lib/admin/queries';
-import { CODE_ALPHABET, DISCOUNT_MESSAGES, applyDiscount, normalizeCode, productProblem } from '@/lib/discount';
+import { CODE_ALPHABET, DISCOUNT_MESSAGES, applyDiscount, describeRule, normalizeCode, parseEuros, productProblem, type DiscountRule } from '@/lib/discount';
 import { parseEnv, resetEnvCache } from '@/lib/env';
 import { setMockPaymentStatus, mockPaymentsProvider } from '@/lib/integrations/payments/mock';
 import { canPayAgain, createOrder, startPayment } from '@/lib/orders/checkout';
@@ -19,11 +20,13 @@ import { confirmDraftOrder } from '@/lib/print/service';
 import { priceBreakdown, type Frame } from '@/lib/pricing';
 import { indexingAllowed } from '@/lib/seo';
 import { claimPurchaseEvent } from '@/lib/tracking/service';
+import { EURO_1 } from './fixtures';
 
-/** Phase 16: personal discount codes (€ 1 for one poster without a frame), and every Gelato order stays a draft. */
+/** Phase 16: personal discount codes (an end price or an amount off, with or without a frame), and every Gelato order stays a draft. */
 const LABEL = 'Testernaam';
 const FAR = '2099-12-31';
-const newCode = async (expiresOn = FAR) => (await createCode(LABEL, expiresOn, 'beheer:test')).code;
+const newCode = async (expiresOn = FAR, rule: DiscountRule = EURO_1) => (await createCode(LABEL, expiresOn, 'beheer:test', rule)).code;
+const off = (amountCents: number, appliesTo: DiscountRule['appliesTo'] = 'beide'): DiscountRule => ({ kind: 'bedrag', amountCents, appliesTo });
 
 function checkout(discountCode: string, product: { format?: '30x40' | '50x70'; frame?: Frame } = {}) {
   const config = demoPosterConfig('half');
@@ -72,7 +75,7 @@ describe('berekening', () => {
       for (const paper of ['mat', 'zijdeglans'] as const)
         for (const country of ['BE', 'NL'] as const) {
           const full = priceBreakdown({ format, paper, frame: 'geen' }, country);
-          const d = applyDiscount(full);
+          const d = applyDiscount(full, EURO_1);
           expect(d.totalCents).toBe(100);
           expect(d.discountCents).toBe(full.totalCents - 100);
           expect(d.lines).toEqual(full.lines);
@@ -81,14 +84,41 @@ describe('berekening', () => {
   });
 
   it('ook met verzendkosten is het totaal € 1; een bedrag onder € 1 wordt nooit hoger', () => {
-    expect(applyDiscount({ lines: [], subtotalCents: 3900, shippingCents: 695, totalCents: 4595 })).toMatchObject({ discountCents: 4495, totalCents: 100 });
-    expect(applyDiscount({ lines: [], subtotalCents: 50, shippingCents: 0, totalCents: 50 })).toMatchObject({ discountCents: 0, totalCents: 50 });
+    expect(applyDiscount({ lines: [], subtotalCents: 3900, shippingCents: 695, totalCents: 4595 }, EURO_1)).toMatchObject({ discountCents: 4495, totalCents: 100 });
+    expect(applyDiscount({ lines: [], subtotalCents: 50, shippingCents: 0, totalCents: 50 }, EURO_1)).toMatchObject({ discountCents: 0, totalCents: 50 });
   });
 
-  it('alleen zonder lijst en alleen voor één poster', () => {
-    expect(productProblem({ frame: 'geen' })).toBeNull();
-    for (const frame of ['zwart', 'eiken', 'wit'] as const) expect(productProblem({ frame })).toBe('lijst');
-    expect(productProblem({ frame: 'geen' }, 2)).toBe('aantal');
+  it('een andere eindprijs dan € 1: dat wordt het totaal, maar nooit meer dan de gewone prijs', () => {
+    const full = priceBreakdown({ format: '30x40', paper: 'mat', frame: 'geen' }); // € 39
+    expect(applyDiscount(full, { ...EURO_1, amountCents: 2550 })).toMatchObject({ discountCents: 1350, totalCents: 2550 });
+    expect(applyDiscount(full, { ...EURO_1, amountCents: 5000 })).toMatchObject({ discountCents: 0, totalCents: 3900 });
+  });
+
+  it('bedrag af: precies dat bedrag, en er blijft altijd minstens € 1 te betalen', () => {
+    const price = (totalCents: number) => ({ lines: [], subtotalCents: totalCents, shippingCents: 0, totalCents });
+    expect(applyDiscount(price(6900), off(500))).toMatchObject({ discountCents: 500, totalCents: 6400, subtotalCents: 6900 });
+    expect(applyDiscount(price(6900), off(750))).toMatchObject({ discountCents: 750, totalCents: 6150 });
+    expect(applyDiscount(price(3900), off(3800))).toMatchObject({ discountCents: 3800, totalCents: 100 });
+    for (const cents of [3801, 3900, 20_000]) expect(applyDiscount(price(3900), off(cents))).toMatchObject({ discountCents: 3800, totalCents: 100 });
+    for (const cents of [100, 50]) expect(applyDiscount(price(cents), off(500))).toMatchObject({ discountCents: 0, totalCents: cents });
+  });
+
+  it('zonder lijst, met lijst of allebei; altijd voor één poster', () => {
+    const expected = { zonder_lijst: [null, 'lijst'], met_lijst: ['geen_lijst', null], beide: [null, null] } as const;
+    for (const [appliesTo, [without, framed]] of Object.entries(expected) as [DiscountRule['appliesTo'], (typeof expected)[DiscountRule['appliesTo']]][]) {
+      expect(productProblem({ frame: 'geen' }, { appliesTo })).toBe(without);
+      for (const frame of ['zwart', 'eiken', 'wit'] as const) expect(productProblem({ frame }, { appliesTo })).toBe(framed);
+      expect(productProblem({ frame: appliesTo === 'met_lijst' ? 'zwart' : 'geen' }, { appliesTo }, 2)).toBe('aantal');
+    }
+  });
+
+  it('samenvatting voor het beheer, en bedragen lezen', () => {
+    const text = (r: DiscountRule) => describeRule(r).replace(/\u00a0/g, ' ');
+    expect(text(EURO_1)).toBe('Eindprijs € 1 · zonder lijst');
+    expect(text(off(500))).toBe('€ 5 korting · met en zonder lijst');
+    expect(text(off(750, 'met_lijst'))).toBe('€ 7,50 korting · met lijst');
+    for (const [s, cents] of [['5', 500], [' 7,5 ', 750], ['7.50', 750], ['0,05', 5], ['200', 20_000]] as const) expect(parseEuros(s)).toBe(cents);
+    for (const s of ['', '-5', '5%', '€ 5', '5,555', 'vijf', '1e3']) expect(parseEuros(s)).toBeNull();
   });
 });
 
@@ -124,9 +154,9 @@ describe('weigeren', () => {
     await expect(createOrder(checkout('TAPER-2222-3333'))).rejects.toEqual(reason('onbekend'));
     await expect(createOrder(checkout('zomaar iets'))).rejects.toEqual(reason('onbekend'));
     await expect(createOrder(checkout(await newCode('2020-01-01')))).rejects.toEqual(reason('verlopen'));
-    const off = await newCode();
-    expect(await disableCode((await row(off)).id)).toBe(true);
-    await expect(createOrder(checkout(off))).rejects.toEqual(reason('uitgeschakeld'));
+    const disabled = await newCode();
+    expect(await disableCode((await row(disabled)).id)).toBe(true);
+    await expect(createOrder(checkout(disabled))).rejects.toEqual(reason('uitgeschakeld'));
     const ok = await newCode();
     await expect(createOrder(checkout(ok, { frame: 'zwart' }))).rejects.toEqual(reason('lijst'));
     expect(await statusOfCode(ok)).toBe('ongebruikt');
@@ -141,13 +171,13 @@ describe('weigeren', () => {
 
   it('na 10 foute codes per uur stopt het, voor die bezoeker alleen; een juiste code telt niet mee', async () => {
     const good = await newCode();
-    for (let i = 0; i < 15; i++) expect(await checkCodeForVisitor(good, 'geen', '203.0.113.1')).toBeNull();
+    for (let i = 0; i < 15; i++) expect(await checkCodeForVisitor(good, 'geen', '203.0.113.1')).toEqual({ ok: true, code: good, rule: EURO_1 });
     // A valid code on a framed poster is not a guess either.
-    for (let i = 0; i < 15; i++) expect(await checkCodeForVisitor(good, 'zwart', '203.0.113.1')).toBe(DISCOUNT_MESSAGES.lijst);
-    for (let i = 0; i < 10; i++) expect(await checkCodeForVisitor('TAPER-2222-2222', 'geen', '203.0.113.1')).toBe(DISCOUNT_MESSAGES.onbekend);
-    expect(await checkCodeForVisitor('TAPER-2222-2222', 'geen', '203.0.113.1')).toMatch(/Te veel foute codes/);
-    expect(await checkCodeForVisitor(good, 'geen', '203.0.113.1')).toMatch(/Te veel foute codes/);
-    expect(await checkCodeForVisitor(good, 'geen', '203.0.113.2')).toBeNull();
+    for (let i = 0; i < 15; i++) expect(await checkCodeForVisitor(good, 'zwart', '203.0.113.1')).toEqual({ ok: false, message: DISCOUNT_MESSAGES.lijst, reason: 'lijst' });
+    for (let i = 0; i < 10; i++) expect(await checkCodeForVisitor('TAPER-2222-2222', 'geen', '203.0.113.1')).toMatchObject({ ok: false, message: DISCOUNT_MESSAGES.onbekend });
+    expect(await checkCodeForVisitor('TAPER-2222-2222', 'geen', '203.0.113.1')).toMatchObject({ ok: false, message: expect.stringMatching(/Te veel foute codes/) });
+    expect(await checkCodeForVisitor(good, 'geen', '203.0.113.1')).toMatchObject({ ok: false, message: expect.stringMatching(/Te veel foute codes/) });
+    expect(await checkCodeForVisitor(good, 'geen', '203.0.113.2')).toMatchObject({ ok: true });
   });
 });
 
@@ -172,6 +202,48 @@ describe('bestellen en betalen met een code', () => {
     // Cancelling a paid order does not give the code back.
     await transition(order.id, 'geannuleerd', 'admin', { reason: 'test' });
     expect(await statusOfCode(code)).toBe('gebruikt');
+  });
+
+  it('€ 5 af voor een poster met lijst: overal het juiste bedrag', async () => {
+    const code = await newCode(FAR, off(500, 'met_lijst'));
+    await expect(createOrder(checkout(code))).rejects.toEqual(reason('geen_lijst'));
+    expect(await statusOfCode(code)).toBe('ongebruikt');
+    const order = await createOrder(checkout(code, { frame: 'zwart' }));
+    expect(order).toMatchObject({ discountCode: code, subtotalCents: 6900, discountCents: 500, totalCents: 6400 });
+    await startPayment(order.id);
+    const p = await latestPayment(order.id);
+    const db = await getDb();
+    const [mollie] = await db.select().from(mockPayments).where(eq(mockPayments.id, p.molliePaymentId));
+    expect(mollie).toMatchObject({ amountValue: '64.00', description: `Taper bestelling ${order.number} (69,00 euro - 5,00 euro korting)` });
+    expect((await finish(order.id, 'paid')).outcome).toBe('verwerkt');
+    expect(await statusOfCode(code)).toBe('gebruikt');
+    const mails = await db.select().from(emailLog).where(eq(emailLog.orderId, order.id));
+    for (const type of ['bestelbevestiging', 'intern_nieuwe_bestelling']) {
+      const text = mails.find((m) => m.type === type)!.previewText!.replace(/\s+/g, ' ');
+      expect(text).toContain(`Kortingscode ${code}: -€ 5`);
+      expect(text).toContain('Totaal (incl. btw): € 64');
+    }
+    expect(await claimPurchaseEvent(order.id, true)).toMatchObject({ subtotalCents: 6400 });
+  });
+
+  it('een code voor allebei werkt met en zonder lijst; meer korting dan de prijs laat € 1 over', async () => {
+    expect(await createOrder(checkout(await newCode(FAR, off(500))))).toMatchObject({ discountCents: 500, totalCents: 3400 });
+    expect(await createOrder(checkout(await newCode(FAR, off(500)), { frame: 'eiken' }))).toMatchObject({ discountCents: 500, totalCents: 6400 });
+    expect(await createOrder(checkout(await newCode(FAR, off(20_000))))).toMatchObject({ discountCents: 3800, totalCents: 100 });
+  });
+
+  it('de server rekent zelf: een bedrag of regel uit het verzoek telt niet', async () => {
+    const code = await newCode(FAR, off(500));
+    const tampered = checkoutSchema.parse({
+      ...checkout(code),
+      expectedTotalCents: 1,
+      totalCents: 1,
+      discountCents: 3899,
+      rule: { kind: 'eindprijs', amountCents: 1, appliesTo: 'beide' },
+    });
+    // Also when the extra fields would get past the validation.
+    const forced = { ...tampered, discountCents: 3899, rule: { kind: 'eindprijs', amountCents: 1 } } as typeof tampered;
+    expect(await createOrder(forced)).toMatchObject({ discountCents: 500, totalCents: 3400 });
   });
 
   it('mail: volle prijs, korting en totaal; de naam van de tester staat er nergens in', async () => {
@@ -287,6 +359,34 @@ describe('bestellen en betalen met een code', () => {
     const e = await claimPurchaseEvent(order.id, true);
     expect(e).toMatchObject({ subtotalCents: 100, items: [{ unitPriceCents: 100 }] });
     expect(JSON.stringify(e)).not.toContain(code);
+  });
+});
+
+describe('database', () => {
+  it('migratie 0009: codes van ervoor blijven € 1 in totaal, alleen zonder lijst', async () => {
+    const pg = new PGlite();
+    const files = fs.readdirSync(MIGRATIONS_FOLDER).filter((f) => f.endsWith('.sql')).sort();
+    const run = async (list: string[]) => {
+      for (const f of list) for (const s of fs.readFileSync(path.join(MIGRATIONS_FOLDER, f), 'utf8').split('--> statement-breakpoint')) await pg.exec(s);
+    };
+    await run(files.filter((f) => f < '0009'));
+    const insert = "insert into discount_codes (code, label, expires_on, created_by) values ($1, 'Test', '2099-12-31', 'test')";
+    await pg.query(insert, ['TAPER-2222-3333']);
+    await run(files.filter((f) => f >= '0009'));
+    await pg.query(insert, ['TAPER-2222-4444']); // the code that is still online during the migration
+    const { rows } = await pg.query('select kind, amount_cents, applies_to from discount_codes');
+    expect(rows).toEqual(Array(2).fill({ kind: 'eindprijs', amount_cents: 100, applies_to: 'zonder_lijst' }));
+    await pg.close();
+  });
+
+  it('weigert een onbekende soort, een onbekende keuze en een bedrag buiten € 1 tot € 200', async () => {
+    const wrong = [
+      { ...EURO_1, kind: 'procent' },
+      { ...EURO_1, appliesTo: 'alles' },
+      { ...EURO_1, amountCents: 99 },
+      { ...EURO_1, amountCents: 20_001 },
+    ] as DiscountRule[];
+    for (const rule of wrong) await expect(newCode(FAR, rule)).rejects.toThrow();
   });
 });
 

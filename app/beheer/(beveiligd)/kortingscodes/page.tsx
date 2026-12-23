@@ -3,8 +3,9 @@ import Link from 'next/link';
 import { requireAdmin } from '@/lib/admin/auth';
 import { AdminForm } from '@/components/admin/AdminForm';
 import { CopyButton } from '@/components/admin/CopyButton';
+import { DiscountRuleFields } from '@/components/admin/DiscountRuleFields';
 import { createDiscountCodeAction, disableDiscountCodeAction } from '@/app/beheer/actions';
-import { DISCOUNT_TOTAL_CENTS } from '@/lib/discount';
+import { MIN_PAYMENT_CENTS, describeRule } from '@/lib/discount';
 import { CODE_STATUS_LABELS, brusselsDate, codeStatus, listCodes, type CodeStatus } from '@/lib/orders/discount';
 import { formatEuro } from '@/lib/pricing';
 
@@ -23,8 +24,8 @@ export default async function DiscountCodesPage() {
       <div>
         <h1 className="text-[32px]">Kortingscodes</h1>
         <p className="muted mb-0 mt-2 max-w-[75ch]">
-          Met een code betaalt een tester {formatEuro(DISCOUNT_TOTAL_CENTS)} in totaal voor één poster zonder lijst, verzending inbegrepen. Elke code werkt één
-          keer. Mislukt de betaling, dan komt de code weer vrij.
+          Een code is persoonlijk, geldt voor één poster en werkt één keer. Per code kies je de korting en of ze geldt met of zonder lijst. Bij een
+          bedrag af blijft er altijd minstens {formatEuro(MIN_PAYMENT_CENTS)} te betalen. Mislukt de betaling, dan komt de code weer vrij.
         </p>
       </div>
 
@@ -41,6 +42,7 @@ export default async function DiscountCodesPage() {
               <label htmlFor="expiresOn">Geldig tot en met</label>
               <input id="expiresOn" name="expiresOn" type="date" required min={brusselsDate()} />
             </div>
+            <DiscountRuleFields />
           </div>
           <button className="btn btn-sm w-fit">Code aanmaken</button>
         </AdminForm>
@@ -70,6 +72,7 @@ export default async function DiscountCodesPage() {
                       <span className="whitespace-nowrap font-mono">{c.code}</span>
                       <CopyButton text={c.code} label={`Kopieer ${c.code}`} />
                     </div>
+                    <div className="muted whitespace-nowrap text-sm">{describeRule(c)}</div>
                   </td>
                   <td>{c.label}</td>
                   <td>

@@ -5,8 +5,8 @@ import { useEffect, useRef, useState, useTransition } from 'react';
 import { Poster } from '@/components/poster/Poster';
 import { loadDesign, loadDiscountCode, saveDiscountCode, type StoredDesign } from '@/components/editor/design-storage';
 import { checkCodeAction, createOrderAction, type AppliedCode } from '@/app/actions/checkout';
-import { applyDiscount, productProblem } from '@/lib/discount';
-import { applyGiftCard, formatDay, looksLikeGiftCode } from '@/lib/gift-card';
+import { DROPPED_MESSAGES, applyDiscount } from '@/lib/discount';
+import { applyGiftCard, formatDay } from '@/lib/gift-card';
 import { STYLE_INFO } from '@/lib/poster/render';
 import { GIFT_NOTE_AVAILABLE } from '@/lib/gift-note';
 import { FORMATS, PAPERS, formatEuro, priceBreakdown, unitPriceOrNull, type Country } from '@/lib/pricing';
@@ -44,11 +44,11 @@ export function CheckoutForm() {
   const [codeError, setCodeError] = useState<string | null>(null);
   const [checkingCode, startCode] = useTransition();
   const frame = design?.product.frame;
-  const applyCode = async (text: string, withFrame: string): Promise<boolean> => {
+  const applyCode = async (text: string, withFrame: string, restored = false): Promise<boolean> => {
     const res = await checkCodeAction(text, withFrame);
     setApplied(res.ok ? res.applied : null);
     saveDiscountCode(res.ok ? res.applied.code : null);
-    setCodeError(res.ok ? null : res.message);
+    setCodeError(res.ok ? null : ((restored && res.reason && DROPPED_MESSAGES[res.reason]) || res.message));
     return res.ok;
   };
   const dropCode = (reason: string | null) => {
@@ -56,14 +56,11 @@ export function CheckoutForm() {
     saveDiscountCode(null);
     setCodeError(reason);
   };
-  // Back from the editor: the code still counts, unless the poster got a frame in the meantime (a gift card always counts).
+  // Back from the editor: the code still counts, unless it does not fit the frame chosen in the meantime (a gift card always counts).
   useEffect(() => {
     const stored = loadDiscountCode();
     if (!stored || !frame) return;
-    startCode(async () => {
-      if (!looksLikeGiftCode(stored) && productProblem({ frame })) dropCode('Je kortingscode is vervallen: ze geldt alleen voor een poster zonder lijst.');
-      else await applyCode(stored, frame);
-    });
+    startCode(async () => void (await applyCode(stored, frame, true)));
   }, [frame]);
 
   // dataLayer (only product and price; never the details typed in this form).
@@ -118,7 +115,7 @@ export function CheckoutForm() {
   const fullPrice = priceBreakdown(choice!, country);
   // Only for showing: the server calculates the discount again.
   const giftCard = applied?.kind === 'cadeaubon' ? applied : null;
-  const price = { ...fullPrice, discountCents: 0, giftCardCents: 0, ...(giftCard ? applyGiftCard(fullPrice, giftCard.balanceCents) : applied ? applyDiscount(fullPrice) : {}) };
+  const price = { ...fullPrice, discountCents: 0, giftCardCents: 0, ...(giftCard ? applyGiftCard(fullPrice, giftCard.balanceCents) : applied?.kind === 'korting' ? applyDiscount(fullPrice, applied.rule) : {}) };
   const appliedCode = applied?.code ?? null;
 
   const submit = (e: React.FormEvent) => {

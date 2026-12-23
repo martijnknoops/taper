@@ -9,7 +9,7 @@ import { rateLimit } from '@/lib/security/rate-limit';
 import { clientIp } from '@/lib/security/request';
 import { OrderStopError } from '@/lib/settings/service';
 import { FRAMES, NotForSaleError, type Frame } from '@/lib/pricing';
-import { normalizeCode } from '@/lib/discount';
+import type { DiscountReason, DiscountRule } from '@/lib/discount';
 import { looksLikeGiftCode } from '@/lib/gift-card';
 import { GiftCardError, checkGiftCardForVisitor } from '@/lib/gift-cards/ledger';
 import { runAfterPaid } from '@/lib/orders/pipeline';
@@ -20,21 +20,20 @@ export type CheckoutResult =
   /** `discount`: the discount code or gift card was refused; nothing was ordered. */
   | { ok: false; message: string; errors?: Record<string, string>; orderStop?: boolean; discount?: boolean };
 
-/** A code that works: a discount code, or a gift card with its balance. */
-export type AppliedCode = { kind: 'korting'; code: string } | { kind: 'cadeaubon'; code: string; balanceCents: number; expiresOn: string };
+/** A code that works: a discount code with its rule, or a gift card with its balance. Only for showing the price. */
+export type AppliedCode = { kind: 'korting'; code: string; rule: DiscountRule } | { kind: 'cadeaubon'; code: string; balanceCents: number; expiresOn: string };
 
 /** "Toepassen" at checkout, for discount codes and gift cards. Only a check: createOrder() is what reserves it. */
-export async function checkCodeAction(input: unknown, frame: unknown): Promise<{ ok: true; applied: AppliedCode } | { ok: false; message: string }> {
+export async function checkCodeAction(input: unknown, frame: unknown): Promise<{ ok: true; applied: AppliedCode } | { ok: false; message: string; reason?: DiscountReason }> {
   assertWinkel();
   const text = typeof input === 'string' ? input : '';
   if (looksLikeGiftCode(text)) {
     const card = await checkGiftCardForVisitor(text, await clientIp());
     return card.ok ? { ok: true, applied: { kind: 'cadeaubon', code: card.code, balanceCents: card.balanceCents, expiresOn: card.expiresOn } } : card;
   }
-  // An unknown frame from a tampered request is treated as "with frame": refused.
-  const message = await checkCodeForVisitor(text, typeof frame === 'string' && frame in FRAMES ? (frame as Frame) : 'zwart', await clientIp());
-  const code = normalizeCode(text);
-  return message === null && code ? { ok: true, applied: { kind: 'korting', code } } : { ok: false, message: message ?? '' };
+  // An unknown frame from a tampered request counts as "with frame". This is only a check: the order itself is validated.
+  const res = await checkCodeForVisitor(text, typeof frame === 'string' && frame in FRAMES ? (frame as Frame) : 'zwart', await clientIp());
+  return res.ok ? { ok: true, applied: { kind: 'korting', code: res.code, rule: res.rule } } : res;
 }
 
 export async function createOrderAction(input: unknown): Promise<CheckoutResult> {
@@ -53,9 +52,8 @@ export async function createOrderAction(input: unknown): Promise<CheckoutResult>
   if (!rl.ok) return { ok: false, message: 'Te veel pogingen. Probeer het over een uur opnieuw.' };
   if (parsed.data.discountCode) {
     const { discountCode, design } = parsed.data;
-    const card = looksLikeGiftCode(discountCode) ? await checkGiftCardForVisitor(discountCode, ip) : null;
-    const problem = card ? (card.ok ? null : card.message) : await checkCodeForVisitor(discountCode, design.product.frame, ip);
-    if (problem) return { ok: false, message: problem, discount: true };
+    const check = looksLikeGiftCode(discountCode) ? await checkGiftCardForVisitor(discountCode, ip) : await checkCodeForVisitor(discountCode, design.product.frame, ip);
+    if (!check.ok) return { ok: false, message: check.message, discount: true };
   }
   let order;
   try {

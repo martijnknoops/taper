@@ -15,6 +15,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import type { ContactSubject } from '@/lib/contact/subjects';
 import type { DeliveryEstimate } from '@/lib/delivery';
+import type { DiscountAppliesTo, DiscountKind } from '@/lib/discount';
 import type { OrderStatus } from '@/lib/orders/status';
 import type { PosterConfig } from '@/lib/poster/types';
 
@@ -217,13 +218,26 @@ export const discountCodes = pgTable(
     label: text('label').notNull(),
     /** Last day the code works (Belgian date). */
     expiresOn: date('expires_on').notNull(),
+    /**
+     * What the code does, see DiscountRule in lib/discount.ts. 'eindprijs' = the total becomes amount_cents, 'bedrag' = amount_cents off.
+     * The defaults are the codes from before 23 December 2026: € 1 in total, only without a frame.
+     */
+    kind: text('kind').$type<DiscountKind>().notNull().default('eindprijs'),
+    amountCents: integer('amount_cents').notNull().default(100),
+    appliesTo: text('applies_to').$type<DiscountAppliesTo>().notNull().default('zonder_lijst'),
     orderId: uuid('order_id').references(() => orders.id, { onDelete: 'set null' }),
     usedAt: timestamp('used_at', { withTimezone: true }),
     disabledAt: timestamp('disabled_at', { withTimezone: true }),
     createdBy: text('created_by').notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [uniqueIndex('discount_codes_code_idx').on(t.code), index('discount_codes_order_idx').on(t.orderId)],
+  (t) => [
+    uniqueIndex('discount_codes_code_idx').on(t.code),
+    index('discount_codes_order_idx').on(t.orderId),
+    check('discount_codes_kind_check', sql`${t.kind} in ('eindprijs', 'bedrag')`),
+    check('discount_codes_amount_check', sql`${t.amountCents} between 100 and 20000`),
+    check('discount_codes_applies_to_check', sql`${t.appliesTo} in ('zonder_lijst', 'met_lijst', 'beide')`),
+  ],
 ).enableRLS();
 
 /**

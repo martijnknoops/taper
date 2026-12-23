@@ -10,6 +10,7 @@ import { adminActor, assertAdmin } from '@/lib/admin/auth';
 import { env } from '@/lib/env';
 import { authProvider } from '@/lib/integrations/auth';
 import { createDevSession } from '@/lib/integrations/auth/mock';
+import { DISCOUNT_APPLIES_TO, DISCOUNT_KINDS, DISCOUNT_MAX_CENTS, DISCOUNT_MIN_CENTS, describeRule, parseEuros } from '@/lib/discount';
 import { brusselsDate, createCode, disableCode } from '@/lib/orders/discount';
 import { logEvent, OrderBusyError } from '@/lib/orders/service';
 import { transition } from '@/lib/orders/transition';
@@ -248,15 +249,29 @@ export async function simulatePrinterAction(_prev: ActionState, form: FormData):
 const codeInput = z.object({
   label: z.string().trim().min(1, 'Vul de naam van de tester in.').max(60, 'Maximaal 60 tekens.'),
   expiresOn: z.iso.date('Kies een vervaldatum.').refine((d) => d >= brusselsDate(), 'De vervaldatum ligt in het verleden.'),
+  kind: z.enum(DISCOUNT_KINDS, 'Kies een soort korting.'),
+  amountCents: z
+    .number('Vul een bedrag in euro in, bijvoorbeeld 5 of 7,50.')
+    .int()
+    .min(DISCOUNT_MIN_CENTS, 'Het bedrag is minstens € 1.')
+    .max(DISCOUNT_MAX_CENTS, 'Het bedrag is hoogstens € 200.'),
+  appliesTo: z.enum(DISCOUNT_APPLIES_TO, 'Kies waarvoor de code geldt.'),
 });
 
 export async function createDiscountCodeAction(_prev: ActionState, form: FormData): Promise<ActionState> {
   const admin = await assertAdmin();
-  const parsed = codeInput.safeParse({ label: form.get('label') ?? '', expiresOn: form.get('expiresOn') ?? '' });
+  const parsed = codeInput.safeParse({
+    label: form.get('label') ?? '',
+    expiresOn: form.get('expiresOn') ?? '',
+    kind: form.get('kind'),
+    amountCents: parseEuros(String(form.get('amount') ?? '')),
+    appliesTo: form.get('appliesTo'),
+  });
   if (!parsed.success) return { error: parsed.error.issues.map((i) => i.message).join(' ') };
-  const row = await createCode(parsed.data.label, parsed.data.expiresOn, adminActor(admin));
+  const { label, expiresOn, ...rule } = parsed.data;
+  const row = await createCode(label, expiresOn, adminActor(admin), rule);
   revalidatePath('/beheer/kortingscodes');
-  return { ok: `Code voor ${row.label}: ${row.code}` };
+  return { ok: `Code voor ${row.label} (${describeRule(row)}): ${row.code}` };
 }
 
 export async function disableDiscountCodeAction(_prev: ActionState, form: FormData): Promise<ActionState> {
