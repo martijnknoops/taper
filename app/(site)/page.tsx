@@ -5,6 +5,7 @@ import { Poster } from '@/components/poster/Poster';
 import { PriceTable } from '@/components/site/PriceTable';
 import { demoPosterConfig, demoZone3Config } from '@/lib/poster/demo-config';
 import { ZONE3_ENABLED } from '@/lib/features';
+import { preloadSloganFont } from '@/lib/web-fonts';
 import { JsonLd } from '@/components/site/JsonLd';
 import { ShortFacts } from '@/components/site/ShortFacts';
 import { homeFacts } from '@/lib/home-facts';
@@ -17,6 +18,7 @@ import { homeMix, sfeerImages } from '@/lib/sfeer';
 export const metadata: Metadata = pageMetadata('/');
 
 export default function HomePage() {
+  preloadSloganFont();
   const half = demoPosterConfig('half', { profile: true });
   // Two mood photos left and right of the poster (HOME_MIX in content/sfeer.ts); null = only the poster.
   const mix = homeMix();

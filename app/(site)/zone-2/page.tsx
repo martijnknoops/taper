@@ -10,6 +10,7 @@ import { SfeerGalerij } from '@/components/site/Sfeer';
 import { zone2ProductJsonLd } from '@/lib/structured-data';
 import { sfeerImages } from '@/lib/sfeer';
 import { activePrinter, largeFormatText } from '@/lib/printer-info';
+import { preloadSloganFont } from '@/lib/web-fonts';
 
 export const metadata: Metadata = pageMetadata('/zone-2');
 
@@ -22,6 +23,7 @@ const ZONES = [
 ] as const;
 
 export default function Zone2Page() {
+  preloadSloganFont();
   const mini1 = demoPosterConfig('half', { style: 'bospad', showStory: false, marks: false }, { sub: '' });
   const mini2 = demoPosterConfig('ten', { style: 'basis', showStory: false, marks: false }, { title: 'Eerste 10 km', sub: '', name: '' });
   const gallery = sfeerImages('zone2');

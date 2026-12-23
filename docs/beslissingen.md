@@ -1318,3 +1318,14 @@ die volgt de dagelijkse taak op.
 Nagekeken in de route: de handtekening (HMAC-SHA256 van de ruwe body met de API-sleutel, lowercase hex) klopt met de documentatie, en de drie
 topics (`completed`, `failed`, `shipped`) mogen dezelfde behandeling krijgen: de status ophalen, wat bij een tweede pakket niets dubbel doet.
 In welk veld het ordernummer staat, blijft een aanname; `order_id` en `id` worden herkend, anders worden alle open bestellingen nagekeken.
+
+**2026-12-23: Kleinere lettertypes voor de browser (WOFF2), de TTF-bestanden blijven voor de druk.**
+- *Tekens:* Latin, Latin-1, Latin Extended-A, €, aanhalingstekens, streepjes, pijlen, en alles wat gedrukt kan worden (`lib/poster/metrics.json`).
+  Zo toont het voorbeeld in de editor nooit een andere letter dan de druk. Een test vergelijkt per lettertype elk teken, de breedte en de
+  spatiëring met het origineel. Grieks en Cyrillisch vallen op de site terug op het lettertype van het toestel; dat kon al niet gedrukt worden.
+- *Vooraf laden:* alleen Inter 400 en 600 en Montserrat 700, plus de cursieve Montserrat op pagina's met de slogan bovenaan.
+- *Gewone CSS in plaats van `next/font`:* dat laadt van een lettertype alle diktes vooraf of geen enkele. De maten van het reservelettertype
+  zijn overgenomen, zodat er niets verspringt. Site en poster delen nu ook dezelfde bestanden, die vroeger dubbel geladen werden.
+- *Bewaren in de browser:* een maand, omdat er geen versie in de bestandsnaam staat. Vervang je een lettertype, geef het bestand dan een nieuwe naam.
+- *Nieuw pakket:* `subset-font`, alleen om de bestanden te maken; het draait niet mee op de site. Alternatief: fonttools (Python), dat hier niet
+  geïnstalleerd is.

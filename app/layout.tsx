@@ -1,33 +1,10 @@
 import type { Metadata, Viewport } from 'next';
-import localFont from 'next/font/local';
 import { env } from '@/lib/env';
 import { TestBanner } from '@/components/site/TestBanner';
 import { indexingAllowed } from '@/lib/seo';
 import { SLOGAN } from '@/lib/site';
+import { PRELOADED_FONTS, preloadFont } from '@/lib/web-fonts';
 import './globals.css';
-
-// Self-hosted fonts (no request to Google from the visitor's browser).
-// Docs: node_modules/next/dist/docs/app/api-reference/components/font.md
-const inter = localFont({
-  src: [
-    { path: '../public/fonts/Inter-400.ttf', weight: '400' },
-    { path: '../public/fonts/Inter-500.ttf', weight: '500' },
-    { path: '../public/fonts/Inter-600.ttf', weight: '600' },
-    { path: '../public/fonts/Inter-700.ttf', weight: '700' },
-  ],
-  variable: '--font-inter',
-  display: 'swap',
-});
-const montserrat = localFont({
-  src: [
-    { path: '../public/fonts/Montserrat-600.ttf', weight: '600' },
-    { path: '../public/fonts/Montserrat-700.ttf', weight: '700' },
-    { path: '../public/fonts/Montserrat-800.ttf', weight: '800' },
-    { path: '../public/fonts/Montserrat-700-italic.ttf', weight: '700', style: 'italic' },
-  ],
-  variable: '--font-montserrat',
-  display: 'swap',
-});
 
 export const metadata: Metadata = {
   metadataBase: new URL(env().NEXT_PUBLIC_SITE_URL),
@@ -44,8 +21,11 @@ export const viewport: Viewport = { themeColor: '#ffd400', viewportFit: 'cover' 
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   const shopLive = env().modes.shop === 'live';
+  // Self-hosted fonts (no request to Google from the visitor's browser), defined in globals.css. Not next/font: that can
+  // only preload all weights or none.
+  PRELOADED_FONTS.forEach(preloadFont);
   return (
-    <html lang="nl" className={`${inter.variable} ${montserrat.variable}`}>
+    <html lang="nl">
       <body>
         <a href="#inhoud" className="sr-only-focusable btn btn-sm" style={{ position: 'absolute', zIndex: 50, left: 8, top: 8 }}>
           Naar de inhoud
