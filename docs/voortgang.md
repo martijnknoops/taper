@@ -893,4 +893,4 @@ Opdracht `docs/opdrachten/kortingscodes-2026-12-23.md`, branch `kortingscodes/20
 **Open**
 - Migratie `0009_kortingscodes_bedrag_en_lijst` is op 23 december 2026 uitgevoerd op de preview-database, met toestemming van Martijn (10 van de 10).
 - Na het pushen op de preview een code van € 5 voor met lijst testen (stappen in `docs/lancering.md`).
-- Dezelfde migratie op productie, opnieuw met toestemming, vlak vóór de merge naar `main`.
+- Dezelfde migratie is op 23 december 2026 ook op productie uitgevoerd, met toestemming van Martijn (10 van de 10). De merge naar `main` kan na de test op de preview.
