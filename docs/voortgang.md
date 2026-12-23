@@ -764,3 +764,11 @@ Opdracht `docs/opdrachten/login-code-2026-12-23.md`, branch `printumo/2026-12-22
 
 **Niet getest**
 - De echte API vanuit Taper, en `fulfillments` met een echte track-en-trace. De inhoud van de webhook blijft een aanname.
+
+## Printumo: webhook-URL per order – klaar (23 december 2026)
+
+Opdracht `docs/opdrachten/printumo-webhook-url-2026-12-23.md`, branch `printumo-webhook/2026-12-23`.
+
+- Echte orders sturen `webhook_url` mee; sandbox-orders niet. De dry-run toont dezelfde body. Het bypass-geheim van Vercel gaat nooit mee.
+- `npm test`, typecheck en lint groen. Browsertests van Printumo groen.
+- Niet getest: een echte webhook. Dat kan pas bij de eerste echte order; kijk dan in de tijdlijn naar `printumo-webhook`.

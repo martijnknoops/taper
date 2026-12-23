@@ -48,7 +48,8 @@ export function printumoRefusal(input: QuoteInput): PrintCall | null {
   return null;
 }
 
-export function buildPrintumoOrderBody(input: PrintOrderInput) {
+/** `webhookUrl`: see printumoWebhookUrl() in lib/webhooks.ts. null: the field is left out. */
+export function buildPrintumoOrderBody(input: PrintOrderInput, webhookUrl: string | null) {
   const a = input.shippingAddress;
   return {
     line_items: input.items.map((i) => {
@@ -66,6 +67,7 @@ export function buildPrintumoOrderBody(input: PrintOrderInput) {
       country_code: a.country,
       ...(input.phone ? { phone_number: input.phone } : {}),
     },
+    ...(webhookUrl ? { webhook_url: webhookUrl } : {}),
   };
 }
 

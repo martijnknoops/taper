@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import { printumoWebhookUrl } from '@/lib/webhooks';
 import { buildPrintumoOrderBody, PRINTUMO_BASE_URL, PRINTUMO_SANDBOX_PREFIX, printumoRefusal } from './printumo-body';
 import type { PrintCall, PrintProvider } from './types';
 
@@ -121,7 +122,7 @@ export function createPrintumoPrint(apiKey: string, mode: 'draft' | 'live' = 'dr
     async createDraft(input) {
       const refusal = printumoRefusal(input);
       if (refusal) return refusal;
-      const r = await call('POST', '/api_image_orders', buildPrintumoOrderBody(input));
+      const r = await call('POST', '/api_image_orders', buildPrintumoOrderBody(input, printumoWebhookUrl()));
       if (!r.ok) return strip(r);
       const externalId = idOf(r.data?.order_id);
       // Accepted, but without an order id: never offer to send it again as if nothing happened. With the image order id,
@@ -224,7 +225,7 @@ export const mockPrintumoProvider: PrintProvider = {
     const refusal = printumoRefusal(input);
     if (refusal) return refusal;
     const id = `${PRINTUMO_SANDBOX_PREFIX}dryrun-${randomBytes(6).toString('hex')}`;
-    return dry('POST', '/api_image_orders', buildPrintumoOrderBody(input), { id: randomBytes(3).readUIntBE(0, 3), status: 'completed', order_id: id, error_message: null }, 'aanvaard', id);
+    return dry('POST', '/api_image_orders', buildPrintumoOrderBody(input, printumoWebhookUrl()), { id: randomBytes(3).readUIntBE(0, 3), status: 'completed', order_id: id, error_message: null }, 'aanvaard', id);
   },
   async confirmDraft() {
     throw new Error(NO_CONFIRM);
