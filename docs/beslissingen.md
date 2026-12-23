@@ -1369,3 +1369,16 @@ vandaag; de keuzes over de animatie blijven gelden.
 - *Eindprijs hoger dan de gewone prijs:* de klant betaalt de gewone prijs, nooit meer. De code is dan wel gebruikt.
 - *De regel komt altijd uit de database.* De browser krijgt ze alleen om de prijs te tonen; de server rekent opnieuw.
 - Alternatief: percentages of codes voor meerdere keren. Niet gevraagd.
+
+**2026-12-23: Eén query tegelijk per databaseverbinding (`max_pipeline: 1`), tegen hangende beheerpagina's.**
+- *Oorzaak:* `/beheer/bestellingen/[id]` stelt 6 vragen tegelijk aan de database, over hoogstens 5 verbindingen. postgres.js stuurt een extra vraag dan al
+  achter een lopende vraag aan. Supavisor (de pooler van Supabase, poort 6543) vóór versie 2.10 kan het antwoord daarop kwijtraken: de query blijft op
+  "active" met "ClientRead" staan en de pagina wacht tot Vercel ze na 300 seconden stopt. Dit staat in de README van postgres.js ("Connection poolers")
+  en in https://github.com/supabase/supavisor/issues/1239. Welke versie Supabase bij ons draait, is niet bekend.
+- *`prepare: false`* stond al goed. `max` blijft 5: vragen die geen vrije verbinding vinden, wachten even.
+- *Tijdslimieten in de site* (`POSTGRES_OPTIONS` in `db/client.ts`): verbinden 10 s, wachten op een verbinding voor een transactie 10 s, elke query 15 s
+  (plus hoogstens 5 s om af te breken), ongebruikte verbinding dicht na 20 s. Daarna volgt een foutpagina in plaats van een hangende pagina.
+- *`statement_timeout` van 10 s* via migratie `0010_statement_timeout`, op de databaserol. Meegeven bij de verbinding kan niet betrouwbaar: de transaction
+  pooler houdt geen sessie bij. De limiet geldt ook voor de SQL-editor van Supabase als die dezelfde rol gebruikt; `db:migrate:remote` zet ze voor zichzelf uit.
+  In onze proef maakte ze een query die op "ClientRead" vastzat **niet** los; ze helpt tegen echt trage queries en wachten op een slot.
+- Alternatieven: de session pooler (poort 5432) of het pakket `pg`. Het eerste heeft te weinig verbindingen voor Vercel, het tweede is een grotere ingreep.

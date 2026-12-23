@@ -51,12 +51,40 @@ function lockPglite(dir: string) {
   });
 }
 
+/**
+ * Settings for Supabase's transaction pooler (port 6543). All times in seconds.
+ * Docs: README of postgres.js 4 ("Connection poolers", "Canceling Queries", "Connection timeout"),
+ *       https://supabase.com/docs/guides/database/connecting-to-postgres , https://github.com/supabase/supavisor/issues/1239
+ * Every query ends within query_timeout + cancel_timeout, whatever the pooler does. statement_timeout cannot be set here: the
+ * transaction pooler has no session to keep it in, so it is a setting of the database role (migration 0010).
+ */
+export const POSTGRES_OPTIONS = {
+  /** Named prepared statements do not work with a transaction pooler. */
+  prepare: false,
+  max: 5,
+  /**
+   * One query at a time per connection. By default postgres.js sends the next query before the answer to the first, and
+   * then Supavisor before 2.10 can lose the answer: the page hangs and the query stays "active" on ClientRead (23 December 2026).
+   * Queries in Promise.all use separate connections, and wait when all of them are busy.
+   */
+  max_pipeline: 1,
+  /** No extra query for array types when connecting (postgres.js may send another query behind it); we have no array columns. */
+  fetch_types: false,
+  connect_timeout: 10,
+  /** Close unused connections: Vercel can pause a function for a long time, and then the connection may be dead. */
+  idle_timeout: 20,
+  /** Waiting for a free connection to start a transaction (query_timeout only covers separate queries). */
+  queue_timeout: 10,
+  /** Longer than statement_timeout (10 s), so a slow query is normally stopped by the server and its outcome is known. */
+  query_timeout: 15,
+  cancel_timeout: 5,
+};
+
 async function createPostgres(url: string): Promise<DbState> {
   // Loaded lazily so local development never needs the postgres driver.
   const { default: postgres } = await import('postgres');
   const { drizzle } = await import('drizzle-orm/postgres-js');
-  // prepare:false is required for Supabase's transaction pooler.
-  const client = postgres(url, { prepare: false, max: 5 });
+  const client = postgres(url, POSTGRES_OPTIONS);
   const db = drizzle(client, { schema }) as unknown as Db;
   return { db, ready: Promise.resolve(), close: () => client.end() };
 }

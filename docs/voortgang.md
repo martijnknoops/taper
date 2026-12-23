@@ -894,3 +894,23 @@ Opdracht `docs/opdrachten/kortingscodes-2026-12-23.md`, branch `kortingscodes/20
 - Migratie `0009_kortingscodes_bedrag_en_lijst` is op 23 december 2026 uitgevoerd op de preview-database, met toestemming van Martijn (10 van de 10).
 - Na het pushen op de preview een code van € 5 voor met lijst testen (stappen in `docs/lancering.md`).
 - Dezelfde migratie is op 23 december 2026 ook op productie uitgevoerd, met toestemming van Martijn (10 van de 10). De merge naar `main` kan na de test op de preview.
+
+## Hangende bestelpagina in het beheer: opgelost op de branch, nog niet op productie bevestigd (23 december 2026)
+
+Melding van Martijn in de chat, branch `database-hangt/2026-12-23` vanaf `origin/main`.
+
+**Klaar**
+- Eén query tegelijk per databaseverbinding, en een tijdslimiet op elke query (zie `docs/beslissingen.md`).
+- Migratie `0010_statement_timeout` geschreven, **nergens op Supabase uitgevoerd**. De code werkt met en zonder die migratie.
+
+**Nagebootst** (lokaal, met een echte Postgres 19 en een eigen model van de fout in de pooler, niet met Supavisor zelf)
+- Oude instellingen: de vragen van de bestelpagina hangen, op "active" met "ClientRead" zoals op productie. Nieuwe: 20 keer op rij goed.
+
+**Getest**
+- `npm test`: 643 groen, waaronder nieuw `tests/unit/database-verbinding.test.ts`. Typecheck en lint schoon. Browsertests van beheer, bestellen en
+  kortingscodes op desktop: 38 groen (op de lokale database; de volledige reeks is niet gedraaid).
+
+**Open**
+- Na de merge op productie opvolgen of er nog queries lang op "active" met "ClientRead" staan.
+- Migratie `0010` op preview en daarna productie, telkens met toestemming van Martijn.
+- Mail (Resend) en Supabase (login en opslag) hebben in onze code geen eigen tijdslimiet.
