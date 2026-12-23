@@ -71,6 +71,13 @@
       "when": 1798052217965,
       "tag": "0009_kortingscodes_bedrag_en_lijst",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798055659112,
+      "tag": "0010_statement_timeout",
+      "breakpoints": true
     }
   ]
 }

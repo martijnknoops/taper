@@ -63,6 +63,8 @@ async function main() {
       console.log('Afgebroken. Er is niets gewijzigd.');
       return;
     }
+    // The role has a statement_timeout of 10 s for the shop (migration 0010); a migration may take longer.
+    await client`set statement_timeout = 0`;
     await migrate(drizzle(client), { migrationsFolder: MIGRATIONS_FOLDER });
     const rows = await client`select count(*)::int as n from drizzle.__drizzle_migrations`;
     console.log(`Migraties uitgevoerd op ${target.target.toUpperCase()}. De database kent nu ${rows[0]?.n ?? '?'} van de ${journal.length} migraties.`);
