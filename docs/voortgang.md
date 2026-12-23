@@ -703,3 +703,21 @@ sleutel gebruikt.
 **Open (Martijn)**
 - De namen van de webhook-events opzoeken op https://printumo.com/api-docs, en of een sandbox-sleutel een herkenbaar voorvoegsel heeft.
 - De test op de preview, en daarna het draaiboek.
+
+## Inloggen met een code – klaar (23 december 2026)
+
+Opdracht `docs/opdrachten/login-code-2026-12-23.md`, branch `printumo/2026-12-22`.
+
+**Klaar**
+- `/beheer/login` vraagt na je e-mailadres een code van 6 cijfers. De oude inloglink blijft werken als terugval.
+- Meldingen voor een foute code, een verlopen code en te veel pogingen. Alleen adressen uit `ADMIN_EMAILS` komen binnen.
+- De code staat niet in logs, URL's of de database. Geen migratie nodig.
+
+**Getest**
+- Vitest, typecheck, lint en de volledige reeks browsertests groen, met de nep-login en een nagebootste Supabase.
+
+**Niet getest**
+- De echte Supabase en de echte mail.
+
+**Open (Martijn)**
+- In beide Supabase-projecten de mails "Magic Link" en "Confirm signup" aanpassen: `docs/lancering.md`, "Inlogcode voor het beheer".

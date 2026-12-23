@@ -1258,3 +1258,24 @@ Alternatief: automatisch omzetten; dan zou er iets bij Gelato aankomen dat niema
 De Gelato-kosten in de code zijn zonder verzending en zonder btw (€ 59,17), dus daarmee zou er bij € 99 nooit een waarschuwing komen. Uit
 `docs/opdrachten/prijzen-2026-12-22.md` (verlies van € 4,51 bij € 99) volgt dat je rond € 104,55 op nul uitkomt, voor een zwarte of witte
 lijst. Bij naturel hout ligt dat enkele euro's hoger. De drempel staat in `lib/print/margin.ts` en is geen verkoopprijs.
+
+## Inloggen met een code (23 december 2026)
+
+**2026-12-23: Het beheer gebruikt een code van 6 cijfers; de inloglink blijft alleen als terugval.**
+Vermoedelijk opent een mailscanner de link en is hij daardoor opgebruikt. Een code kan een scanner niet opgebruiken. Alternatief: een
+tussenpagina met een knop; dat is meer werk en de link staat dan nog in de mail.
+
+**2026-12-23: Eén melding voor een foute en een verlopen code, behalve na een uur.**
+Volgens de documentatie toont Supabase voor beide "expired or is invalid". Is de code meer dan een uur geleden aangevraagd, dan zegt de site
+"verlopen", anders "klopt niet of is niet meer geldig". Alternatief: zelf bijhouden welke code verstuurd is; dat mag net niet.
+
+**2026-12-23: Een adres zonder toegang krijgt dezelfde schermen en dezelfde melding als bij een foute code.**
+Zo kan niemand uitzoeken wie beheerder is. Supabase wordt voor zo'n adres niet aangesproken.
+
+**2026-12-23: Hoogstens 10 foute codes per bezoeker en 20 per e-mailadres, per kwartier.**
+De grens per adres stopt raden vanaf veel computers. Nadeel: iemand die je adres kent, kan je zo tijdelijk buitensluiten. Alternatief: alleen
+per bezoeker tellen; dan is raden makkelijker.
+
+**2026-12-23: Lokaal is de code altijd 123456.**
+Ze werkt alleen waar de dev-login al werkte: zonder Supabase-sleutels, nooit in een productiebuild en nooit op Vercel. `next dev` toont geen
+argumenten van server-acties meer in de terminal, zodat ook daar geen code verschijnt.

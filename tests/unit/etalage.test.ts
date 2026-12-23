@@ -110,9 +110,10 @@ describe('etalage: alles weigert, niets wordt geopend of geschreven', () => {
   });
 
   it('beheeracties en mails weigeren', async () => {
-    const { devLoginAction, magicLinkAction, saveNoticeAction } = await import('@/app/beheer/actions');
+    const { devLoginAction, requestCodeAction, saveNoticeAction, verifyCodeAction } = await import('@/app/beheer/actions');
     await expect(devLoginAction()).rejects.toBeInstanceOf(EtalageError);
-    await expect(magicLinkAction({}, form({ email: 'a@voorbeeld.test' }))).rejects.toBeInstanceOf(EtalageError);
+    await expect(requestCodeAction({}, form({ email: 'a@voorbeeld.test' }))).rejects.toBeInstanceOf(EtalageError);
+    await expect(verifyCodeAction({}, form({ email: 'a@voorbeeld.test', code: '123456' }))).rejects.toBeInstanceOf(EtalageError);
     await expect(saveNoticeAction({}, form({ text: 'x' }))).rejects.toThrow(); // assertAdmin: no admin in the showcase
     const { sendEmail } = await import('@/lib/email/send');
     await expect(sendEmail({} as never)).rejects.toBeInstanceOf(EtalageError);

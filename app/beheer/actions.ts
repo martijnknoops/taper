@@ -18,7 +18,7 @@ import { allowedTargets, isOrderStatus } from '@/lib/orders/status';
 import { sendOrderConfirmation, sendPaymentProblem, sendShipped } from '@/lib/orders/notifications';
 import { correctGiftCard, disableGiftCard, giftCardDetail, parseCorrection, setGiftCardRecipient } from '@/lib/gift-cards/admin';
 import { isPaidCard, sendDueGiftCards, sendGiftCard, sendPlannedNotice } from '@/lib/gift-cards/mails';
-import { rateLimit } from '@/lib/security/rate-limit';
+import { rateLimit, refundRateLimit } from '@/lib/security/rate-limit';
 import { clientIp } from '@/lib/security/request';
 import { siteUrl } from '@/lib/email/send';
 import { assertWinkel } from '@/lib/site-mode';
@@ -53,19 +53,58 @@ export async function logoutAction() {
   redirect('/beheer/login');
 }
 
-export async function magicLinkAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+/** `email` and `sentAt` (ms) are set once a code was requested: the form then shows the code step. */
+export type LoginCodeState = { email?: string; sentAt?: number; error?: string };
+
+const TOO_MANY_LOGINS = 'Te veel pogingen. Probeer het over een kwartier opnieuw.';
+const LOGIN_WINDOW = 900;
+/** Default lifetime of a code at Supabase. Only used to pick the clearest message; Supabase itself decides. */
+const CODE_LIFETIME_MS = 3600_000;
+
+export async function requestCodeAction(prev: LoginCodeState, form: FormData): Promise<LoginCodeState> {
   assertWinkel();
   const email = String(form.get('email') ?? '').trim().toLowerCase();
-  const generic: ActionState = { ok: 'Als dit adres toegang heeft, krijg je zo een mail met een inloglink.' };
-  if (!(await rateLimit('beheer-login', await clientIp(), 5, 900)).ok) return { error: 'Te veel pogingen. Probeer het over een kwartier opnieuw.' };
-  if (!z.email().safeParse(email).success) return { error: 'Vul een geldig e-mailadres in.' };
-  if (!env().ADMIN_EMAILS.includes(email)) return generic; // never reveal who is an admin
-  try {
-    await authProvider().sendMagicLink(email, `${siteUrl()}/beheer/auth/callback`);
-  } catch (e) {
-    console.error('[beheer] magic link mislukt', e instanceof Error ? e.message : e);
+  const step = { email: prev.email, sentAt: prev.sentAt }; // an error keeps the current step on screen
+  if (!(await rateLimit('beheer-login', await clientIp(), 5, LOGIN_WINDOW)).ok) return { ...step, error: TOO_MANY_LOGINS };
+  if (!z.email().safeParse(email).success) return { ...step, error: 'Vul een geldig e-mailadres in.' };
+  // Never reveal who is an admin: every address gets the same second step, also when nothing was sent.
+  if (env().ADMIN_EMAILS.includes(email)) {
+    try {
+      await authProvider().sendCode(email, `${siteUrl()}/beheer/auth/callback`);
+    } catch (e) {
+      console.error('[beheer] inlogcode versturen mislukt', e instanceof Error ? e.message : e);
+    }
   }
-  return generic;
+  return { email, sentAt: Date.now() };
+}
+
+export async function verifyCodeAction(_prev: LoginCodeState, form: FormData): Promise<LoginCodeState> {
+  assertWinkel();
+  const email = String(form.get('email') ?? '').trim().toLowerCase();
+  const code = String(form.get('code') ?? '').replace(/\s/g, '');
+  const sentAt = Number(form.get('sentAt')) || 0;
+  const fail = (error: string): LoginCodeState => ({ email, sentAt, error });
+  if (!/^\d{6}$/.test(code)) return fail('De code bestaat uit 6 cijfers. Kijk ze nog eens na.');
+
+  // Count first, give back after a right code. Per visitor, and per address against guessing from many computers.
+  const limits = [['beheer-code-ip', await clientIp(), 10], ['beheer-code-adres', email, 20]] as const;
+  for (const [bucket, subject, max] of limits) if (!(await rateLimit(bucket, subject, max, LOGIN_WINDOW)).ok) return fail(TOO_MANY_LOGINS);
+
+  // An address without access gets the same answer as a wrong code, and Supabase is not even asked.
+  const allowed = (address: string) => env().ADMIN_EMAILS.includes(address);
+  const result = allowed(email) ? await authProvider().verifyCode(email, code) : ({ ok: false, reason: 'invalid' } as const);
+  if (!result.ok) {
+    if (result.reason === 'rate') return fail(TOO_MANY_LOGINS);
+    if (result.reason === 'error') return fail('Inloggen lukt nu even niet. Probeer het zo opnieuw.');
+    if (Date.now() - sentAt >= CODE_LIFETIME_MS) return fail('Deze code is verlopen. Vraag hieronder een nieuwe aan.');
+    return fail('Deze code klopt niet of is niet meer geldig. Neem de code uit de laatste mail, of vraag een nieuwe aan.');
+  }
+  if (!allowed(result.email)) {
+    await authProvider().signOut();
+    return fail('Dit adres heeft geen toegang tot het beheer.');
+  }
+  for (const [bucket, subject] of limits) await refundRateLimit(bucket, subject, LOGIN_WINDOW);
+  redirect('/beheer/bestellingen');
 }
 
 // ---------- orders ----------

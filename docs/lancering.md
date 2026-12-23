@@ -66,7 +66,8 @@ roept Supabase, Gelato of Mollie niet zelf aan.
 |---|---|
 | Project in regio EU | Het bestaande project (EU, Ierland). Dit is de **preview**-database. |
 | Privé bucket `printbestanden` | Storage → New bucket, niet publiek. Andere naam? Zet `SUPABASE_STORAGE_BUCKET`. |
-| Beheerdersaccount | Authentication → Users → je eigen e-mailadres toevoegen. Magic links werken alleen voor bestaande accounts. |
+| Beheerdersaccount | Authentication → Users → je eigen e-mailadres toevoegen. Inloggen werkt alleen voor bestaande accounts. |
+| Mail met de inlogcode | Zie "Inlogcode voor het beheer" hieronder. |
 | Redirect-URL voor de preview | Authentication → URL Configuration: `https://<preview-adres>/beheer/auth/callback` toelaten (een jokerteken voor je previews mag, als Supabase dat toont). |
 | Migraties | Zie stap 3. |
 
@@ -121,7 +122,7 @@ Terugdraaien: er is geen automatische "down"-migratie. Vraag het eerst als er ie
 
 ### 4. Controle na de deploy
 
-1. Open de preview (je bent aangemeld bij Vercel) en ga naar `/beheer`. Meld je aan met de magic link.
+1. Open de preview (je bent aangemeld bij Vercel) en ga naar `/beheer`. Meld je aan met de code van 6 cijfers uit de mail.
 2. **Beheer → Systeem**: site `winkel`, winkel `test`, betalingen `mock`, mails `mock`, drukker `draft` met sleutel
    "ja", database `postgres`, opslag `live`. Onder "Omgeving en webhooks": Vercel `ja (preview)`, nep-betaalpagina
    `beschikbaar`. **Geen waarschuwingen.**
@@ -223,6 +224,57 @@ Eerst migratie `0007_fase18_cadeaubonnen` uitvoeren (stap 3) en in Beheer → In
 - [ ] Beheer → Cadeaubonnen: mail opnieuw sturen, adres van de ontvanger wijzigen, saldo corrigeren met reden, bon uitschakelen.
 - [ ] `/contact`: een bericht per onderwerp. Mail naar Taper, kopie naar de afzender, en zichtbaar in Beheer → Contactaanvragen.
 
+## Inlogcode voor het beheer (23 december 2026)
+
+Je logt in met een code van 6 cijfers in plaats van met een link. Een mailscanner kan een link openen en zo opgebruiken; met een
+code kan dat niet. De site is klaar, maar **Supabase bepaalt wat er in de mail staat**. Zolang je dit niet aanpast, krijg je nog
+een link en geen code.
+
+Doe dit in **beide** projecten:
+
+| Project | Code |
+|---|---|
+| Preview | `uhbtofbqatmypgzkkxkn` |
+| Productie | `ztkxrwwjrawdrmxadbhv` |
+
+1. Open het project in Supabase → **Authentication → Email Templates → Magic Link** (kan ook "Magic link or OTP" heten).
+2. Vervang het onderwerp en de volledige tekst door het voorstel hieronder. `{{ .ConfirmationURL }}` mag er nergens meer in staan.
+3. Doe hetzelfde bij **Confirm signup**. Supabase gebruikt die mail als je account nog niet bevestigd is, bv. bij je eerste login.
+4. Bewaar. Zie je bij de e-mailinstellingen een lengte voor de code, laat die dan op **6** staan.
+
+Onderwerp:
+
+```
+Je inlogcode voor het beheer van Taper
+```
+
+Tekst (HTML):
+
+```html
+<h2>Je inlogcode</h2>
+<p>Hallo,</p>
+<p>Je inlogcode voor het beheer van Taper:</p>
+<p style="font-size: 28px; font-weight: bold; letter-spacing: 4px;">{{ .Token }}</p>
+<p>Vul de code in op de pagina waar je ze hebt aangevraagd. Ze werkt één keer en blijft een uur geldig.</p>
+<p>Heb je geen code aangevraagd? Dan hoef je niets te doen. Geef de code aan niemand door.</p>
+<p>Taper</p>
+```
+
+Een uur is de standaard van Supabase. Heb je die duur aangepast, pas dan ook de zin in de mail aan.
+
+**Controle, eerst op de preview en na de merge op productie:** ga naar `/beheer/login`, vraag een code aan en vul ze in.
+
+**Komt er geen mail?** Om niet te verklappen wie beheerder is, zegt de site nooit of er echt een mail vertrok.
+
+- Supabase stuurt hoogstens één mail per minuut naar hetzelfde adres.
+- Zonder eigen mailserver (SMTP) verstuurt Supabase maar 2 mails per uur, en alleen naar leden van je Supabase-team.
+- In de logs van Vercel staat dan "inlogcode versturen mislukt" met de reden. De code zelf staat daar nooit in.
+
+Na 10 foute codes per bezoeker, of 20 per e-mailadres, moet je hoogstens een kwartier wachten.
+
+Bronnen: https://supabase.com/docs/guides/auth/auth-email-passwordless, https://supabase.com/docs/guides/auth/auth-email-templates
+en https://supabase.com/docs/guides/auth/auth-smtp.
+
 ## Printumo testen op de preview (22 december 2026)
 
 Alleen een test. De live winkel blijft op Gelato tot je de stappen in "Overstap naar Printumo" doet.
@@ -323,7 +375,7 @@ nooit de echte bestellingen. Er staan hier geen geheimen; die zet je zelf.
 2. **Storage:** privé bucket `printbestanden` (niet publiek).
 3. **Authentication → Users:** je beheerdersaccount, met hetzelfde e-mailadres als in `ADMIN_EMAILS`.
 4. **Authentication → URL Configuration:** Site URL `https://www.taper.be`, en de redirect
-   `https://www.taper.be/beheer/auth/callback` toelaten.
+   `https://www.taper.be/beheer/auth/callback` toelaten. Zet daarna de mail goed: zie "Inlogcode voor het beheer".
 5. **`.env.local` op je Mac:** `DATABASE_MIGRATION_URL_PRODUCTIE=` de verbinding van het **nieuwe** project uit Supabase →
    Connect → Session pooler of Direct connection (poort 5432). Dan `npm run db:migrate:remote -- --doel=productie`: het
    script toont PRODUCTIE, de host en alle migraties, en je typt `productie` (niet "ja") om door te gaan. Wijst de URL per
@@ -497,7 +549,7 @@ Op de site staan deze als gele "[in te vullen: …]"; in de code als `<Todo>` of
 | `DATABASE_URL` (transaction pooler), `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` | 🟡 | Per project in Vercel: preview-project alleen voor **Preview**, productieproject alleen voor **Production**. |
 | Migraties op de echte databases | 🟡 | `npm run db:migrate:remote -- --doel=preview` of `--doel=productie` (poort 5432, zie "Testkoppeling op de preview", stap 3). Eerst preview, dan productie. Alleen met toestemming. |
 | Privé bucket `printbestanden` | ⛔ | Naam instelbaar via `SUPABASE_STORAGE_BUCKET`. |
-| Beheerdersaccount aanmaken in Supabase Auth + `ADMIN_EMAILS` | ⛔ | Magic links werken alleen voor bestaande accounts. Redirect-URL `https://<domein>/beheer/auth/callback` toelaten. |
+| Beheerdersaccount aanmaken in Supabase Auth + `ADMIN_EMAILS` | ⛔ | Inloggen werkt alleen voor bestaande accounts; zet ook de mail goed ("Inlogcode voor het beheer"). Redirect-URL `https://<domein>/beheer/auth/callback` toelaten. |
 | `APP_SECRET` (min. 32 willekeurige tekens) | ⛔ | Voor ondertekende links en anonieme tellers. |
 
 ## 2. Vercel
