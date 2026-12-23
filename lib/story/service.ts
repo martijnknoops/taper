@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { ai } from '@/lib/integrations/ai';
 import type { RouteFacts } from '@/lib/poster/types';
+import { cleanPosterText } from '@/lib/poster/text';
 import { LEG_SPORTS, MULTI_KINDS, POSTER_SPORTS, TONES } from '@/lib/poster/types';
 import { MAX_LEGS } from '@/lib/route/multi';
 import { checkStory } from './check';
@@ -52,7 +53,7 @@ export async function writeCheckedStory(input: z.infer<typeof storyRequestSchema
   const provider = ai();
   if (provider.mode === 'mock') return { story: fallback, source: 'sjabloon' };
   try {
-    const text = (await provider.writeStory(input)).replace(/\s+/g, ' ').trim();
+    const text = cleanPosterText((await provider.writeStory(input)).replace(/\s+/g, ' '));
     const check = checkStory(text, input.facts, input.place, input.note, input.multi, input.sport);
     if (!check.ok) {
       console.warn(`[verhaal] AI-tekst afgekeurd: ${check.problems.join('; ')}`);

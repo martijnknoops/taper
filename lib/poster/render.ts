@@ -4,6 +4,7 @@ import { legColours } from './colours';
 import { AUTO_PEAK, hasElevation, slices, verticalScale } from './zone3';
 import { placeMarkers, type Box } from './markers';
 import { sentencePrefixes } from './sentences';
+import { cleanPosterText } from './text';
 import { fmtKm, fmtPace, fmtPer, fmtSpeed, fmtTime } from '@/lib/story/format';
 
 /**
@@ -237,6 +238,26 @@ export function renderPosterSvg(cfg: PosterConfig, ro: RenderOptions): string {
 }
 
 /**
+ * Last safety net: whatever was stored or sent, the poster (preview, PNG and PDF) never gets a character the fonts do not
+ * have. Also for orders from before this check.
+ */
+function withPrintableTexts(cfg: PosterConfig): PosterConfig {
+  const t = cfg.texts;
+  return {
+    ...cfg,
+    texts: {
+      title: cleanPosterText(t.title),
+      sub: cleanPosterText(t.sub),
+      name: cleanPosterText(t.name),
+      msg: cleanPosterText(t.msg),
+      story: cleanPosterText(t.story),
+      ...(t.start !== undefined ? { start: cleanPosterText(t.start) } : {}),
+    },
+    ...(cfg.multi ? { multi: { ...cfg.multi, legs: cfg.multi.legs.map((l) => ({ ...l, name: cleanPosterText(l.name) })) } } : {}),
+  };
+}
+
+/**
  * Measures all blocks and makes them fit. Too little room (portrait: after the minimum height of the map)? Then, in this
  * order (decided by Martijn, phase 17): (1) the story loses sentences from the end, until nothing is left; (2) the legend and the notes
  * get smaller, down to LEGEND_MIN_SIZE; (3) the elevation profile gets lower, down to PROFILE_MIN_HEIGHT; (4) a title of 3 lines
@@ -392,10 +413,11 @@ function measurePoster(cfg: PosterConfig, ro: RenderOptions) {
 
 /** Only the measurements: does this poster fit, and what was shortened? Same numbers as renderPoster(). */
 export function posterLayout(cfg: PosterConfig, ro: RenderOptions): PosterLayout {
-  return measurePoster(cfg, ro).layout;
+  return measurePoster(withPrintableTexts(cfg), ro).layout;
 }
 
-export function renderPoster(cfg: PosterConfig, ro: RenderOptions): { svg: string; layout: PosterLayout } {
+export function renderPoster(input: PosterConfig, ro: RenderOptions): { svg: string; layout: PosterLayout } {
+  const cfg = withPrintableTexts(input);
   const t = cfg.texts;
   const f = cfg.facts;
   const {

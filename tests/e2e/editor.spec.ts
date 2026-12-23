@@ -91,3 +91,26 @@ test('met de voorbeeldrit kan je niet bestellen', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Bestellen' })).toBeDisabled();
   await expect(page.getByText('Upload eerst je eigen route.')).toBeVisible();
 });
+
+test('emoji: uit de titel van het bestand en uit elk tekstveld, met een melding', async ({ page }) => {
+  const notice = 'Emoji kunnen niet op de poster en zijn weggelaten.';
+  await page.goto('/maak');
+  const gpx = fs.readFileSync(GPX, 'utf8').replace('Testloop 10 km', 'De Warmste Week 🔥 loop in Oudsbergen');
+  await page.getByTestId('bestand').setInputFiles({ name: 'loop.gpx', mimeType: 'application/gpx+xml', buffer: Buffer.from(gpx) });
+  const title = page.getByLabel('Titel', { exact: true });
+  await expect(title).toHaveValue('De Warmste Week loop in Oudsbergen');
+  await expect(page.getByTestId('weggelaten')).toHaveCount(0);
+
+  for (const label of ['Titel', 'Datum en plaats', 'Naam van de sporter', 'Persoonlijke boodschap', 'Verhaal op de poster']) {
+    const field = page.getByLabel(label, { exact: true });
+    await field.fill('Warm 🔥 weer');
+    await expect(field).toHaveValue('Warm weer');
+    await expect(page.locator('.fld').filter({ has: field }).getByTestId('weggelaten')).toHaveText(notice);
+  }
+  // Typing goes on normally, spaces included, and the notice goes away when you come back to the field.
+  await title.fill('');
+  await title.pressSequentially('Mijn loop');
+  await expect(title).toHaveValue('Mijn loop');
+  await expect(page.locator('.fld').filter({ has: title }).getByTestId('weggelaten')).toHaveCount(0);
+  await expect(page.getByTestId('poster-preview')).not.toContainText('🔥');
+});

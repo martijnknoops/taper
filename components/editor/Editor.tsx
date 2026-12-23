@@ -40,7 +40,7 @@ import type { StoryMulti } from '@/lib/integrations/ai/types';
 import { templateStory } from '@/lib/story/template';
 import { MAX_STORY_LENGTH } from '@/lib/story/check';
 import { saveDesign } from './design-storage';
-import { Chips, TextField, Toggle } from './controls';
+import { Chips, PosterInput, TextField, Toggle } from './controls';
 import { RouteLegs } from './RouteLegs';
 import { Zone3Controls } from './Zone3Controls';
 import { editorSteps, visibleOptions, type StepId } from './steps';
@@ -213,7 +213,7 @@ export function Editor({ orderStop = null, etalage = false, readyToHang }: { ord
   const setText = (k: keyof PosterTexts, v: string) => setTexts((t) => ({ ...t, [k]: v }));
 
   const startTexts = useCallback((title: string, date: string | null) => {
-    setTexts({ title: title.slice(0, 40), sub: date ? formatDutchDate(date) : '', name: '', msg: '', story: '' });
+    setTexts({ title: title.slice(0, 40).trim(), sub: date ? formatDutchDate(date) : '', name: '', msg: '', story: '' });
     setStorySource('sjabloon');
   }, []);
 
@@ -663,12 +663,13 @@ export function Editor({ orderStop = null, etalage = false, readyToHang }: { ord
               )}
               <div className="fld">
                 <label htmlFor="story">Verhaal op de poster</label>
-                <textarea
+                <PosterInput
+                  multiline
                   id="story"
-                  maxLength={MAX_STORY_LENGTH}
+                  max={MAX_STORY_LENGTH}
                   value={story}
-                  onChange={(e) => {
-                    setText('story', e.target.value);
+                  onChange={(v) => {
+                    setText('story', v);
                     setStorySource('klant');
                   }}
                 />

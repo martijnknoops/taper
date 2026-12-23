@@ -5,6 +5,7 @@ import { LEG_SPORTS, type LegSport, type MultiKind } from '@/lib/poster/types';
 import { SPORT_LABELS, type LoadedLeg } from '@/lib/route/multi';
 import { fmtKm, fmtTime } from '@/lib/story/format';
 import { MAX_LEG_NAME } from '@/lib/poster/limits';
+import { PosterInput } from './controls';
 
 /**
  * The list of parts or stages: name, sport, privacy zone per side, order and remove.
@@ -94,7 +95,7 @@ export function RouteLegs({
                   <label htmlFor={`leg-name-${leg.id}`}>
                     {i + 1}. Naam {word}
                   </label>
-                  <input id={`leg-name-${leg.id}`} maxLength={MAX_LEG_NAME} value={leg.name} onChange={(e) => onChange(leg.id, { name: e.target.value, autoName: false })} />
+                  <PosterInput id={`leg-name-${leg.id}`} max={MAX_LEG_NAME} value={leg.name} onChange={(name) => onChange(leg.id, { name, autoName: false })} />
                 </div>
                 <div className="fld mb-0">
                   <label htmlFor={`leg-sport-${leg.id}`}>Sport</label>

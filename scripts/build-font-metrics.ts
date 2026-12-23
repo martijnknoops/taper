@@ -22,6 +22,14 @@ export const FONT_FILES = {
 const chars: string[] = [];
 for (let c = 32; c < 0x17f; c++) chars.push(String.fromCharCode(c));
 chars.push(...'€‘’“”–—…•·×'.split(''));
+// Everything else that ALL poster fonts have. What is not in the list cannot be printed (lib/poster/text.ts).
+const customerFonts = Object.entries(FONT_FILES)
+  .filter(([key]) => key !== 'montserrat700')
+  .map(([, file]) => new Set((fontkit.openSync(path.join('public/fonts', file)) as fontkit.Font).characterSet));
+for (const c of [...customerFonts[0]!].sort((a, b) => a - b)) {
+  const ch = String.fromCodePoint(c);
+  if (c >= 0x17f && !chars.includes(ch) && !/[\p{M}\p{C}]/u.test(ch) && customerFonts.every((f) => f.has(c))) chars.push(ch);
+}
 
 const out: Record<string, { widths: Record<string, number>; fallback: number }> = {};
 for (const [key, file] of Object.entries(FONT_FILES)) {

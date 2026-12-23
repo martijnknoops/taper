@@ -1283,3 +1283,8 @@ argumenten van server-acties meer in de terminal, zodat ook daar geen code versc
 **2026-12-23: De site aanvaardt elke code van 6 tot 10 cijfers.**
 Supabase stuurde een code van 8 cijfers; de lengte is een instelling per project. Spaties worden genegeerd. Alternatief: de lengte in Supabase
 op 6 zetten; dan breekt het inloggen als die instelling ooit verandert.
+
+**2026-12-23: Alleen tekens die elk posterlettertype heeft, komen op de poster.** Emoji zijn beslist geweigerd door Martijn. De lijst met
+toegelaten tekens komt uit de lettertypes zelf (`lib/poster/metrics.json`, regels in `lib/poster/text.ts`), zodat een nieuw lettertype ze vanzelf
+aanpast. Wat ontbreekt (★, Cyrillisch, Chinees …) valt weg met de melding "Sommige tekens kunnen niet op de poster en zijn weggelaten."
+Alternatief: een extra lettertype met emoji; dat past niet bij de stijl en is in PDF en PNG niet gelijk te krijgen.

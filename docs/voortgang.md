@@ -721,3 +721,16 @@ Opdracht `docs/opdrachten/login-code-2026-12-23.md`, branch `printumo/2026-12-22
 
 **Open (Martijn)**
 - In beide Supabase-projecten de mails "Magic Link" en "Confirm signup" aanpassen: `docs/lancering.md`, "Inlogcode voor het beheer".
+
+## Geen emoji op de poster – klaar (23 december 2026)
+
+**Klaar**
+- Emoji en andere tekens die niet in alle posterlettertypes zitten, gaan uit de titel van een GPX-bestand, uit elk tekstveld van de editor
+  (ook namen van etappes, met een melding), uit de bestelling op de server en uit de poster zelf (voorbeeld, PNG en PDF).
+- Dat laatste geldt ook voor bestellingen van vroeger, als hun printbestand opnieuw gemaakt wordt.
+- Tekens met een goed alternatief worden vervangen: → wordt –, sierletters worden gewone letters. ″, „ en ‚ zaten al in de lettertypes en blijven staan.
+- Uit een FIT-bestand lezen we geen titel; daar viel niets op te schonen.
+
+**Getest**
+- `npm test`: 584 groen, met o.a. "De Warmste Week 🔥 loop in Oudsbergen". Typecheck en lint schoon.
+- Browsertests, volledige reeks: 368 groen, 35 overgeslagen (zoals voordien). Een PNG met lastige tekens ook met het oog nagekeken.
