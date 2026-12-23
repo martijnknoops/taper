@@ -5,13 +5,15 @@ import { safeEqual } from '@/lib/security/tokens';
 import { etalageNotFound, isEtalage } from '@/lib/site-mode';
 
 /**
- * Printumo webhook (order status updates).
+ * Printumo webhook. The URL goes with every real order (`webhook_url`, lib/webhooks.ts); there is no setting at Printumo.
+ * Topics (header `X-Printumo-Topic`): api_image_order/completed, /failed and /shipped (once per parcel). We treat them all
+ * the same: fetch the status. That is harmless when repeated, so the topic is not read.
  * Security: `X-Printumo-Signature` is the HMAC-SHA256 of the RAW body with the API key as key, in hex. Anything else is a
  * 401, also when Printumo is not connected here (no key, or a wrong sandbox setting: lib/env.ts).
  * We never trust the payload: it only tells us WHICH order to check, the status is fetched from the API. Printumo tries
  * once, so the daily task (app/api/cron/printumo) covers what is missed.
- * Source: https://printumo.com/api-docs, as summarised on 22 December 2026 in
- * docs/opdrachten/printumo-vervolg-2026-12-22.md (the page itself is not reachable from this container).
+ * Source: https://printumo.com/api-docs, as summarised in docs/opdrachten/printumo-vervolg-2026-12-22.md and
+ * docs/opdrachten/printumo-webhook-url-2026-12-23.md (the page itself is not reachable from this container).
  */
 export async function POST(req: Request) {
   if (isEtalage()) return etalageNotFound();
@@ -35,7 +37,7 @@ type Json = Record<string, unknown>;
 const isObject = (v: unknown): v is Json => typeof v === 'object' && v !== null && !Array.isArray(v);
 
 /**
- * ASSUMPTION: which field holds our order is not in the summary we have. The names are those of the API answers
+ * ASSUMPTION: which field holds our order is not in the summaries we have (checked again 23 December 2026). The names are those of the API answers
  * (`data.order_id` = the order, `data.id` = the order or the image order), at the top level and one level down.
  * The order id goes first. Check with the first real webhook (docs/lancering.md).
  */

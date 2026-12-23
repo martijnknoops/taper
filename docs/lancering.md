@@ -317,10 +317,12 @@ Gelato. Doe de stappen in deze volgorde. Hier staan geen geheimen.
 
 **2. Printumo: webhook**
 
-- [ ] URL: `https://www.taper.be/api/webhooks/printumo`. De handtekening gebruikt de API-sleutel; er is geen apart geheim.
-- [ ] Kies de events voor de orderstatus en voor tracking. **TODO: exacte namen overnemen uit https://printumo.com/api-docs.** Die pagina
-      was vanuit de container niet bereikbaar, dus de namen staan hier bewust niet. Voor de code maakt de naam niet uit: bij elke
-      geldige melding haalt Taper de status zelf op.
+- Bij Printumo is er niets in te stellen: Taper stuurt de URL per order mee (`webhook_url`). Alleen bij echte orders; de sandbox stuurt geen
+  webhooks. De handtekening gebruikt de API-sleutel; er is geen apart geheim.
+- [ ] `NEXT_PUBLIC_SITE_URL` op Production is exact `https://www.taper.be`, het adres zonder doorverwijzing. De webhook-URL is daarvan
+      afgeleid, en een melding die op een doorverwijzing botst, kan verloren gaan. Kijk na bij Beheer → Systeem, "Webhook Printumo".
+- Printumo meldt: klaar, mislukt en verzonden (één keer per pakket), telkens zonder nieuwe poging. Taper haalt de status daarna zelf op. Een
+  gemiste melding vangt de dagelijkse taak op.
 
 **3. Vercel → Environment Variables, alleen Production**
 

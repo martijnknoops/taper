@@ -23,6 +23,16 @@ export function webhookUrl(path: WebhookPath, e: Env = env()): string {
   return url.toString();
 }
 
+/**
+ * The webhook URL that goes with every Printumo order (`webhook_url`), or null when none goes along. Printumo has no
+ * setting for it in its dashboard. Only for real orders: a sandbox key sends no webhooks. Never with the bypass secret,
+ * so on a preview nothing goes along either.
+ * Docs: https://printumo.com/api-docs, as summarised in docs/opdrachten/printumo-webhook-url-2026-12-23.md
+ */
+export function printumoWebhookUrl(e: Env = env()): string | null {
+  return e.PRINTUMO_SANDBOX || bypassApplies(e) ? null : webhookUrl('/api/webhooks/printumo', e);
+}
+
 /** True when the bypass secret will be added to webhook URLs (only shown as yes/no, never the value). */
 export function bypassApplies(e: Env = env()): boolean {
   return !!e.VERCEL_AUTOMATION_BYPASS_SECRET && e.platform.vercelEnv !== 'production';

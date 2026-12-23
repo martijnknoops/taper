@@ -1309,3 +1309,12 @@ gevallen, zoals een time-out, blijven mensenwerk. Alternatief: ook dit met de ha
 `GET /orders?page=N&per_page=250`, nieuwste eerst, hoogstens 4 pagina's (tot 1000 orders). De dagelijkse taak haalt die lijst één keer op voor
 alle open bestellingen; alleen een order die er niet in staat, krijgt nog een eigen aanvraag. In "Aanroepen" bewaren we alleen de gezochte
 order, nooit de lijst: daar staan gegevens van andere klanten in. Dit vervangt de eerdere aanname over het adres van de order.
+
+**2026-12-23: De webhook-URL van Printumo gaat per order mee.**
+Printumo heeft er geen instelling voor in het dashboard. `webhook_url` staat in de body van elke echte order, niet als `PRINTUMO_SANDBOX`
+ingevuld is (de sandbox stuurt geen webhooks). Ook niet als het bypass-geheim van Vercel aan de URL zou hangen, dus nooit op een beveiligde
+preview, ook niet in een dry-run: zo komt dat geheim nooit bij Printumo of in "Aanroepen". Orders van vóór deze wijziging krijgen geen webhook;
+die volgt de dagelijkse taak op.
+Nagekeken in de route: de handtekening (HMAC-SHA256 van de ruwe body met de API-sleutel, lowercase hex) klopt met de documentatie, en de drie
+topics (`completed`, `failed`, `shipped`) mogen dezelfde behandeling krijgen: de status ophalen, wat bij een tweede pakket niets dubbel doet.
+In welk veld het ordernummer staat, blijft een aanname; `order_id` en `id` worden herkend, anders worden alle open bestellingen nagekeken.

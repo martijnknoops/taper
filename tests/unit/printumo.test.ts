@@ -11,7 +11,7 @@ import { PrintPanel } from '@/components/admin/PrintPanel';
 import { parseEnv, resetEnvCache } from '@/lib/env';
 import { setMockPaymentStatus } from '@/lib/integrations/payments/mock';
 import { printProvider, printProviderFor } from '@/lib/integrations/print';
-import { createPrintumoPrint, imageOrderIdOf } from '@/lib/integrations/print/printumo';
+import { createPrintumoPrint, imageOrderIdOf, mockPrintumoProvider } from '@/lib/integrations/print/printumo';
 import { mapPrintumoStatus, printumoCodes } from '@/lib/integrations/print/printumo-body';
 import { findCodes, readCatalog } from '@/lib/integrations/print/printumo-catalog';
 import { productKey } from '@/lib/integrations/print/products';
@@ -242,6 +242,7 @@ describe('Printumo-client', () => {
   const client = createPrintumoPrint(KEY);
 
   it('stuurt de order zoals afgesproken en geeft waarschuwingen door', async () => {
+    use(PRINTUMO);
     const spy = mockFetch(accepted('sandbox-1', { warnings: ['lage resolutie'] }));
     const r = await client.createDraft({ ...input('50x70-mat-eik-liggend'), phone: '+32470000000' });
     expect(r).toMatchObject({ ok: true, externalId: 'sandbox-1', warnings: ['lage resolutie'] });
@@ -267,6 +268,30 @@ describe('Printumo-client', () => {
       expect(r).toMatchObject({ ok: false, uncertain });
       expect(spy).toHaveBeenCalledTimes(1);
       expect(JSON.stringify(r)).not.toContain(KEY);
+      spy.mockRestore();
+    }
+  });
+
+  it('webhook_url gaat mee bij een echte order, niet bij de sandbox en nooit met het bypass-geheim', async () => {
+    const site = { NEXT_PUBLIC_SITE_URL: 'https://www.taper.be', VERCEL_AUTOMATION_BYPASS_SECRET: 'nep-bypass-geheim-1234567890' };
+    const preview = { ...PRINTUMO, ...site, VERCEL_ENV: 'preview' };
+    const url = 'https://www.taper.be/api/webhooks/printumo';
+    for (const [vars, expected] of [
+      [{ ...PRODUCTION, ...site }, url],
+      [preview, undefined],
+      [{ ...preview, PRINTUMO_SANDBOX: 'false' }, undefined],
+      // Dry-run without PRINTUMO_SANDBOX: the bypass would be in the URL, so nothing goes along.
+      [{ ...preview, PRINTUMO_SANDBOX: '' }, undefined],
+      [{ NEXT_PUBLIC_SITE_URL: site.NEXT_PUBLIC_SITE_URL }, url],
+    ] as const) {
+      use(vars);
+      const spy = mockFetch(accepted(vars === preview ? 'sandbox-wh' : '4712'));
+      await client.createDraft(input('30x40-mat-zwart'));
+      const body = JSON.parse(spy.mock.calls[0]![1]!.body as string);
+      expect(body.webhook_url).toBe(expected);
+      const dryRun = (await mockPrintumoProvider.createDraft(input('30x40-mat-zwart'))).request as { body: object };
+      expect(dryRun.body).toEqual(body);
+      expect(JSON.stringify([body, dryRun])).not.toMatch(/x-vercel-protection-bypass|nep-bypass/);
       spy.mockRestore();
     }
   });
@@ -838,6 +863,15 @@ describe('webhook en dagelijkse controle', () => {
     const mails = await mailsOf(order.id, 'verzonden');
     expect(mails).toHaveLength(1);
     expect(mails[0]!.previewHtml).toContain('https://track.test/9');
+  });
+
+  it('verzonden in twee pakketten: twee meldingen met het nummer van de aanvraag, één mail', async () => {
+    use(PRINTUMO);
+    const { order } = await placed('sandbox-w4');
+    const body = JSON.stringify(imageOrder('sandbox-w4').data);
+    for (let i = 0; i < 2; i++) expect((await hook(body, sign(body))).status).toBe(200);
+    expect((await orderOf(order.id)).status).toBe('verzonden');
+    expect(await mailsOf(order.id, 'verzonden')).toHaveLength(1);
   });
 
   it('geldig maar met een onbekend id of onleesbare inhoud: alle open bestellingen worden nagekeken', async () => {

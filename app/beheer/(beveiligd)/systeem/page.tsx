@@ -4,7 +4,7 @@ import { env } from '@/lib/env';
 import { PARTNER_NAMES } from '@/lib/integrations/print';
 import { gelatoLossWarning } from '@/lib/print/margin';
 import { recentPageViews } from '@/lib/analytics/service';
-import { bypassApplies, webhookUrl, redactUrl } from '@/lib/webhooks';
+import { bypassApplies, printumoWebhookUrl, webhookUrl, redactUrl } from '@/lib/webhooks';
 import { databaseLabelText, describeDatabaseUrl, supabaseProjectRef } from '@/lib/db-label';
 
 export const metadata: Metadata = { title: 'Beheer: systeem', robots: { index: false } };
@@ -92,7 +92,7 @@ export default async function SystemPage() {
             <code className="break-all">{redactUrl(webhookUrl('/api/webhooks/gelato', e))}</code>
           </li>
           <li data-testid="webhook-printumo">
-            Webhook Printumo ({e.printModes.printumo === 'mock' ? 'staat uit: Printumo is hier niet gekoppeld' : 'gecontroleerd met de API-sleutel; de sandbox stuurt geen webhooks'}):{' '}
+            Webhook Printumo ({e.printModes.printumo === 'mock' ? 'staat uit: Printumo is hier niet gekoppeld' : printumoWebhookUrl(e) ? 'wordt per order meegestuurd, je hoeft bij Printumo niets in te stellen; gecontroleerd met de API-sleutel' : 'gaat hier niet mee: de sandbox stuurt geen webhooks'}):{' '}
             <code className="break-all">{redactUrl(webhookUrl('/api/webhooks/printumo', e))}</code>
           </li>
         </ul>
