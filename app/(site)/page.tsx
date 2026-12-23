@@ -7,6 +7,7 @@ import { demoPosterConfig, demoZone3Config } from '@/lib/poster/demo-config';
 import { HOME_HERO, ZONE3_ENABLED } from '@/lib/features';
 import { HeroKlassiek } from '@/components/site/HeroKlassiek';
 import { HeroScene } from '@/components/site/HeroScene';
+import { preloadSloganFont } from '@/lib/web-fonts';
 import { JsonLd } from '@/components/site/JsonLd';
 import { ShortFacts } from '@/components/site/ShortFacts';
 import { SfeerBeeld } from '@/components/site/Sfeer';
@@ -16,6 +17,7 @@ import { sfeerImages } from '@/lib/sfeer';
 export const metadata: Metadata = pageMetadata('/');
 
 export default function HomePage() {
+  preloadSloganFont();
   const half = demoPosterConfig('half', { profile: true });
   // The two collections side by side only while Zone 3 is on (parked in phase 11b, see lib/features.ts).
   const collections = ZONE3_ENABLED

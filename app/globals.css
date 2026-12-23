@@ -16,8 +16,8 @@
   --color-muur: var(--wall);
   --color-fout: #c0262d;
 
-  --font-sans: var(--font-inter), Inter, system-ui, sans-serif;
-  --font-titel: var(--font-montserrat), Montserrat, Inter, sans-serif;
+  --font-sans: Inter, 'Inter Fallback', system-ui, sans-serif;
+  --font-titel: Montserrat, 'Montserrat Fallback', Inter, sans-serif;
 }
 
 :root {
@@ -41,16 +41,29 @@
   }
 }
 
-/* Poster fonts: the same files are embedded in the print PDF (lib/print/pdf.ts). */
-@font-face { font-family: 'TP Archivo Condensed'; src: url('/fonts/ArchivoCondensed-800.ttf') format('truetype'); font-weight: 800; font-display: swap; }
-@font-face { font-family: 'TP Archivo Condensed'; src: url('/fonts/ArchivoCondensed-700.ttf') format('truetype'); font-weight: 700; font-display: swap; }
-@font-face { font-family: 'TP Fraunces'; src: url('/fonts/Fraunces-700.ttf') format('truetype'); font-weight: 700; font-display: swap; }
-@font-face { font-family: 'TP Fraunces'; src: url('/fonts/Fraunces-600-italic.ttf') format('truetype'); font-weight: 600; font-style: italic; font-display: swap; }
-@font-face { font-family: 'TP Space Grotesk'; src: url('/fonts/SpaceGrotesk-700.ttf') format('truetype'); font-weight: 700; font-display: swap; }
-@font-face { font-family: 'TP Space Grotesk'; src: url('/fonts/SpaceGrotesk-500.ttf') format('truetype'); font-weight: 500; font-display: swap; }
-@font-face { font-family: 'TP Inter'; src: url('/fonts/Inter-400.ttf') format('truetype'); font-weight: 400; font-display: swap; }
-@font-face { font-family: 'TP Inter'; src: url('/fonts/Inter-700.ttf') format('truetype'); font-weight: 700; font-display: swap; }
-@font-face { font-family: 'TP Montserrat'; src: url('/fonts/Montserrat-700.ttf') format('truetype'); font-weight: 700; font-display: swap; }
+/* Fonts of the site. Smaller copies of public/fonts/*.ttf, made with: npm run fonts */
+@font-face { font-family: 'Inter'; src: url('/fonts/web/Inter-400.woff2') format('woff2'); font-weight: 400; font-display: swap; }
+@font-face { font-family: 'Inter'; src: url('/fonts/web/Inter-500.woff2') format('woff2'); font-weight: 500; font-display: swap; }
+@font-face { font-family: 'Inter'; src: url('/fonts/web/Inter-600.woff2') format('woff2'); font-weight: 600; font-display: swap; }
+@font-face { font-family: 'Inter'; src: url('/fonts/web/Inter-700.woff2') format('woff2'); font-weight: 700; font-display: swap; }
+@font-face { font-family: 'Montserrat'; src: url('/fonts/web/Montserrat-600.woff2') format('woff2'); font-weight: 600; font-display: swap; }
+@font-face { font-family: 'Montserrat'; src: url('/fonts/web/Montserrat-700.woff2') format('woff2'); font-weight: 700; font-display: swap; }
+@font-face { font-family: 'Montserrat'; src: url('/fonts/web/Montserrat-800.woff2') format('woff2'); font-weight: 800; font-display: swap; }
+@font-face { font-family: 'Montserrat'; src: url('/fonts/web/Montserrat-700-italic.woff2') format('woff2'); font-weight: 700; font-style: italic; font-display: swap; }
+/* Arial in the size of our fonts, so nothing moves when they arrive (the numbers next/font calculated from the same files). */
+@font-face { font-family: 'Inter Fallback'; src: local('Arial'); ascent-override: 89.79%; descent-override: 22.36%; line-gap-override: 0%; size-adjust: 107.89%; }
+@font-face { font-family: 'Montserrat Fallback'; src: local('Arial'); ascent-override: 82.12%; descent-override: 21.29%; line-gap-override: 0%; size-adjust: 117.87%; }
+
+/* Poster fonts in the preview: same letters and widths as the TTF files in the print PDF (lib/print/pdf.ts). */
+@font-face { font-family: 'TP Archivo Condensed'; src: url('/fonts/web/ArchivoCondensed-800.woff2') format('woff2'); font-weight: 800; font-display: swap; }
+@font-face { font-family: 'TP Archivo Condensed'; src: url('/fonts/web/ArchivoCondensed-700.woff2') format('woff2'); font-weight: 700; font-display: swap; }
+@font-face { font-family: 'TP Fraunces'; src: url('/fonts/web/Fraunces-700.woff2') format('woff2'); font-weight: 700; font-display: swap; }
+@font-face { font-family: 'TP Fraunces'; src: url('/fonts/web/Fraunces-600-italic.woff2') format('woff2'); font-weight: 600; font-style: italic; font-display: swap; }
+@font-face { font-family: 'TP Space Grotesk'; src: url('/fonts/web/SpaceGrotesk-700.woff2') format('woff2'); font-weight: 700; font-display: swap; }
+@font-face { font-family: 'TP Space Grotesk'; src: url('/fonts/web/SpaceGrotesk-500.woff2') format('woff2'); font-weight: 500; font-display: swap; }
+@font-face { font-family: 'TP Inter'; src: url('/fonts/web/Inter-400.woff2') format('woff2'); font-weight: 400; font-display: swap; }
+@font-face { font-family: 'TP Inter'; src: url('/fonts/web/Inter-700.woff2') format('woff2'); font-weight: 700; font-display: swap; }
+@font-face { font-family: 'TP Montserrat'; src: url('/fonts/web/Montserrat-700.woff2') format('woff2'); font-weight: 700; font-display: swap; }
 
 @layer base {
   * { min-width: 0; }

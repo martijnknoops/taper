@@ -1346,3 +1346,14 @@ vandaag; de keuzes over de animatie blijven gelden.
   De kwaliteit staat iets hoger, omdat de originelen klein zijn en een gsm ze vergroot.
 - *Contrast:* 's avonds ligt er een zachte donkere laag achter de witte tekst.
 - *Label:* "Impressie, gemaakt met AI" staat links onder de foto, zoals bij de sfeerbeelden.
+
+**2026-12-23: Kleinere lettertypes voor de browser (WOFF2), de TTF-bestanden blijven voor de druk.**
+- *Tekens:* Latin, Latin-1, Latin Extended-A, €, aanhalingstekens, streepjes, pijlen, en alles wat gedrukt kan worden (`lib/poster/metrics.json`).
+  Zo toont het voorbeeld in de editor nooit een andere letter dan de druk. Een test vergelijkt per lettertype elk teken, de breedte en de
+  spatiëring met het origineel. Grieks en Cyrillisch vallen op de site terug op het lettertype van het toestel; dat kon al niet gedrukt worden.
+- *Vooraf laden:* alleen Inter 400 en 600 en Montserrat 700, plus de cursieve Montserrat op pagina's met de slogan bovenaan.
+- *Gewone CSS in plaats van `next/font`:* dat laadt van een lettertype alle diktes vooraf of geen enkele. De maten van het reservelettertype
+  zijn overgenomen, zodat er niets verspringt. Site en poster delen nu ook dezelfde bestanden, die vroeger dubbel geladen werden.
+- *Bewaren in de browser:* een maand, omdat er geen versie in de bestandsnaam staat. Vervang je een lettertype, geef het bestand dan een nieuwe naam.
+- *Nieuw pakket:* `subset-font`, alleen om de bestanden te maken; het draait niet mee op de site. Alternatief: fonttools (Python), dat hier niet
+  geïnstalleerd is.

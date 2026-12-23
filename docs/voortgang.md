@@ -835,4 +835,43 @@ Toegankelijkheid: 100. Laagste contrast van de tekst op de foto's: 5,1:1 (titel,
 **Open**
 - Lighthouse op de preview zelf, na de push.
 - Martijn bekijkt de preview en beslist.
-- Lettertypes verkleinen (zie hierboven), als Martijn dat wil.
+
+## Kleinere lettertypes: klaar (23 december 2026)
+
+Opdracht van Martijn in de chat, branch `lettertypes/2026-12-23` vanaf `main`.
+
+**Klaar**
+- 14 lettertypes als WOFF2 van 18 tot 31 kB (waren 68 tot 319 kB), gemaakt met `npm run fonts`. Vooraf geladen: drie, op pagina's met de slogan vier.
+- De TTF-bestanden zijn onveranderd (checksum vergeleken) en aan de code voor PDF en PNG is niets gewijzigd.
+
+**Gemeten met Lighthouse 13, in de container** (productiebuild op localhost, 3 keer, mediaan; overal CLS 0 en toegankelijkheid 100)
+
+| | Score voor | Score na | LCP voor | LCP na | Geladen voor | Geladen na |
+|---|---|---|---|---|---|---|
+| Home, gsm | 78 | 98 | 5,9 s | 2,3 s | 1815 kB | 589 kB |
+| Home, computer | 98 | 100 | 1,1 s | 0,6 s | 1793 kB | 567 kB |
+| Editor, gsm | 96 | 100 | 0,9 s | 0,9 s | 1672 kB | 424 kB |
+| Editor, computer | 100 | 100 | 0,2 s | 0,2 s | 1732 kB | 483 kB |
+
+**Screenshots voor en na** (390 en 1440 px: home, editor met route, poster, Zone 2, formaten, vragen)
+- Pixel voor pixel gelijk en geen enkel blok verschoven. Eén uitzondering: op gsm staat de tekst "300 m" in de keuzelijst van de privacyzone in de
+  editor 1 px lager. De oorzaak is niet uitgezocht.
+
+**Getest**
+- `npm test`: 616 groen. Volledige browsertests: 368 groen, 35 overgeslagen. Typecheck en lint schoon.
+
+## Hero-branch bijgewerkt met de kleinere lettertypes (23 december 2026)
+
+`origin/main` (met `lettertypes/2026-12-23`) is in `hero-scene/2026-12-23` gemerged. De hero laadt nu ook Montserrat 800 vooraf, voor de grote titel.
+
+**Lighthouse 13, in de container** (homepage, productiebuild op localhost, 3 keer, mediaan; CLS 0 en toegankelijkheid 100)
+
+| Hero met foto | Score | LCP |
+|---|---|---|
+| Gsm, met de oude lettertypes | 79 | 5,6 s |
+| Gsm, nu | 98 | 2,4 s |
+| Computer, met de oude lettertypes | 99 | 1,0 s |
+| Computer, nu | 100 | 0,5 s |
+
+**Getest**
+- `npm test`: 630 groen. Volledige browsertests: 382 groen, 37 overgeslagen. Typecheck en lint schoon.

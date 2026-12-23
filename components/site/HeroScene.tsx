@@ -8,6 +8,7 @@ import { PALETTES } from '@/lib/poster/render';
 import type { PosterConfig } from '@/lib/poster/types';
 import { AI_CAPTION } from '@/lib/sfeer';
 import { SLOGAN } from '@/lib/site';
+import { preloadFont } from '@/lib/web-fonts';
 import { HeroPlayer } from './HeroPlayer';
 import './hero-scene.css';
 
@@ -19,6 +20,8 @@ import './hero-scene.css';
 export function HeroScene({ config }: { config: PosterConfig }) {
   const f = config.facts;
   const pal = PALETTES[config.options.style];
+  // The large title (hero-scene.css).
+  preloadFont('Montserrat-800');
   // Docs: https://react.dev/reference/react-dom/preload
   preload('/hero/hero-middag-1344.avif', { as: 'image', type: 'image/avif', imageSrcSet: heroSrcSet('middag', 'avif'), imageSizes: HERO_SIZES, fetchPriority: 'high' });
   // The measurements for hero-scene.css, in pixels of the photo.

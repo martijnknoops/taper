@@ -28,6 +28,8 @@ const nextConfig: NextConfig = {
           ...(indexable ? [] : [{ key: 'X-Robots-Tag', value: NOINDEX }]),
         ],
       },
+      // Web fonts have no hash in their name: a month in the browser, then a check in the background.
+      { source: '/fonts/web/:path*', headers: [{ key: 'Cache-Control', value: 'public, max-age=2592000, stale-while-revalidate=31536000' }] },
     ];
   },
 };
