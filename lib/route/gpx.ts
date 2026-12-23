@@ -1,3 +1,4 @@
+import { cleanPosterText } from '@/lib/poster/text';
 import { RouteError, type FileSport, type ParsedFile, type RawPoint } from './types';
 
 /**
@@ -28,7 +29,7 @@ export function parseGpx(text: string): ParsedFile {
   const points = trk.length ? trk : rte;
   const nameMatch = text.match(/<(?:\w+:)?trk\b[\s\S]*?<(?:\w+:)?name>\s*(?:<!\[CDATA\[)?([\s\S]*?)(?:\]\]>)?\s*<\/(?:\w+:)?name>/);
   const typeMatch = text.match(/<(?:\w+:)?type>\s*([^<]+?)\s*<\/(?:\w+:)?type>/);
-  return { points, name: decodeEntities(nameMatch?.[1]?.trim() ?? ''), sport: gpxSport(typeMatch?.[1] ?? '') };
+  return { points, name: activityName(nameMatch?.[1] ?? ''), sport: gpxSport(typeMatch?.[1] ?? '') };
 }
 
 /** Free text in GPX ("running", "hiking", "Wandelen"). Walking first: "wandelloop" is a walk. null = not recognised. */
@@ -38,12 +39,23 @@ export function gpxSport(raw: string): FileSport | null {
   return /run|loop|hardlo/.test(type) ? 'run' : /bik|cycl|ride|fiets/.test(type) ? 'ride' : /swim|zwem/.test(type) ? 'swim' : null;
 }
 
+/** The title of the activity, ready for the poster: no emoji, no double spaces, on one line. */
+function activityName(raw: string): string {
+  return cleanPosterText(decodeEntities(raw).replace(/\s+/g, ' ')).slice(0, 80).trim();
+}
+
+/** Some apps write an emoji as a number: "&#128293;" or "&#x1F525;". */
+function fromCode(code: number): string {
+  return code <= 0x10ffff ? String.fromCodePoint(code) : '';
+}
+
 function decodeEntities(s: string): string {
   return s
+    .replace(/&#x([0-9a-f]+);/gi, (_, hex: string) => fromCode(parseInt(hex, 16)))
+    .replace(/&#(\d+);/g, (_, dec: string) => fromCode(Number(dec)))
     .replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>')
     .replace(/&quot;/g, '"')
-    .replace(/&#39;|&apos;/g, "'")
-    .replace(/&amp;/g, '&')
-    .slice(0, 80);
+    .replace(/&apos;/g, "'")
+    .replace(/&amp;/g, '&');
 }

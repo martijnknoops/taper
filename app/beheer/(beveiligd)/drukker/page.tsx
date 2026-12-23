@@ -1,7 +1,11 @@
 import type { Metadata } from 'next';
 import { Fragment } from 'react';
 import { requireAdmin } from '@/lib/admin/auth';
-import { formatEuro } from '@/lib/pricing';
+import { env } from '@/lib/env';
+import { printumoCodes } from '@/lib/integrations/print/printumo-body';
+import { productKey } from '@/lib/integrations/print/products';
+import { FRAME_LABELS } from '@/lib/frame-labels';
+import { FORMATS, FRAMES, PAPER, formatEuro, type Format, type Frame } from '@/lib/pricing';
 import { GELATO_PRODUCT_UIDS } from '@/lib/integrations/print/products';
 import {
   CHECK_LABELS,
@@ -33,6 +37,7 @@ export const dynamic = 'force-dynamic';
  * - "Ingevulde codes controleren" (?controle=1): per filled-in code the product (dimensions) and the price lookup.
  * - "Code handmatig controleren" (?code=...): any pasted product UID, same read-only lookups.
  * - "Levertijden opvragen" (?levertijden=1): four quotes (phase 15), so Martijn can choose the general delivery time.
+ * With Printumo as the active printer the page only explains and shows the codes: it has no catalogue or delivery quote.
  * Errors show Gelato's response body (max 500 characters) and the request sent, never headers or the key.
  */
 export default async function DrukkerPage({
@@ -41,6 +46,7 @@ export default async function DrukkerPage({
   searchParams: Promise<{ ophalen?: string; controle?: string; levertijden?: string; code?: string; catalogus?: string | string[] }>;
 }) {
   await requireAdmin();
+  if (env().printPartner === 'printumo') return <PrintumoInfo />;
   const sp = await searchParams;
   const provider = catalogProvider();
   const fetchNow = sp.ophalen === '1';
@@ -65,7 +71,7 @@ export default async function DrukkerPage({
       <h1 className="text-[32px]">Drukker: productcodes</h1>
       <p className="mt-2 max-w-[75ch]">
         Hier zoek je in de catalogus van Gelato welke productcode (product-UID) hoort bij elk formaat, papier, lijst en richting van Taper.
-        Overal Premium-papier van 200 gsm, mat of zijdeglans; lijsten altijd Ready-to-hang (catalogus <code>mounted-framed-posters</code>), in black, white of natural-wood. Deze pagina leest
+        Overal Premium-papier van 200 gsm. Nieuwe bestellingen zijn altijd mat; de codes voor zijdeglans blijven voor oudere bestellingen. Lijsten altijd Ready-to-hang (catalogus <code>mounted-framed-posters</code>), in black, white of natural-wood. Deze pagina leest
         alleen: er wordt nooit een bestelling gemaakt. Kies per regel de juiste code en geef je keuze door; Claude Code zet ze daarna in{' '}
         <code>lib/integrations/print/products.ts</code>.
       </p>
@@ -470,6 +476,48 @@ function InspectionView({ i }: { i: CodeInspection }) {
           Prijs BE (1 stuk): {i.priceCents !== null ? formatEuro(i.priceCents) : <span className="muted">{i.priceNote}</span>}
         </p>
       )}
+    </div>
+  );
+}
+
+function PrintumoInfo() {
+  return (
+    <div className="mx-auto max-w-[900px]" data-testid="drukker-printumo">
+      <h1 className="text-[32px]">Drukker: Printumo</h1>
+      <p className="mt-2 max-w-[75ch]">
+        Printumo is hier de actieve drukker{env().platform.vercelEnv === 'production' ? '' : ' (test met een sandbox-sleutel)'}. Na de betaling wacht elke bestelling tot jij
+        ze in het beheer bevestigt; pas dan gaat ze naar Printumo. Printumo geeft geen levertijd per bestelling, dus de klant ziet de algemene termijn. De
+        controle van productcodes en &ldquo;Levertijden opvragen&rdquo; zijn alleen voor Gelato.
+      </p>
+      <p className="mt-2 max-w-[75ch]">
+        Deze codes stuurt Taper mee. Nakijken doe je op je eigen computer met <code>npx tsx scripts/printumo-check.ts</code>: dat leest
+        alleen, er wordt niets besteld.
+      </p>
+      <table className="tbl mt-4">
+        <thead>
+          <tr>
+            <th>Poster</th>
+            <th>size_id</th>
+            <th>framing_id</th>
+          </tr>
+        </thead>
+        <tbody>
+          {(Object.keys(FORMATS) as Format[]).flatMap((format) =>
+            (Object.keys(FRAMES) as Frame[]).map((frame) => {
+              const codes = printumoCodes(productKey(format, PAPER, frame));
+              return (
+                <tr key={`${format}-${frame}`}>
+                  <td>
+                    {FORMATS[format].label}, {FRAME_LABELS[frame].toLowerCase()}
+                  </td>
+                  <td>{'error' in codes ? codes.error : codes.size_id}</td>
+                  <td>{'error' in codes ? '' : codes.framing_id}</td>
+                </tr>
+              );
+            }),
+          )}
+        </tbody>
+      </table>
     </div>
   );
 }

@@ -41,7 +41,7 @@ export const PAGE_META = {
   '/formaten': {
     title: 'Formaten, papier en lijsten',
     description:
-      'Posters op 30 × 40 en 50 × 70 cm, staand of liggend, op mat of zijdeglanspapier, zonder lijst of met een lijst in zwart, wit of naturel hout. Met prijzen.',
+      'Posters op 30 × 40 en 50 × 70 cm, staand of liggend, op mat papier, zonder lijst of met een lijst in zwart, wit of naturel hout. Met prijzen.',
   },
   '/je-route-exporteren': {
     title: 'Zo haal je je route uit je app',

@@ -3,8 +3,11 @@ import { env, devLoginAllowed } from '@/lib/env';
 import { signToken, verifyToken } from '@/lib/security/tokens';
 import type { AuthProvider } from './types';
 
+/** The login code of the mock: fixed and shown on the login page. Only works where the dev login is allowed. */
+export const DEV_CODE = '123456';
+
 /**
- * Dev login: a single button, only locally and only without Supabase keys (see devLoginAllowed()).
+ * Dev login: a single button (or the code step with DEV_CODE), only locally and only without Supabase keys (see devLoginAllowed()).
  * The session is a signed cookie (HMAC), valid for 8 hours.
  */
 export const DEV_COOKIE = 'taper_dev_session';
@@ -14,9 +17,8 @@ export function devAdminEmail(): string {
   return env().ADMIN_EMAILS[0] ?? 'beheer@taper.local';
 }
 
-export async function createDevSession(): Promise<void> {
+export async function createDevSession(email = devAdminEmail()): Promise<void> {
   if (!devLoginAllowed()) throw new Error('Dev-login is hier niet toegestaan');
-  const email = devAdminEmail();
   const exp = Math.floor(Date.now() / 1000) + MAX_AGE;
   const payload = `${email}|${exp}`;
   const value = `${Buffer.from(payload).toString('base64url')}.${await signToken(`dev:${payload}`)}`;
@@ -39,8 +41,14 @@ export const mockAuthProvider: AuthProvider = {
   async currentEmail() {
     return readDevSession((await cookies()).get(DEV_COOKIE)?.value);
   },
-  async sendMagicLink() {
-    throw new Error('Magic links werken pas met Supabase-sleutels (fase 8). Gebruik lokaal de dev-login.');
+  async sendCode() {
+    if (!devLoginAllowed()) throw new Error('Dev-login is hier niet toegestaan');
+  },
+  async verifyCode(email, code) {
+    if (!devLoginAllowed()) return { ok: false, reason: 'error' };
+    if (code !== DEV_CODE) return { ok: false, reason: 'invalid' };
+    await createDevSession(email);
+    return { ok: true, email };
   },
   async signOut() {
     (await cookies()).delete(DEV_COOKIE);

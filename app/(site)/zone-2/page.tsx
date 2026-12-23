@@ -9,6 +9,7 @@ import { ShortFacts } from '@/components/site/ShortFacts';
 import { SfeerGalerij } from '@/components/site/Sfeer';
 import { zone2ProductJsonLd } from '@/lib/structured-data';
 import { sfeerImages } from '@/lib/sfeer';
+import { activePrinter, largeFormatText } from '@/lib/printer-info';
 
 export const metadata: Metadata = pageMetadata('/zone-2');
 
@@ -69,7 +70,7 @@ export default function Zone2Page() {
             </Product>
             <Product
               title="Poster 50 × 70"
-              text={`${formatEuro(PRICES.poster['50x70'])}, ingelijst ${formatEuro(PRICES.framed['50x70'])} (lijst ${frameSurchargeText('50x70')}). Groot formaat, klaar om op te hangen.`}
+              text={`${formatEuro(PRICES.poster['50x70'])}, ingelijst ${formatEuro(PRICES.framed['50x70'])} (lijst ${frameSurchargeText('50x70')}). ${largeFormatText(activePrinter().readyToHang)}`}
             >
               <div className="w-[140px]">
                 <Poster config={mini2} format="50x70" frame="zwart" />

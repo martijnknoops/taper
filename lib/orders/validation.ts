@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { PAPER } from '@/lib/pricing';
 import {
   COLLECTIONS,
   LEG_SPORTS,
@@ -23,6 +24,7 @@ import { allowedCollection } from '@/lib/poster/collection';
 import { hasElevation } from '@/lib/poster/zone3';
 import { posterFitProblem } from '@/lib/poster/fit';
 import { MAX_LEG_NAME } from '@/lib/poster/limits';
+import { cleanPosterText } from '@/lib/poster/text';
 import { MAX_POINTS } from '@/lib/route/process';
 import { MAX_LEGS, MAX_TOTAL_POINTS } from '@/lib/route/multi';
 import { factsSchema } from '@/lib/story/service';
@@ -32,9 +34,11 @@ import { MAX_STORY_LENGTH } from '@/lib/story/check';
 const num = z.number().finite();
 const routePoint = z.tuple([num.min(-1e6).max(1e6), num.min(-1e6).max(1e6), num.min(-1000).max(10000).nullable(), num.min(0).max(1e7), num.min(0).max(1e7).nullable()]);
 
+/** Text on the poster: without emoji and other characters the fonts do not have (lib/poster/text.ts). */
+const posterText = (max: number) => z.string().max(max).transform(cleanPosterText);
 
 const legSchema = z.object({
-  name: z.string().trim().min(1).max(MAX_LEG_NAME),
+  name: z.string().trim().min(1).max(MAX_LEG_NAME).transform(cleanPosterText),
   sport: z.enum(LEG_SPORTS),
   from: z.number().int().min(0),
   to: z.number().int().min(2),
@@ -82,12 +86,12 @@ const posterConfigBase = z.object({
     showStory: z.boolean(),
   }),
   texts: z.object({
-    title: z.string().max(40),
-    sub: z.string().max(70),
-    name: z.string().max(40),
-    msg: z.string().max(90),
-    story: z.string().max(MAX_STORY_LENGTH),
-    start: z.string().max(60).optional(),
+    title: posterText(40),
+    sub: posterText(70),
+    name: posterText(40),
+    msg: posterText(90),
+    story: posterText(MAX_STORY_LENGTH),
+    start: posterText(60).optional(),
   }),
   tone: z.enum(TONES),
   storySource: z.enum(['ai', 'sjabloon', 'klant']),
@@ -151,7 +155,7 @@ export const checkoutSchema = z
     design: z
       .object({
         config: posterConfigSchema,
-        product: z.object({ format: z.enum(['30x40', '50x70']), paper: z.enum(['mat', 'zijdeglans']), frame: z.enum(['geen', 'zwart', 'eiken', 'wit']) }),
+        product: z.object({ format: z.enum(['30x40', '50x70']), paper: z.literal(PAPER, { message: 'Zijdeglans bestaat niet meer: elke poster is mat. Open je ontwerp opnieuw.' }), frame: z.enum(['geen', 'zwart', 'eiken', 'wit']) }),
       })
       .superRefine((d, ctx) => {
         // A poster whose texts do not fit is never ordered, whatever the browser says (phase 17).

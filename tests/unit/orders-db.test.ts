@@ -3,7 +3,7 @@ import { eq } from 'drizzle-orm';
 import { getDb } from '@/db/client';
 import { orderEvents } from '@/db/schema';
 import { changeStatus, formatOrderNumber, nextOrderNumber } from '@/lib/orders/service';
-import { TransitionError } from '@/lib/orders/status';
+import { ORDER_STATUSES, TransitionError } from '@/lib/orders/status';
 import { seed } from '@/scripts/seed';
 import { createTestOrder } from './helpers';
 
@@ -44,6 +44,6 @@ describe('bestellingen in de database', () => {
   });
 
   it('de seed maakt één bestelling per status', async () => {
-    expect(await seed()).toBe(13);
+    expect(await seed()).toBe(ORDER_STATUSES.length);
   });
 });

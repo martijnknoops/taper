@@ -50,7 +50,7 @@ export function editorSteps(ctx: StepContext): Step[] {
     { id: 'verhaal', title: 'Je verhaal', hint: 'Het hart van je poster: een paar zinnen over hoe het ging.', show: true },
     { id: 'teksten', title: 'Teksten', hint: 'Titel, datum, naam, boodschap en de cijfers op je poster.', show: true },
     { id: 'kaart', title: 'Kaart en route', hint: 'Hoe je route getekend wordt en wat erbij staat.', show: kaart },
-    { id: 'formaat', title: 'Formaat en afwerking', hint: 'Formaat, richting, lijst en papier. De prijs staat onderaan.', show: true },
+    { id: 'formaat', title: 'Formaat en afwerking', hint: 'Formaat, richting en lijst. De prijs staat onderaan.', show: true },
   ];
   return all.filter((s) => s.show).map((s, i) => ({ id: s.id, number: i + 1, title: s.title, hint: s.hint }));
 }

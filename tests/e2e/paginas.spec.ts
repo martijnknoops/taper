@@ -84,7 +84,7 @@ test('homepage: nieuwe inleiding; korte feiten in vier alinea\'s met de leverter
   await expect(page.locator('main')).not.toContainText('Cadeau-klaar en ingelijst als je wil.');
   // Top block: four short facts as a list; the full short facts are lower on the page, under "In het kort".
   await expect(page.getByTestId('home-feiten').locator('li')).toHaveText([
-    'Vanaf € 45',
+    'Vanaf € 39',
     '30 × 40 of 50 × 70 cm',
     'Met of zonder houten lijst',
     'Gratis geleverd in België en Nederland, binnen 14 dagen',
@@ -101,7 +101,9 @@ test('homepage: nieuwe inleiding; korte feiten in vier alinea\'s met de leverter
     await expect(kort, p).toHaveCount(4);
     await expect(kort.nth(0), p).toContainText('Voor wandelaars, lopers, fietsers en zwemmers, en als cadeau.');
     await expect(kort.nth(1), p).toContainText('Je kiest 30 × 40 of 50 × 70 cm');
-    await expect(kort.nth(2), p).toContainText('mat of zijdeglans kost hetzelfde.');
+    await expect(kort.nth(1), p).toContainText('Elke poster wordt gedrukt op mat Premium-papier van 200 g/m².');
+    await expect(kort.nth(2), p).toContainText('incl. btw en verzending naar België en Nederland.');
+    await expect(page.locator('main'), p).not.toContainText(/zijdeglans/i);
     await expect(kort.nth(3), p).toHaveText('Taper levert in België en Nederland. Je poster wordt uiterlijk 14 dagen na je bestelling geleverd.');
   }
 });
@@ -168,21 +170,22 @@ test('levering, retour en garantie: geen herroepingsrecht, wel garantie en een n
 
 test('formaten tonen de echte prijzen en lijsten uit lib/pricing.ts', async ({ page }) => {
   await page.goto('/formaten');
-  await expect(page.getByTestId('prijstabel')).toContainText('€ 45');
+  await expect(page.getByTestId('prijstabel')).toContainText('€ 39');
   for (const s of ['Zwart hout', 'Naturel hout', 'Wit hout', 'staand of liggend']) await expect(page.locator('main')).toContainText(s);
 });
 
-test('prijsopdracht 14 december: meerprijs van een lijst, geen meerprijs voor zijdeglans, geen digitale versie', async ({ page }) => {
+test('prijsopdracht 14 december: meerprijs van een lijst, geen zijdeglans, geen digitale versie', async ({ page }) => {
   for (const path of ['/formaten', '/zone-2']) {
     await page.goto(path);
     const main = page.locator('main');
-    for (const s of ['€ 45', '€ 55', '€ 89', '€ 149', '+ € 44', '+ € 94', 'Groot formaat, klaar om op te hangen.']) await expect(main, path).toContainText(s);
+    for (const s of ['€ 39', '€ 49', '€ 69', '€ 99', '+ € 30', '+ € 50', 'Groot formaat, klaar om op te hangen.']) await expect(main, path).toContainText(s);
     const text = (await main.innerText()).replace(/\s+/g, ' ');
     expect(text, path).not.toMatch(/\+ ?€ ?5\b|digita(al|le versie|le print)|prijs volgt|cadeauverpakking/i);
   }
   await page.goto('/formaten');
   await expect(page.locator('main')).toContainText('Verzending inbegrepen naar België en Nederland.');
-  await expect(page.locator('main')).toContainText('Mat of zijdeglans: zelfde prijs.');
+  await expect(page.getByTestId('papier')).toHaveText('Elke poster wordt gedrukt op mat Premium-papier van 200 g/m², ook in een lijst.');
+  await expect(page.locator('main')).toContainText('onze drukker Gelato');
   await expect(page.getByTestId('prijzen-nieuw')).toContainText('Meerdere routes op één poster: zelfde prijs als één route.');
   await page.goto('/verzending-en-retour');
   await expect(page.locator('main')).toContainText('Nederland: inbegrepen in de prijs.');

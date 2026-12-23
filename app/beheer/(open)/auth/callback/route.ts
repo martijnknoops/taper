@@ -4,7 +4,7 @@ import { env } from '@/lib/env';
 import { supabaseServer } from '@/lib/integrations/auth/live';
 
 /**
- * Magic-link callback: exchanges the one-time code for a session cookie (PKCE flow).
+ * Callback of the login link. Only a fallback: the main way in is the code by mail on /beheer/login. Exchanges the one-time code for a session cookie (PKCE flow).
  * Docs: https://supabase.com/docs/guides/auth/server-side/nextjs (Auth confirmation / exchangeCodeForSession)
  * Access is still checked on every /beheer page (ADMIN_EMAILS).
  */

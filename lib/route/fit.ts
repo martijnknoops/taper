@@ -33,6 +33,7 @@ export async function parseFit(data: ArrayBuffer): Promise<ParsedFile> {
   const sessions = (result.sessions ?? []) as Record<string, unknown>[];
   const sportRaw = String(sessions[0]?.sport ?? (result.sports as Record<string, unknown>[] | undefined)?.[0]?.sport ?? '');
   const legs = splitSessions(points, sessions);
+  // This reader takes no title from a FIT file. If that changes: clean it with cleanPosterText (lib/poster/text.ts).
   return { points, name: '', sport: fitSport(sportRaw), ...(legs ? { legs } : {}) };
 }
 

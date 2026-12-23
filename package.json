@@ -28,6 +28,7 @@
     "@electric-sql/pglite": "^0.6.3",
     "@react-email/components": "^1.0.12",
     "@react-email/render": "^2.3.1",
+    "@resvg/resvg-js": "^2.6.2",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.120.0",
     "drizzle-orm": "^0.45.4",

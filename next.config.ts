@@ -9,9 +9,11 @@ const indexable = indexingAllowed(parseEnv(process.env));
 const nextConfig: NextConfig = {
   // Only the end-to-end tests set this: a second dev server (tracking on) needs its own build folder.
   ...(process.env.TAPER_NEXT_DIST_DIR ? { distDir: process.env.TAPER_NEXT_DIST_DIR } : {}),
-  // These packages read their own files (wasm, font metrics) at runtime and must not be bundled.
-  serverExternalPackages: ['@electric-sql/pglite', 'pdfkit', 'fontkit', 'svg-to-pdfkit'],
+  // These packages read their own files (wasm, font metrics, native code) at runtime and must not be bundled.
+  serverExternalPackages: ['@electric-sql/pglite', 'pdfkit', 'fontkit', 'svg-to-pdfkit', '@resvg/resvg-js'],
   poweredByHeader: false,
+  // `next dev` prints the arguments of server actions by default; the login code must never end up in a log.
+  logging: { serverFunctions: false },
   async headers() {
     return [
       {

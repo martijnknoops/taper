@@ -8,6 +8,8 @@ export const ORDER_STATUSES = [
   'wacht_op_betaling',
   'betaald',
   'printbestand_klaar',
+  // Printumo only: it has no drafts, so nothing is sent before the admin confirms (22 December 2026).
+  'wacht_op_bevestiging',
   'bij_drukker_concept',
   'in_productie',
   'verzonden',
@@ -40,6 +42,7 @@ export const STATUS_LABELS: Record<OrderStatus, string> = {
   wacht_op_betaling: 'Wacht op betaling',
   betaald: 'Betaald',
   printbestand_klaar: 'Printbestand klaar',
+  wacht_op_bevestiging: 'Wacht op bevestiging',
   bij_drukker_concept: 'Conceptorder bij drukker',
   in_productie: 'In productie',
   verzonden: 'Verzonden',
@@ -55,6 +58,7 @@ export const STATUS_LABELS: Record<OrderStatus, string> = {
 export const PAID_STATUSES: readonly OrderStatus[] = [
   'betaald',
   'printbestand_klaar',
+  'wacht_op_bevestiging',
   'bij_drukker_concept',
   'in_productie',
   'verzonden',
@@ -93,7 +97,15 @@ const RULES: Record<OrderStatus, readonly Rule[]> = {
     { to: 'terugbetaald', by: ['admin', 'mollie'] },
   ],
   printbestand_klaar: [
+    { to: 'wacht_op_bevestiging', by: ['print'] },
     { to: 'bij_drukker_concept', by: ['print'] },
+    { to: 'drukker_onzeker', by: ['print', 'system'] },
+    { to: 'geannuleerd', by: ['admin'] },
+    { to: 'terugbetaald', by: ['admin', 'mollie'] },
+  ],
+  wacht_op_bevestiging: [
+    { to: 'in_productie', by: ['print'] },
+    { to: 'printbestand_klaar', by: ['admin'] },
     { to: 'drukker_onzeker', by: ['print', 'system'] },
     { to: 'geannuleerd', by: ['admin'] },
     { to: 'terugbetaald', by: ['admin', 'mollie'] },

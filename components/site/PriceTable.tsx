@@ -1,4 +1,5 @@
 import { ZONE3_ENABLED } from '@/lib/features';
+import { activePrinter, largeFormatText } from '@/lib/printer-info';
 import { FORMATS, PRICES, formatEuro, frameSurchargeText } from '@/lib/pricing';
 
 /** Prices always come from lib/pricing.ts, also the frame surcharge ("+ € 44"). */
@@ -22,7 +23,7 @@ export function PriceTable() {
                 <td className="text-right tabular-nums" data-testid={`ingelijst-${f}`}>
                   {formatEuro(PRICES.framed[f])}
                   <span className="muted block text-sm">lijst {frameSurchargeText(f)}</span>
-                  {f === '50x70' && <span className="muted block text-sm">Groot formaat, klaar om op te hangen.</span>}
+                  {f === '50x70' && <span className="muted block text-sm">{largeFormatText(activePrinter().readyToHang)}</span>}
                 </td>
               </tr>
             ))}
@@ -39,8 +40,7 @@ export function PriceTable() {
       </div>
       <p className="muted mt-3 text-sm">
         Voorlopige prijzen voor de Zone 2-collectie, incl. btw. Verzending inbegrepen naar België en Nederland.{' '}
-        {PRICES.zijdeglansSurcharge > 0 ? `Zijdeglanspapier: ${formatEuro(PRICES.zijdeglansSurcharge)} extra.` : 'Mat of zijdeglans: zelfde prijs.'} Lijsten in
-        zwart hout, naturel hout of wit hout, één prijs per formaat.
+        Lijsten in zwart hout, naturel hout of wit hout, één prijs per formaat.
       </p>
       <p className="muted mt-2 text-sm" data-testid="prijzen-nieuw">
         {ZONE3_ENABLED && <>Zone 3 (hoogtelijnen): {zone3Text()}. </>}Meerdere routes op één poster:{' '}

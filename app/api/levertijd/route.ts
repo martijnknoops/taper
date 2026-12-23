@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
+import { PAPER } from '@/lib/pricing';
 import { estimateDelivery } from '@/lib/print/delivery';
 import { isPostalCode } from '@/lib/postal-code';
 import { rateLimit } from '@/lib/security/rate-limit';
@@ -9,7 +10,7 @@ import { etalageNotFound, isEtalage } from '@/lib/site-mode';
 const requestSchema = z
   .object({
     format: z.enum(['30x40', '50x70']),
-    paper: z.enum(['mat', 'zijdeglans']),
+    paper: z.literal(PAPER),
     frame: z.enum(['geen', 'zwart', 'eiken', 'wit']),
     orientation: z.enum(['staand', 'liggend']),
     country: z.enum(['BE', 'NL']),

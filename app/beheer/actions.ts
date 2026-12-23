@@ -11,13 +11,14 @@ import { env } from '@/lib/env';
 import { authProvider } from '@/lib/integrations/auth';
 import { createDevSession } from '@/lib/integrations/auth/mock';
 import { brusselsDate, createCode, disableCode } from '@/lib/orders/discount';
-import { logEvent } from '@/lib/orders/service';
+import { logEvent, OrderBusyError } from '@/lib/orders/service';
 import { transition } from '@/lib/orders/transition';
+import type { Actor, OrderStatus } from '@/lib/orders/status';
 import { allowedTargets, isOrderStatus } from '@/lib/orders/status';
 import { sendOrderConfirmation, sendPaymentProblem, sendShipped } from '@/lib/orders/notifications';
 import { correctGiftCard, disableGiftCard, giftCardDetail, parseCorrection, setGiftCardRecipient } from '@/lib/gift-cards/admin';
 import { isPaidCard, sendDueGiftCards, sendGiftCard, sendPlannedNotice } from '@/lib/gift-cards/mails';
-import { rateLimit } from '@/lib/security/rate-limit';
+import { rateLimit, refundRateLimit } from '@/lib/security/rate-limit';
 import { clientIp } from '@/lib/security/request';
 import { siteUrl } from '@/lib/email/send';
 import { assertWinkel } from '@/lib/site-mode';
@@ -52,19 +53,59 @@ export async function logoutAction() {
   redirect('/beheer/login');
 }
 
-export async function magicLinkAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+/** `email` and `sentAt` (ms) are set once a code was requested: the form then shows the code step. */
+export type LoginCodeState = { email?: string; sentAt?: number; error?: string };
+
+const TOO_MANY_LOGINS = 'Te veel pogingen. Probeer het over een kwartier opnieuw.';
+const LOGIN_WINDOW = 900;
+/** Default lifetime of a code at Supabase. Only used to pick the clearest message; Supabase itself decides. */
+const CODE_LIFETIME_MS = 3600_000;
+
+export async function requestCodeAction(prev: LoginCodeState, form: FormData): Promise<LoginCodeState> {
   assertWinkel();
   const email = String(form.get('email') ?? '').trim().toLowerCase();
-  const generic: ActionState = { ok: 'Als dit adres toegang heeft, krijg je zo een mail met een inloglink.' };
-  if (!(await rateLimit('beheer-login', await clientIp(), 5, 900)).ok) return { error: 'Te veel pogingen. Probeer het over een kwartier opnieuw.' };
-  if (!z.email().safeParse(email).success) return { error: 'Vul een geldig e-mailadres in.' };
-  if (!env().ADMIN_EMAILS.includes(email)) return generic; // never reveal who is an admin
-  try {
-    await authProvider().sendMagicLink(email, `${siteUrl()}/beheer/auth/callback`);
-  } catch (e) {
-    console.error('[beheer] magic link mislukt', e instanceof Error ? e.message : e);
+  const step = { email: prev.email, sentAt: prev.sentAt }; // an error keeps the current step on screen
+  if (!(await rateLimit('beheer-login', await clientIp(), 5, LOGIN_WINDOW)).ok) return { ...step, error: TOO_MANY_LOGINS };
+  if (!z.email().safeParse(email).success) return { ...step, error: 'Vul een geldig e-mailadres in.' };
+  // Never reveal who is an admin: every address gets the same second step, also when nothing was sent.
+  if (env().ADMIN_EMAILS.includes(email)) {
+    try {
+      await authProvider().sendCode(email, `${siteUrl()}/beheer/auth/callback`);
+    } catch (e) {
+      console.error('[beheer] inlogcode versturen mislukt', e instanceof Error ? e.message : e);
+    }
   }
-  return generic;
+  return { email, sentAt: Date.now() };
+}
+
+export async function verifyCodeAction(_prev: LoginCodeState, form: FormData): Promise<LoginCodeState> {
+  assertWinkel();
+  const email = String(form.get('email') ?? '').trim().toLowerCase();
+  const code = String(form.get('code') ?? '').replace(/\s/g, '');
+  const sentAt = Number(form.get('sentAt')) || 0;
+  const fail = (error: string): LoginCodeState => ({ email, sentAt, error });
+  // Supabase decides the length per project (6 to 10 digits): https://supabase.com/docs/guides/local-development/cli/config
+  if (!/^\d{6,10}$/.test(code)) return fail('Dat is geen geldige code. Vul alle cijfers in van de code uit je mail.');
+
+  // Count first, give back after a right code. Per visitor, and per address against guessing from many computers.
+  const limits = [['beheer-code-ip', await clientIp(), 10], ['beheer-code-adres', email, 20]] as const;
+  for (const [bucket, subject, max] of limits) if (!(await rateLimit(bucket, subject, max, LOGIN_WINDOW)).ok) return fail(TOO_MANY_LOGINS);
+
+  // An address without access gets the same answer as a wrong code, and Supabase is not even asked.
+  const allowed = (address: string) => env().ADMIN_EMAILS.includes(address);
+  const result = allowed(email) ? await authProvider().verifyCode(email, code) : ({ ok: false, reason: 'invalid' } as const);
+  if (!result.ok) {
+    if (result.reason === 'rate') return fail(TOO_MANY_LOGINS);
+    if (result.reason === 'error') return fail('Inloggen lukt nu even niet. Probeer het zo opnieuw.');
+    if (Date.now() - sentAt >= CODE_LIFETIME_MS) return fail('Deze code is verlopen. Vraag hieronder een nieuwe aan.');
+    return fail('Deze code klopt niet of is niet meer geldig. Neem de code uit de laatste mail, of vraag een nieuwe aan.');
+  }
+  if (!allowed(result.email)) {
+    await authProvider().signOut();
+    return fail('Dit adres heeft geen toegang tot het beheer.');
+  }
+  for (const [bucket, subject] of limits) await refundRateLimit(bucket, subject, LOGIN_WINDOW);
+  redirect('/beheer/bestellingen');
 }
 
 // ---------- orders ----------
@@ -80,6 +121,21 @@ export async function addNoteAction(_prev: ActionState, form: FormData): Promise
   return done(id, 'Notitie toegevoegd.');
 }
 
+/** Says so when the order moved on in the meantime (another tab, or just being sent to the printer). */
+async function adminTransition(id: string, from: OrderStatus, to: OrderStatus, actorLabel: string, reason: string, ok: string): Promise<ActionState> {
+  try {
+    const { changed } = await transition(id, to, 'admin' satisfies Actor, { actorLabel, reason, expectFrom: [from] });
+    if (changed) return done(id, ok);
+  } catch (e) {
+    if (!(e instanceof OrderBusyError)) throw e;
+    // A crashed attempt would keep the order busy forever.
+    const { closeStalePlacing } = await import('@/lib/print/service');
+    if (!(await closeStalePlacing(id))) return { error: e.message };
+  }
+  revalidatePath(`/beheer/bestellingen/${id}`);
+  return { error: 'De status van deze bestelling is intussen veranderd. Kijk de pagina na en probeer opnieuw.' };
+}
+
 export async function changeStatusAction(_prev: ActionState, form: FormData): Promise<ActionState> {
   const admin = await assertAdmin();
   const id = String(form.get('orderId'));
@@ -89,8 +145,7 @@ export async function changeStatusAction(_prev: ActionState, form: FormData): Pr
   if (reason.length < 3) return { error: 'Een reden is verplicht.' };
   const order = await loadOrder(id);
   if (!allowedTargets(order.status, 'admin').includes(to)) return { error: `Van ${order.status} naar ${to} is niet toegestaan.` };
-  await transition(id, to, 'admin', { actorLabel: adminActor(admin), reason, expectFrom: [order.status] });
-  return done(id, 'Status aangepast.');
+  return adminTransition(id, order.status, to, adminActor(admin), reason, 'Status aangepast.');
 }
 
 export async function cancelOrderAction(_prev: ActionState, form: FormData): Promise<ActionState> {
@@ -100,8 +155,7 @@ export async function cancelOrderAction(_prev: ActionState, form: FormData): Pro
   if (reason.length < 3) return { error: 'Een reden is verplicht.' };
   const order = await loadOrder(id);
   if (!allowedTargets(order.status, 'admin').includes('geannuleerd')) return { error: 'Deze bestelling kan niet (meer) geannuleerd worden.' };
-  await transition(id, 'geannuleerd', 'admin', { actorLabel: adminActor(admin), reason, expectFrom: [order.status] });
-  return done(id, 'Bestelling geannuleerd. Was ze betaald? Betaal dan terug in het Mollie-dashboard en zet daarna de status op terugbetaald.');
+  return adminTransition(id, order.status, 'geannuleerd', adminActor(admin), reason, 'Bestelling geannuleerd. Was ze betaald? Betaal dan terug in het Mollie-dashboard en zet daarna de status op terugbetaald.');
 }
 
 export async function setTrackingAction(_prev: ActionState, form: FormData): Promise<ActionState> {

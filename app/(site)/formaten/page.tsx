@@ -2,9 +2,11 @@ import type { Metadata } from 'next';
 import { pageMetadata } from '@/lib/page-meta';
 import Link from 'next/link';
 import { PriceTable } from '@/components/site/PriceTable';
-import { FORMATS, FRAMES, PAPERS, PRICES, formatEuro, type Frame } from '@/lib/pricing';
+import { FORMATS, FRAMES, PRICES, formatEuro, type Frame } from '@/lib/pricing';
 import { FRAME_LABELS } from '@/lib/frame-labels';
 import { env } from '@/lib/env';
+import { activePrinter } from '@/lib/printer-info';
+import { Todo } from '@/components/legal/Legal';
 import { JsonLd } from '@/components/site/JsonLd';
 import { ShortFacts } from '@/components/site/ShortFacts';
 import { SfeerBeeld } from '@/components/site/Sfeer';
@@ -14,12 +16,12 @@ import { sfeerImages } from '@/lib/sfeer';
 export const metadata: Metadata = pageMetadata('/formaten');
 
 /**
- * Real data only: sizes, papers, frames and prices from lib/pricing.ts; bleed from PRINT_BLEED_MM (lib/env.ts);
- * the print file is a vector PDF (lib/print/pdf.ts). Paper weight, frame details and glazing are not known yet:
- * they stay TODO until the Gelato products are chosen (lib/integrations/print/products.ts is still all TODO).
+ * Real data only: sizes, frames and prices from lib/pricing.ts; name, paper, frame details and kind of print file of the
+ * active printer from lib/printer-info.ts; bleed from PRINT_BLEED_MM (lib/env.ts).
  */
 export default function FormatenPage() {
   const frames = (Object.keys(FRAMES) as Frame[]).filter((f) => f !== 'geen');
+  const printer = activePrinter();
   const [wall] = sfeerImages('formaten');
   return (
     <section className="band">
@@ -27,7 +29,7 @@ export default function FormatenPage() {
       <div className="wrap max-w-[900px]">
         <h1>Formaten, papier en lijsten</h1>
         <p className="mt-4 max-w-[60ch] text-lg">
-          Twee formaten, twee papiersoorten en drie lijsten. Bewust weinig keuze, zodat elke combinatie goed is.
+          Twee formaten, één papiersoort en drie lijsten. Bewust weinig keuze, zodat elke combinatie goed is.
         </p>
         <ShortFacts className="mt-3 max-w-[68ch] text-[15px]" />
 
@@ -56,16 +58,10 @@ export default function FormatenPage() {
           </div>
           <div className="blk">
             <h2 className="text-[22px]">Papier</h2>
-            <ul className="mt-3 grid list-disc gap-1 pl-5">
-              <li>{PAPERS.mat.label}: zonder glans, rustig onder elk licht.</li>
-              <li>
-                {PAPERS.zijdeglans.label}: met een lichte glans
-                {PRICES.zijdeglansSurcharge > 0 ? `, ${formatEuro(PRICES.zijdeglansSurcharge)} extra` : ''}.
-              </li>
-            </ul>
-            <p className="muted mb-0 mt-3 text-[15px]">
-              Overal hetzelfde Premium-papier van 200 g/m², ook in een lijst. Mat of zijdeglans kost hetzelfde.
+            <p className="mt-3" data-testid="papier">
+              Elke poster wordt gedrukt op {printer.paper}, ook in een lijst.
             </p>
+            <p className="muted mb-0 mt-3 text-[15px]">Mat: zonder glans, rustig onder elk licht.</p>
           </div>
           <div className="blk">
             <h2 className="text-[22px]">Lijsten</h2>
@@ -78,7 +74,8 @@ export default function FormatenPage() {
               ))}
             </ul>
             <p className="muted mb-0 mt-3 text-[15px]">
-              Voor beide formaten: een houten lijst met plexiglas, klaar om op te hangen. Eén prijs per formaat, welke kleur je ook kiest.
+              Voor beide formaten: een houten lijst {printer.frame}. Eén prijs per formaat, welke kleur je ook kiest.{' '}
+              {!printer.readyToHang && <Todo>zit de poster al in de lijst, of plaats je hem zelf? Navragen bij {printer.name}</Todo>}
             </p>
           </div>
           {/* The digital version stays hidden while it has no price (price brief 14 December 2026). */}
@@ -93,12 +90,13 @@ export default function FormatenPage() {
         <h2 className="mt-10 text-[28px]">Wat je mag verwachten van de print</h2>
         <ul className="mt-3 grid list-disc gap-2 pl-6 text-[17px]">
           <li>
-            <strong>Scherp op elk formaat.</strong> Je poster gaat als vectorbestand naar de drukker: lijnen en letters worden niet wazig als
-            ze groter worden.
+            <strong>Scherp op elk formaat.</strong> {printer.printFile === 'vector'
+              ? `Je poster gaat als vectorbestand naar onze drukker ${printer.name}: lijnen en letters worden niet wazig als ze groter worden.`
+              : `Je poster gaat als afbeelding op 300 dpi, op ware grootte, naar onze drukker ${printer.name}.`}
           </li>
           <li>
-            <strong>Zoals in de editor.</strong> Het printbestand komt uit dezelfde tekening als het voorbeeld op je scherm, met{' '}
-            {env().PRINT_BLEED_MM} mm extra rand die bij het snijden wegvalt.
+            <strong>Zoals in de editor.</strong> Het printbestand komt uit dezelfde tekening als het voorbeeld op je scherm
+            {printer.printFile === 'vector' && `, met ${env().PRINT_BLEED_MM} mm extra rand die bij het snijden wegvalt`}.
           </li>
           <li>
             <strong>Kleuren kunnen licht afwijken.</strong> Een scherm geeft licht, papier weerkaatst het. Vooral felle kleuren ogen op papier

@@ -1,6 +1,6 @@
 import { and, eq, sql } from 'drizzle-orm';
 import { getDb, type Db } from '@/db/client';
-import { orderCounters, orderEvents, orders, type Order } from '@/db/schema';
+import { orderCounters, orderEvents, orders, printJobs, type Order } from '@/db/schema';
 import { syncGiftCardWithOrder } from '@/lib/gift-cards/ledger';
 import { formatEuro } from '@/lib/pricing';
 import { syncCodeWithOrder } from './discount';
@@ -57,6 +57,22 @@ export interface ChangeResult {
   from: OrderStatus;
 }
 
+/** print_jobs.status while an order is being placed at a printer without drafts (lib/print/service.ts). */
+export const PLACING = 'bezig';
+
+export class OrderBusyError extends Error {
+  constructor() {
+    super('Deze bestelling wordt net naar de drukker gestuurd. Wacht even en herlaad de pagina.');
+    this.name = 'OrderBusyError';
+  }
+}
+
+/** Only reliable inside a transaction that locked the order row. */
+export async function isBeingPlaced(tx: Pick<Db, 'select'>, orderId: string): Promise<boolean> {
+  const rows = await tx.select({ id: printJobs.id }).from(printJobs).where(and(eq(printJobs.orderId, orderId), eq(printJobs.status, PLACING))).limit(1);
+  return rows.length > 0;
+}
+
 /**
  * The only way to change an order status. Locks the row, checks the transition rules,
  * writes the new status and a timeline event in one transaction.
@@ -76,6 +92,8 @@ export async function changeStatus(
     if (from === to) return { changed: false, order: current, from };
     if (opts.expectFrom && !opts.expectFrom.includes(from)) return { changed: false, order: current, from };
     assertTransition(from, to, actor);
+    // While the order is being placed at the printer nobody may cancel or change it: the claim uses the same row lock.
+    if (from === 'wacht_op_bevestiging' && actor !== 'print' && (await isBeingPlaced(tx, orderId))) throw new OrderBusyError();
     const [updated] = await tx
       .update(orders)
       .set({ status: to, updatedAt: new Date() })

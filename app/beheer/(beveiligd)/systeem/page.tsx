@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import { requireAdmin } from '@/lib/admin/auth';
 import { env } from '@/lib/env';
+import { PARTNER_NAMES } from '@/lib/integrations/print';
+import { gelatoLossWarning } from '@/lib/print/margin';
 import { recentPageViews } from '@/lib/analytics/service';
 import { bypassApplies, webhookUrl, redactUrl } from '@/lib/webhooks';
 import { databaseLabelText, describeDatabaseUrl, supabaseProjectRef } from '@/lib/db-label';
@@ -17,12 +19,14 @@ export default async function SystemPage() {
   const db = describeDatabaseUrl(e.DATABASE_URL);
   const supabaseRef = supabaseProjectRef(e.NEXT_PUBLIC_SUPABASE_URL);
   const mismatch = !!(db?.ref && supabaseRef && db.ref !== supabaseRef);
+  const loss = gelatoLossWarning(e);
+  const warnings = loss ? [...e.warnings, loss] : e.warnings;
   const rows: [string, string, string, boolean][] = [
     ['Site (winkel of etalage)', 'SITE_MODE', e.modes.site, true],
     ['Winkel', 'SHOP_MODE', e.modes.shop, true],
     ['Betalingen (Mollie)', 'PAYMENTS_MODE', e.modes.payments, !!e.MOLLIE_API_KEY],
     ['Mails (Resend)', 'EMAIL_MODE', e.modes.email, !!e.RESEND_API_KEY],
-    ['Drukker (Gelato)', 'PRINT_MODE', e.modes.print, !!e.GELATO_API_KEY],
+    [`Drukker (${PARTNER_NAMES[e.printPartner]})`, 'PRINT_MODE', e.modes.print, e.printPartner === 'printumo' ? !!e.PRINTUMO_API_KEY : !!e.GELATO_API_KEY],
     ['AI-verhaal (Claude)', 'AI_MODE', e.modes.ai, !!e.ANTHROPIC_API_KEY],
     ['Beheerlogin (Supabase)', '–', e.modes.auth, !!e.NEXT_PUBLIC_SUPABASE_ANON_KEY],
     ['Bestandsopslag (Supabase)', '–', e.modes.storage, !!e.SUPABASE_SERVICE_ROLE_KEY],
@@ -73,8 +77,12 @@ export default async function SystemPage() {
             {e.CONTACT_EMAIL ??
               `terugval op interne meldingen (${e.ADMIN_NOTIFY_EMAIL ?? 'niet ingesteld: er gaat geen mail naar Taper'})`}
           </li>
+          <li data-testid="drukker-actief">
+            Actieve drukker: {PARTNER_NAMES[e.printPartner]}
+            {e.printPartner === 'printumo' && (e.platform.vercelEnv === 'production' ? ' (echte orders, pas na je bevestiging)' : ' (test met een sandbox-sleutel)')}
+          </li>
           <li>Nep-betaalpagina /dev/betaling: {e.mockCheckoutAllowed ? 'beschikbaar' : 'niet beschikbaar'}</li>
-          <li>CRON_SECRET (dagelijkse taak voor geplande cadeaubonnen, alleen op productie): {e.CRON_SECRET ? 'ingesteld' : 'niet ingesteld'}</li>
+          <li>CRON_SECRET (dagelijkse taken voor geplande cadeaubonnen en de status bij Printumo, alleen op productie): {e.CRON_SECRET ? 'ingesteld' : 'niet ingesteld'}</li>
           <li>Bypass van Vercel in de webhook-URL: {bypassApplies(e) ? 'ja' : 'nee'}</li>
           <li>
             Webhook Mollie: <code className="break-all">{redactUrl(webhookUrl('/api/webhooks/mollie', e))}</code>
@@ -83,13 +91,17 @@ export default async function SystemPage() {
             Webhook Gelato (zet je zelf in het Gelato-dashboard, met je eigen geheimen in plaats van ***):{' '}
             <code className="break-all">{redactUrl(webhookUrl('/api/webhooks/gelato', e))}</code>
           </li>
+          <li data-testid="webhook-printumo">
+            Webhook Printumo ({e.printModes.printumo === 'mock' ? 'staat uit: Printumo is hier niet gekoppeld' : 'gecontroleerd met de API-sleutel; de sandbox stuurt geen webhooks'}):{' '}
+            <code className="break-all">{redactUrl(webhookUrl('/api/webhooks/printumo', e))}</code>
+          </li>
         </ul>
       </div>
-      {e.warnings.length > 0 && (
-        <div className="blk mt-5">
+      {warnings.length > 0 && (
+        <div className="blk mt-5" data-testid="waarschuwingen">
           <h2 className="mb-2 text-lg">Waarschuwingen</h2>
           <ul className="m-0">
-            {e.warnings.map((w) => (
+            {warnings.map((w) => (
               <li key={w}>{w}</li>
             ))}
           </ul>

@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { linkFrom, outbox, uniqueEmail, waitForMail } from './helpers';
 
-/** Default design: own 10 km GPX, 30 × 40 in a black frame (€ 89). */
+/** Default design: own 10 km GPX, 30 × 40 in a black frame (€ 69). */
 async function blackFrame30x40(page: Page) {
   await page.getByTestId('bestand').setInputFiles('tests/fixtures/loop-10k.gpx');
   await expect(page.getByTestId('poster-preview')).toContainText('50:00');
@@ -10,7 +10,7 @@ async function blackFrame30x40(page: Page) {
 
 /** Editor → own GPX → checkout form → fake Mollie page. Returns the customer's e-mail address. */
 async function orderUntilPayment(page: Page, opts: { gift?: boolean; design?: (page: Page) => Promise<void>; total?: string; overview?: (page: Page) => Promise<void> } = {}) {
-  const { design = blackFrame30x40, total = '€ 89' } = opts;
+  const { design = blackFrame30x40, total = '€ 69' } = opts;
   const email = uniqueEmail('klant');
   await page.goto('/maak');
   await design(page);
@@ -72,7 +72,7 @@ test('betaald: bedankpagina toont betaald uit de database en er komt één beves
   // No gift message in the mail until the thank-you card exists (lib/gift-note.ts).
   expect(mail.text.replace(/\s+/g, ' ')).not.toMatch(/boodschap op het kaartje/i);
   expect(mail.html).not.toMatch(/boodschap op het kaartje/i);
-  expect(mail.html).toMatch(/€(\u00a0|&nbsp;| )89/);
+  expect(mail.html).toMatch(/€(\u00a0|&nbsp;| )69/);
   await waitForMail((m) => m.type === 'intern_nieuwe_bestelling' && m.subject === mail.subject.replace('Bedankt voor je bestelling', 'Nieuwe betaalde bestelling'));
 });
 
@@ -216,34 +216,32 @@ test.describe('prijsopdracht 14 december: bestellen tot de nepbetaling', () => {
   // Own test address: the shop allows 20 orders per hour per visitor (app/actions/checkout.ts), and the other tests in this
   // file already use most of that on desktop and mobile together.
   test.use({ extraHTTPHeaders: { 'x-forwarded-for': `198.18.0.${1 + Math.floor(Math.random() * 250)}` } });
-  test('poster 30 × 40 mat zonder lijst: € 45', async ({ page }) => {
+  test('poster 30 × 40 mat zonder lijst: € 39', async ({ page }) => {
     await orderUntilPayment(page, {
-      total: '€ 45',
+      total: '€ 39',
       design: async (p) => {
         await p.getByTestId('bestand').setInputFiles('tests/fixtures/loop-10k.gpx');
         await expect(p.getByTestId('poster-preview')).toContainText('50:00');
-        await expect(p.getByRole('group', { name: 'Papier' }).getByRole('button', { name: 'Mat' })).toHaveAttribute('aria-pressed', 'true');
       },
     });
     await page.getByRole('button', { name: 'Betaald', exact: true }).click();
     await expectPaid(page);
   });
 
-  test('ingelijst 50 × 70 (naturel hout, zijdeglans): € 149, zonder meerprijs voor zijdeglans', async ({ page }) => {
+  test('ingelijst 50 × 70 (naturel hout): € 99, altijd mat', async ({ page }) => {
     await orderUntilPayment(page, {
-      total: '€ 149',
+      total: '€ 99',
       design: async (p) => {
         await p.getByTestId('bestand').setInputFiles('tests/fixtures/loop-10k.gpx');
         await expect(p.getByTestId('poster-preview')).toContainText('50:00');
         await p.getByRole('group', { name: 'Formaat' }).getByRole('button', { name: '50 × 70 cm' }).click();
         await p.getByRole('group', { name: 'Lijst' }).getByRole('button', { name: 'Naturel hout' }).click();
-        await expect(p.getByTestId('lijst-meerprijs')).toContainText('+ € 94');
+        await expect(p.getByTestId('lijst-meerprijs')).toContainText('+ € 50');
         await expect(p.getByTestId('lijst-meerprijs')).toContainText('Groot formaat, klaar om op te hangen.');
-        await p.getByRole('group', { name: 'Papier' }).getByRole('button', { name: 'Zijdeglans', exact: true }).click();
       },
       overview: async (p) => {
-        await expect(p.getByTestId('overzicht')).toContainText('Zijdeglans');
-        await expect(p.getByTestId('overzicht')).not.toContainText('Zijdeglanspapier');
+        await expect(p.getByTestId('overzicht')).toContainText('Mat');
+        await expect(p.getByTestId('overzicht')).not.toContainText(/zijdeglans/i);
       },
     });
   });
@@ -251,7 +249,7 @@ test.describe('prijsopdracht 14 december: bestellen tot de nepbetaling', () => {
   test('meerdere routes: zelfde prijs als één route, geen meerprijs zichtbaar', async ({ page }) => {
     const TRIATHLON = ['triatlon-1-zwemmen.gpx', 'triatlon-2-fietsen.gpx', 'triatlon-3-lopen.gpx'].map((f) => `tests/fixtures/${f}`);
     await orderUntilPayment(page, {
-      total: '€ 45',
+      total: '€ 39',
       design: async (p) => {
         await p.getByTestId('routekeuze').getByRole('button', { name: 'Meerdere routes' }).click();
         await p.getByRole('group', { name: 'Soort' }).getByRole('button', { name: 'Onderdelen van één wedstrijd' }).click();

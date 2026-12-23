@@ -52,6 +52,7 @@ schakelaar ook zegt. De effectieve modus staat in het beheer onder "Systeem".
 | `PAYMENTS_MODE` | `mock`, `test`, `live` | Nep-betaalpagina `/dev/betaling` met knoppen betaald, mislukt, verlopen, geannuleerd |
 | `EMAIL_MODE` | `mock`, `live` | Mails komen in `.data/outbox/` en in het beheer onder "Uitgaande mails" |
 | `PRINT_MODE` | `mock`, `draft`, `live` | Dry-run: het volledige Gelato-verzoek wordt gelogd, niets verstuurd |
+| `PRINT_PARTNER` | `gelato`, `printumo` | Gelato. Printumo op de preview: sandbox-sleutel en `PRINTUMO_SANDBOX=true` nodig. Op productie: alleen met `PRINTUMO_PRODUCTION=ja` en zonder `PRINTUMO_SANDBOX` |
 | `AI_MODE` | `mock`, `live` | Het sjabloonverhaal uit de testpagina |
 | `ANALYTICS_MODE` | `off`, `live` | Uit. `live` = eigen telling van paginabezoeken, zonder cookies |
 | Supabase-sleutels | – | Dev-login en bestanden in `.data/files/` |
@@ -72,7 +73,8 @@ Claude Code leest of wijzigt `.env.local` nooit; dat doe je zelf.
 
 - `npm test` draait zonder netwerk en zonder sleutels, op een database in het geheugen.
 - `npm run test:e2e` start zelf een server op poort 3100 met een eigen datamap (`.data/e2e`) en de seed-data, en een
-  tweede server op poort 3101 met Google Tag Manager aan (test-ID, `.data/e2e-tracking`) voor de tracking-tests.
+  tweede server op poort 3101 met Google Tag Manager aan (test-ID, `.data/e2e-tracking`) voor de tracking-tests. Een aparte server op poort 3103
+  draait met Printumo als drukker (dry-run).
   Aanvragen naar Google worden in die tests onderschept en geblokkeerd.
   Op je Mac installeer je de browser eenmalig met `npx playwright install chromium`.
   In de dev container zit de browser al in het image (`/opt/ms-playwright`, zie `.devcontainer/Dockerfile`), omdat de

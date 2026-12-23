@@ -626,3 +626,141 @@ Opdracht `docs/opdrachten/max-9-routes-2026-12-21.md`.
   de melding stelt het raster voor waar het past, nooit bij onderdelen, een raster of één route, en wie het raster kiest kan bestellen.
 - Voorbeeldposters: `npx tsx scripts/max9-review.ts` maakt `docs/review/max-9/` (niet in Git): `raster-staand.png`,
   `raster-liggend.png`, `kaart-staand.png`, `kaart-liggend.png`, `stijlen-raster.png`, `stijlen-kaart.png`.
+
+## Printumo als testdrukker, alleen op de preview – klaar (22 december 2026)
+
+Opdracht `docs/opdrachten/printumo-preview-2026-12-22.md`, branch `printumo/2026-12-22` (vanaf `prijzen/2026-12-22`, niet naar `main`).
+
+**Klaar**
+- `PRINT_PARTNER` kiest Gelato (standaard) of Printumo. Op productie wint altijd Gelato. Printumo werkt alleen met `PRINT_MODE=draft`,
+  een sleutel én `PRINTUMO_SANDBOX=true`; anders dry-run met een waarschuwing.
+- Printbestand als PNG (300 dpi, zonder afloop) uit dezelfde tekening als de PDF. Gelato krijgt nog altijd de PDF.
+- Order, status en track-en-trace bij Printumo; zijdeglans geweigerd vóór de aanroep; order-id zonder `sandbox-` geeft een alarm.
+- Een bestelling blijft bij de drukker waar ze naartoe ging. Het beheer noemt de juiste drukker.
+- Geen migratie nodig.
+
+**Getest**
+- `npm test`: 509 groen (nieuw: `tests/unit/printumo.test.ts`). Typecheck en lint schoon.
+- Browsertests, volledige reeks, ook voor de nieuwe prijzen: na aanpassing van vier oude bedragen in drie testbestanden (`tracking`,
+  `bestellen`, `cadeaubon`) alles groen, 35 overgeslagen (zoals voordien). De reeks liep in drie groepen; die drie bestanden zijn na de
+  aanpassing volledig opnieuw gedraaid. De winkel zelf rekende al juist.
+- PNG en PDF vergeleken op beide formaten, staand en liggend, in drie lettertypes: hoogstens 0,4 % verschil.
+
+**Niet getest**
+- De echte API van Printumo: de documentatie was vanuit de container niet bereikbaar en er is geen sleutel. Zie `docs/beslissingen.md`
+  voor de twee aannames.
+
+**Open (Martijn)**
+- Sleutel en variabelen op de preview, en daarna een testbestelling: `docs/lancering.md`, "Printumo testen op de preview".
+
+## Printumo, vervolg – klaar (22 december 2026)
+
+Opdracht `docs/opdrachten/printumo-vervolg-2026-12-22.md`, zelfde branch `printumo/2026-12-22`, niet naar `main`.
+
+**Klaar**
+- Zijdeglans is nergens meer te koop, ook niet bij Gelato. Oude bestellingen blijven leesbaar en werken nog.
+- Papier, lijst en naam van de drukker op /formaten, in de vragen, de korte feiten, de gestructureerde gegevens en het privacybeleid volgen
+  de actieve drukker (`lib/printer-info.ts`). Productie toont Gelato.
+- Printumo krijgt pas iets na bevestiging in het beheer. Nieuwe status "Wacht op bevestiging"; dubbel klikken geeft één order.
+- Webhook voor Printumo met gecontroleerde handtekening, en een dagelijkse statuscontrole (alleen op productie, nu dus nog zonder werk).
+- Beheer → Drukker en Beheer → Systeem aangepast voor Printumo. Script `scripts/printumo-check.ts` om de codes na te kijken.
+- Geen migratie nodig.
+
+**Getest**
+- `npm test`: 523 groen. Typecheck en lint schoon.
+- Browsertests, alle groepen: winkel, tracking, etalage en een nieuwe groep voor Printumo in dry-run (poort 3103). In de winkelgroep zocht
+  één test (`fase13`) nog de papierkeuze; na de aanpassing is dat bestand volledig opnieuw gedraaid en groen.
+
+**Niet getest**
+- De echte API en webhook van Printumo. De aannames staan in `docs/beslissingen.md`.
+
+**Open (Martijn)**
+- `npx tsx scripts/printumo-check.ts` draaien en de uitkomst doorgeven; daarna een testbestelling op de preview.
+- Bij Printumo navragen of een ingelijste poster al in de lijst zit.
+- Voor een echte overstap: `docs/lancering.md`, "Overstap naar Printumo".
+
+## Printumo klaar voor productie – klaar (22 december 2026)
+
+Opdracht `docs/opdrachten/printumo-productie-2026-12-22.md`, zelfde branch `printumo/2026-12-22`, niet naar `main`. Er is niets besteld en geen
+sleutel gebruikt.
+
+**Klaar**
+- Productie gebruikt Printumo alleen met `PRINT_PARTNER=printumo` én `PRINTUMO_PRODUCTION=ja`, en zonder `PRINTUMO_SANDBOX`. Anders blijft het
+  Gelato, met een waarschuwing in Beheer → Systeem.
+- Een sandbox-order op productie wordt geweigerd; zonder sleutel of zonder `PRINT_MODE=live` kan je daar niet bevestigen.
+- Lopende Gelato-bestellingen blijven bij Gelato (status, bevestigen, webhook). Na terugschakelen blijven orders bij Printumo opvolgbaar.
+- Het beheer toont naar welke drukker een nog niet verstuurde bestelling gaat, en of het printbestand opnieuw gemaakt moet worden.
+- Waarschuwing als productie bij Gelato drukt met een verlieslatende prijs voor 50 × 70 ingelijst.
+- Draaiboek in `docs/lancering.md`, "Overstap naar Printumo". Geen migratie nodig.
+
+**Getest**
+- `npm test`: 537 groen. Typecheck en lint schoon.
+- Browsertests, volledige reeks: 360 groen, 35 overgeslagen (zoals voordien).
+
+**Niet getest**
+- De echte API en webhook van Printumo. De documentatie was opnieuw niet bereikbaar vanuit de container.
+
+**Open (Martijn)**
+- De namen van de webhook-events opzoeken op https://printumo.com/api-docs, en of een sandbox-sleutel een herkenbaar voorvoegsel heeft.
+- De test op de preview, en daarna het draaiboek.
+
+## Inloggen met een code – klaar (23 december 2026)
+
+Opdracht `docs/opdrachten/login-code-2026-12-23.md`, branch `printumo/2026-12-22`.
+
+**Klaar**
+- `/beheer/login` vraagt na je e-mailadres de code uit je mail (6 tot 10 cijfers). De oude inloglink blijft werken als terugval.
+- Meldingen voor een foute code, een verlopen code en te veel pogingen. Alleen adressen uit `ADMIN_EMAILS` komen binnen.
+- De code staat niet in logs, URL's of de database. Geen migratie nodig.
+
+**Getest**
+- Vitest, typecheck, lint en de volledige reeks browsertests groen, met de nep-login en een nagebootste Supabase.
+
+**Niet getest**
+- De echte Supabase en de echte mail.
+
+**Open (Martijn)**
+- In beide Supabase-projecten de mails "Magic Link" en "Confirm signup" aanpassen: `docs/lancering.md`, "Inlogcode voor het beheer".
+
+## Geen emoji op de poster – klaar (23 december 2026)
+
+**Klaar**
+- Emoji en andere tekens die niet in alle posterlettertypes zitten, gaan uit de titel van een GPX-bestand, uit elk tekstveld van de editor
+  (ook namen van etappes, met een melding), uit de bestelling op de server en uit de poster zelf (voorbeeld, PNG en PDF).
+- Dat laatste geldt ook voor bestellingen van vroeger, als hun printbestand opnieuw gemaakt wordt.
+- Tekens met een goed alternatief worden vervangen: → wordt –, sierletters worden gewone letters. ″, „ en ‚ zaten al in de lettertypes en blijven staan.
+- Uit een FIT-bestand lezen we geen titel; daar viel niets op te schonen.
+
+**Getest**
+- `npm test`: 584 groen, met o.a. "De Warmste Week 🔥 loop in Oudsbergen". Typecheck en lint schoon.
+- Browsertests, volledige reeks: 368 groen, 35 overgeslagen (zoals voordien). Een PNG met lastige tekens ook met het oog nagekeken.
+
+## Printumo: order-id goed gelezen, onzekere bestellingen herstellen – klaar (23 december 2026)
+
+**Klaar**
+- Het order-id komt uit `data.order_id`, zoals in het echte antwoord op TP-2026-00021. Status en webhook gebruiken dezelfde velden.
+- "Status ophalen bij drukker" vindt bij een onzekere bestelling het order-id terug via het nummer van de aanvraag en zet de status goed,
+  zonder nieuwe order. De webhook en de dagelijkse taak doen dat ook.
+
+**Getest**
+- `npm test`: 593 groen, met antwoorden in de echte vorm. Typecheck en lint schoon.
+- Browsertests rond drukker, beheer en etalage: 48 groen. De volledige reeks is niet opnieuw gedraaid.
+
+**Niet getest**
+- De echte API. Het adres `GET /orders/{order_id}` en de inhoud van de webhook blijven een aanname.
+
+**Open (Martijn)**
+- Na de deploy op TP-2026-00021 op "Status ophalen bij drukker" klikken en kijken wat er bij "Aanroepen" staat.
+
+## Printumo: status uit de orderlijst – klaar (23 december 2026)
+
+**Klaar**
+- "Status ophalen" zoekt een order zonder eigen adres (404, zoals bij sandbox-orders) in de orderlijst van Printumo, met een duidelijke
+  melding als hij daar ook niet in staat.
+- De dagelijkse controle haalt die lijst één keer op voor alle open bestellingen.
+
+**Getest**
+- `npm test`: 598 groen, met antwoorden in de echte vorm. Typecheck en lint schoon. Browsertests rond drukker en beheer groen.
+
+**Niet getest**
+- De echte API vanuit Taper, en `fulfillments` met een echte track-en-trace. De inhoud van de webhook blijft een aanname.

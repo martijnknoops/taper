@@ -1149,3 +1149,163 @@ De melding wordt dan bv. "Je poster past niet: er staat te veel tekst op. Maak d
 "Raster, één kaartje per etappe": dan past alles." Het raster wordt alleen voorgesteld als het echt past (dezelfde berekening
 als de poster, `gridWouldFit` in `lib/poster/fit.ts`), alleen bij etappes in Zone 2 op één kaart, en de editor en de server
 geven dezelfde tekst. De regels van fase 17 blijven zoals ze waren. Alternatief: het minimum voor de kaart verlagen (niet gekozen).
+
+## Printumo als testdrukker op de preview (22 december 2026)
+
+**2026-12-22: De API-documentatie van Printumo is niet zelf gelezen.**
+`printumo.com` is vanuit de container niet bereikbaar (firewall) en een zoekmachine toont de API-pagina niet. Alles is gebouwd op de
+samenvatting in `docs/opdrachten/printumo-preview-2026-12-22.md`. Twee dingen staan daar niet in en zijn een aanname, na te kijken met de
+eerste sandbox-order: het adres van de order zelf (`GET /orders/{order_id}`) en de veldnaam van de status daarin (`status`). Klopt dat
+niet, dan zie je dat in het beheer bij "Aanroepen" en verandert er niets aan de bestelling. Alternatief: wachten tot de documentatie
+leesbaar is.
+
+**2026-12-22: `PRINTUMO_SANDBOX=true` is verplicht.**
+Bij Printumo is elke order met een gewone sleutel echt, en na een betaling verstuurt de winkel de order vanzelf. In wat we van de
+documentatie hebben, staat geen manier om vooraf na te gaan of een sleutel een sandbox-sleutel is. Daarom drie sloten: nooit op productie,
+nooit zonder `PRINTUMO_SANDBOX=true` (anders dry-run), en een order-id dat niet met `sandbox-` begint geeft "drukker onzeker" plus een
+interne mail. Dat laatste is een alarm achteraf: het houdt een echte order niet tegen. Alternatief: alleen op de sleutel vertrouwen; één
+kopieerfout kost dan geld.
+
+**2026-12-22: PNG met `@resvg/resvg-js`, niet met `sharp`.**
+`sharp` zoekt lettertypes via het systeem (fontconfig). Op Vercel staan onze lettertypes daar niet, en dan drukt hij stilletjes een ander
+lettertype. resvg krijgt rechtstreeks de bestanden uit `public/fonts` en gebruikt nooit systeemlettertypes. Nieuw pakket (licentie MPL-2.0),
+geen externe dienst. Gemeten op 50 × 70: ongeveer 1 seconde, ongeveer 1 MB, piek 0,5 GB geheugen; Vercel geeft standaard 2 GB en 300 seconden (https://vercel.com/docs/functions/limitations). Vergeleken met
+de PDF op alle formaten, staand en liggend, in drie lettertypes: gemiddeld hoogstens 0,4 % verschil, alleen randpixels en een paar
+pixels in de letterafstand (`npx tsx scripts/png-vergelijking.ts`, beelden in `docs/review/printumo/`, niet in Git).
+Alternatieven: `sharp` met een eigen fontconfig (breekbaar), of een browser op de server (zwaar).
+
+**2026-12-22: De link naar het printbestand gaat rechtstreeks naar Supabase.**
+De ondertekende link wijst naar Supabase Storage, niet naar de preview. De Vercel-login zit er dus niet tussen. Bij ongeveer 1 MB is 30
+seconden ruim genoeg. Met een echte download getest is dat nog niet.
+
+**2026-12-22: Een bestelling blijft bij de drukker waar ze naartoe ging.**
+Status ophalen en bevestigen volgen `print_jobs.partner`, niet `PRINT_PARTNER`. Is die koppeling uit, dan zegt het beheer dat in plaats van
+een verzonnen status te tonen; dat geldt nu ook voor Gelato, en simuleren kan niet meer op een order die echt verstuurd is. Een PDF van
+vóór een omschakeling gaat niet naar Printumo (en een PNG niet naar Gelato): eerst "Printbestand opnieuw maken".
+
+**2026-12-22: Verzendkost van Printumo alleen in de log.**
+`GET /shipping_profiles` wordt opgevraagd en het antwoord staat volledig bij "Aanroepen". De vorm van dat antwoord kennen we niet, dus de
+code leest er geen bedrag uit. De klant ziet de algemene levertermijn; bij het afrekenen wordt Printumo niet opgeroepen.
+
+**2026-12-22: Een onbekende waarde in `PRINT_PARTNER` stopt de site niet.**
+Een tikfout geeft Gelato en een waarschuwing. Bij de andere schakelaars geeft een foute waarde een fout; hier zou dat de live winkel
+kunnen platleggen.
+
+## Printumo, vervolg (22 december 2026)
+
+**2026-12-22: Zijdeglans is niet meer te koop, ook niet bij Gelato (Martijn).**
+Elke nieuwe poster is mat; de server weigert zijdeglans. De waarde blijft wel in de code en de database bestaan, met de Gelato-codes, zodat
+oudere bestellingen leesbaar blijven en hun printbestand en status blijven werken. Een ontwerp met zijdeglans dat nog in een open
+browsertab zit, wordt mat; de klant ziet "Mat" in het overzicht vóór het betalen.
+
+**2026-12-22: Naturel hout is bij Printumo Oak Nature, `framing_id` 14 (bevestigd door Martijn).**
+Op de site blijft het "naturel hout".
+
+**2026-12-22: Teksten over de drukker staan op één plek, `lib/printer-info.ts`.**
+Naam, papier, lijst en soort printbestand per drukker. De site toont altijd de drukker van die omgeving, dus productie toont Gelato.
+
+**2026-12-22: "Klaar om op te hangen" staat er niet bij Printumo.**
+Volgens printumo.com hebben hun lijsten klemmen aan de achterkant waarmee je de print zelf in de lijst plaatst. Of de poster al ingelijst
+aankomt, is dus onzeker. /formaten toont daar een gele "[in te vullen]". Gelezen via een zoekmachine, want de site zelf is vanuit de
+container niet bereikbaar. Alternatief: de belofte laten staan; dat is een claim die misschien niet klopt.
+
+**2026-12-22: Nieuwe status "Wacht op bevestiging" in plaats van "Conceptorder bij drukker" hergebruiken.**
+Bij "Conceptorder" staat er iets bij de drukker, hier nog niets. Eén status voor beide zou in het beheer verwarren. Geen migratie nodig: de
+status is een tekstveld. De klant ziet "we kijken je poster na voor hij gedrukt wordt".
+
+**2026-12-22: Eén order per bevestiging, met een slot in de database.**
+Bij het klikken zet Taper eerst een regel "bezig" in `print_jobs`, terwijl de bestelling op slot staat. Een tweede klik of tab ziet die regel
+en stopt, en annuleren kan dan ook even niet. Breekt de poging af, dan wordt ze na 10 minuten "drukker onzeker" met een interne mail (bij de
+volgende klik of de dagelijkse taak), nooit een tweede poging. Weigert Printumo duidelijk (bv. een foute postcode), dan blijft de bestelling
+wachten en mag je opnieuw bevestigen.
+
+**2026-12-22: `PRINT_MODE=draft` en `live` doen bij Printumo hetzelfde.**
+Er zijn geen concepten, en de knop is de controle. Beide werken alleen met `PRINTUMO_SANDBOX=true` en nooit op productie. Of je aan de sleutel
+zelf kan zien dat het een sandbox-sleutel is, weten we niet; zie `docs/lancering.md`.
+
+**2026-12-22: Webhook van Printumo: het veld met het ordernummer is een aanname.**
+De handtekening is bekend, de inhoud van de melding niet. De code zoekt in `api_image_order_id` en `id`. Herkent ze niets in een echte
+melding, dan kijkt ze alle open Printumo-bestellingen na. De inhoud zelf wordt nooit geloofd.
+
+**2026-12-22: De dagelijkse controle draait alleen op productie.**
+Vercel voert geplande taken niet uit op een preview. Nu doet ze dus nog niets; op de preview gebruik je "Status ophalen bij drukker".
+
+**Nog in te vullen:** de uitkomst van `scripts/printumo-check.ts` (codes van formaten en lijsten), zodra Martijn die heeft.
+
+## Printumo klaar voor productie (22 december 2026)
+
+**2026-12-22: Twee variabelen openen Printumo op productie.**
+`PRINT_PARTNER=printumo` én exact `PRINTUMO_PRODUCTION=ja`. Staat ook `PRINTUMO_SANDBOX` ingevuld, met welke waarde ook, dan blijft het
+Gelato met een waarschuwing. Dit vervangt de eerdere regel dat productie altijd Gelato gebruikt.
+
+**2026-12-22: Na terugschakelen naar Gelato blijft de koppeling met Printumo werken om op te volgen.**
+Status, webhook en dagelijkse taak hebben alleen de sleutel nodig (en geen `PRINTUMO_SANDBOX`), niet `PRINTUMO_PRODUCTION`. Een nieuwe order
+plaatsen kan dan niet. Alternatief: alles uit; dan zie je niet meer wanneer een poster verzonden is.
+
+**2026-12-22: Op productie geen dry-run bij het bevestigen.**
+Zonder sleutel of zonder `PRINT_MODE=live` weigert de knop. Anders kwam een echt betaalde bestelling op "In productie" zonder dat er iets
+gedrukt wordt.
+
+**2026-12-22: Een sandbox-order op productie is een weigering, geen "drukker onzeker".**
+We weten zeker dat er niets gedrukt wordt. De bestelling blijft wachten, er komt een melding en een interne mail, en met de juiste sleutel
+mag je opnieuw bevestigen. Vooraf herkennen kan niet, zie `docs/lancering.md`.
+
+**2026-12-22: Een wachtende bestelling zet je bij een omschakeling zelf om.**
+Het beheer toont naar welke drukker ze gaat. Het printbestand verschilt (PDF of PNG), dus je maakt het opnieuw en kijkt het na.
+Alternatief: automatisch omzetten; dan zou er iets bij Gelato aankomen dat niemand nakeek.
+
+**2026-12-22: Waarschuwing voor verlies bij Gelato op een vaste drempel van € 105.**
+De Gelato-kosten in de code zijn zonder verzending en zonder btw (€ 59,17), dus daarmee zou er bij € 99 nooit een waarschuwing komen. Uit
+`docs/opdrachten/prijzen-2026-12-22.md` (verlies van € 4,51 bij € 99) volgt dat je rond € 104,55 op nul uitkomt, voor een zwarte of witte
+lijst. Bij naturel hout ligt dat enkele euro's hoger. De drempel staat in `lib/print/margin.ts` en is geen verkoopprijs.
+
+## Inloggen met een code (23 december 2026)
+
+**2026-12-23: Het beheer gebruikt een code uit de mail; de inloglink blijft alleen als terugval.**
+Vermoedelijk opent een mailscanner de link en is hij daardoor opgebruikt. Een code kan een scanner niet opgebruiken. Alternatief: een
+tussenpagina met een knop; dat is meer werk en de link staat dan nog in de mail.
+
+**2026-12-23: Eén melding voor een foute en een verlopen code, behalve na een uur.**
+Volgens de documentatie toont Supabase voor beide "expired or is invalid". Is de code meer dan een uur geleden aangevraagd, dan zegt de site
+"verlopen", anders "klopt niet of is niet meer geldig". Alternatief: zelf bijhouden welke code verstuurd is; dat mag net niet.
+
+**2026-12-23: Een adres zonder toegang krijgt dezelfde schermen en dezelfde melding als bij een foute code.**
+Zo kan niemand uitzoeken wie beheerder is. Supabase wordt voor zo'n adres niet aangesproken.
+
+**2026-12-23: Hoogstens 10 foute codes per bezoeker en 20 per e-mailadres, per kwartier.**
+De grens per adres stopt raden vanaf veel computers. Nadeel: iemand die je adres kent, kan je zo tijdelijk buitensluiten. Alternatief: alleen
+per bezoeker tellen; dan is raden makkelijker.
+
+**2026-12-23: Lokaal is de code altijd 123456.**
+Ze werkt alleen waar de dev-login al werkte: zonder Supabase-sleutels, nooit in een productiebuild en nooit op Vercel. `next dev` toont geen
+argumenten van server-acties meer in de terminal, zodat ook daar geen code verschijnt.
+
+**2026-12-23: De site aanvaardt elke code van 6 tot 10 cijfers.**
+Supabase stuurde een code van 8 cijfers; de lengte is een instelling per project. Spaties worden genegeerd. Alternatief: de lengte in Supabase
+op 6 zetten; dan breekt het inloggen als die instelling ooit verandert.
+
+**2026-12-23: Printumo-formaatcodes nagekeken in de sandbox.** `GET /api/v1/sizes?print_type_id=1` (door Martijn, vanaf zijn Mac;
+de Dev Container bereikt printumo.com niet) gaf `"id":62,"name":"70 x 50 cm / 27 x 19″"` en `"id":63,"name":"40 x 30 cm / 15 x 11″"`.
+Dat klopt met de codes in de code (50 × 70 = 62, 30 × 40 = 63). Printumo noteert de langste zijde eerst. Lijstcodes
+(`framing_id`) hebben geen API-lijst: controle via de testbestelling op de preview.
+
+**2026-12-23: Alleen tekens die elk posterlettertype heeft, komen op de poster.** Emoji zijn beslist geweigerd door Martijn. De lijst met
+toegelaten tekens komt uit de lettertypes zelf (`lib/poster/metrics.json`, regels in `lib/poster/text.ts`), zodat een nieuw lettertype ze vanzelf
+aanpast. Wat ontbreekt (★, Cyrillisch, Chinees …) valt weg met de melding "Sommige tekens kunnen niet op de poster en zijn weggelaten."
+Alternatief: een extra lettertype met emoji; dat past niet bij de stijl en is in PDF en PNG niet gelijk te krijgen.
+
+**2026-12-23: Printumo geeft twee nummers; het order-id staat in `data.order_id`.**
+Gezien in het echte antwoord op TP-2026-00021: `data.order_id` is de order (dat bewaren we), `data.id` is het nummer van de aanvraag, voor
+`GET /api_image_orders/{id}`. De eerdere veldnaam `api_image_order_id` bestond niet. Geen migratie: het nummer van de aanvraag wordt uit het
+bewaarde antwoord in `print_jobs` gelezen.
+
+**2026-12-23: Eén soort "drukker onzeker" lost zichzelf op.**
+Heeft Printumo de order aanvaard maar ontbreekt het order-id, dan zoekt "Status ophalen" (en de webhook en de dagelijkse taak) het op en gaat
+de bestelling naar "In productie" of verder. Dat leest alleen, er wordt nooit opnieuw besteld, en alleen de laatste poging telt. Alle andere
+gevallen, zoals een time-out, blijven mensenwerk. Alternatief: ook dit met de hand oplossen; dan ontbreekt het order-id om op te volgen.
+
+**2026-12-23: De status van een Printumo-order komt zo nodig uit de lijst.**
+`GET /orders/{order_id}` geeft 404 voor sandbox-orders (getest door Martijn). Bij een 404 zoekt Taper de order in
+`GET /orders?page=N&per_page=250`, nieuwste eerst, hoogstens 4 pagina's (tot 1000 orders). De dagelijkse taak haalt die lijst één keer op voor
+alle open bestellingen; alleen een order die er niet in staat, krijgt nog een eigen aanvraag. In "Aanroepen" bewaren we alleen de gezochte
+order, nooit de lijst: daar staan gegevens van andere klanten in. Dit vervangt de eerdere aanname over het adres van de order.

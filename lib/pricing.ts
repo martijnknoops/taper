@@ -3,12 +3,16 @@
  * Source: docs/briefing-taper-zone2.md, point 5 (voorlopige prijzen, incl. btw en levering in België).
  *
  * Prices are provisional and may change after quotes from the print partner.
- * Changing them is Martijn's decision (CLAUDE.md, point 7). Last change: price brief of 14 December 2026
- * (docs/opdrachten/prijzen-2026-12-14.md): € 45 / € 55, framed € 89 / € 149, zijdeglans and several routes at no extra cost.
+ * Changing them is Martijn's decision (CLAUDE.md, point 7). Last change: 22 December 2026, € 39 / € 49, framed € 69 / € 99,
+ * based on the costs of Printumo and for the preview only. With Gelato, 50 × 70 framed is sold at a loss: see
+ * docs/opdrachten/prijzen-2026-12-22.md before this goes to main. Several routes at no extra cost.
  */
 
 export type Format = '30x40' | '50x70';
+/** What an order can have in the database. New orders are always PAPER; zijdeglans only exists in orders from before. */
 export type Paper = 'mat' | 'zijdeglans';
+/** The only paper for sale (Martijn, 22 December 2026), whoever prints. */
+export const PAPER = 'mat' satisfies Paper;
 export type Frame = 'geen' | 'zwart' | 'eiken' | 'wit';
 export type Country = 'BE' | 'NL';
 /** Same values as COLLECTIONS in lib/poster/types.ts (kept here so pricing has no imports). */
@@ -26,17 +30,16 @@ export const FRAMES: Record<Frame, { label: string; colour: string | null }> = {
   wit: { label: 'Wit hout', colour: '#f2f1ee' },
 };
 
+/** Labels for the admin, also of older orders. */
 export const PAPERS: Record<Paper, { label: string }> = {
   mat: { label: 'Mat' },
   zijdeglans: { label: 'Zijdeglans' },
 };
 
 export const PRICES = {
-  poster: { '30x40': 4500, '50x70': 5500 } satisfies Record<Format, number>,
+  poster: { '30x40': 3900, '50x70': 4900 } satisfies Record<Format, number>,
   /** One price per format for every frame colour (zwart, wit, eik). */
-  framed: { '30x40': 8900, '50x70': 14900 } satisfies Record<Format, number>,
-  /** Mat or zijdeglans is a choice of finish, not of price (Martijn, 14 December 2026); also with a frame. */
-  zijdeglansSurcharge: 0 as number,
+  framed: { '30x40': 6900, '50x70': 9900 } satisfies Record<Format, number>,
   /**
    * TODO(Martijn): digital version price not decided yet (briefing: "nog te bepalen"). null = not for sale, and the
    * option is hidden everywhere (editor and texts), not shown as "prijs volgt".
@@ -49,7 +52,7 @@ export const PRICES = {
     NL: 0, // included in the price (Martijn, 14 December 2026)
   } satisfies Record<Country, number>,
   /**
-   * Zone 3 (elevation art, phase 11). Same posters, frames and papers as Zone 2; zijdeglans costs the same surcharge.
+   * Zone 3 (elevation art, phase 11). Same posters, frames and paper as Zone 2.
    * Zone 3 is parked (lib/features.ts); these prices stay null until it comes back.
    * TODO(Martijn): prices not decided yet. null = Zone 3 can be designed, the price shows "Prijs volgt", ordering is
    * refused (also by the server).
@@ -83,7 +86,7 @@ export class NotForSaleError extends Error {
   }
 }
 
-/** Base price of the poster (without paper surcharge), or null when it has no price yet. */
+/** Base price of the poster, or null when it has no price yet. */
 function basePrice(p: ProductChoice): number | null {
   const table = (p.collection ?? 'zone2') === 'zone3' ? PRICES.zone3 : PRICES;
   return p.frame === 'geen' ? table.poster[p.format] : table.framed[p.format];
@@ -94,7 +97,7 @@ export function unitPriceOrNull(p: ProductChoice): number | null {
   const base = basePrice(p);
   if (base === null) return null;
   if (p.multiRoute && PRICES.multiRouteSurcharge === null) return null;
-  return base + (p.paper === 'zijdeglans' ? PRICES.zijdeglansSurcharge : 0) + (p.multiRoute ? PRICES.multiRouteSurcharge! : 0);
+  return base + (p.multiRoute ? PRICES.multiRouteSurcharge! : 0);
 }
 
 /** Price of one poster. Throws NotForSaleError while a price it needs is still null. */
@@ -126,7 +129,6 @@ export function priceBreakdown(p: ProductChoice, country: Country = 'BE', quanti
     },
   ];
   // A surcharge of 0 gets no line: the customer never sees "+ € 0".
-  if (p.paper === 'zijdeglans' && PRICES.zijdeglansSurcharge > 0) lines.push({ label: 'Zijdeglanspapier', cents: PRICES.zijdeglansSurcharge * quantity });
   if (p.multiRoute && PRICES.multiRouteSurcharge! > 0) lines.push({ label: 'Meerdere routes', cents: PRICES.multiRouteSurcharge! * quantity });
   const subtotalCents = lines.reduce((s, l) => s + l.cents, 0);
   const shippingCents = PRICES.shipping[country];

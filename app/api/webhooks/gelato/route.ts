@@ -15,7 +15,7 @@ export async function POST(req: Request) {
   if (isEtalage()) return etalageNotFound();
   const e = env();
   const secret = e.GELATO_WEBHOOK_SECRET;
-  if (e.modes.print !== 'mock' || secret) {
+  if (e.modes.print !== 'mock' || e.printModes.gelato !== 'mock' || secret) {
     const given = req.headers.get('x-taper-token') ?? new URL(req.url).searchParams.get('token') ?? '';
     if (!secret || !safeEqual(given, secret)) return new Response('', { status: 401 });
   }

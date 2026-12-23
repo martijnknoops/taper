@@ -17,10 +17,11 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
   if (!order?.printFileKey) return new Response('Geen printbestand', { status: 404 });
   const data = await storage().get(order.printFileKey);
   if (!data) return new Response('Bestand niet gevonden', { status: 404 });
+  const png = order.printFileKey.endsWith('.png');
   return new Response(Buffer.from(data), {
     headers: {
-      'Content-Type': 'application/pdf',
-      'Content-Disposition': `attachment; filename="taper-${order.number}.pdf"`,
+      'Content-Type': png ? 'image/png' : 'application/pdf',
+      'Content-Disposition': `attachment; filename="taper-${order.number}.${png ? 'png' : 'pdf'}"`,
       'Cache-Control': 'private, no-store',
     },
   });

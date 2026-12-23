@@ -1,7 +1,7 @@
 import { env } from '@/lib/env';
 import type { DeliveryEstimate } from '@/lib/delivery';
-import { printProvider, type PrintCall, type PrintProvider, type QuoteInput } from '@/lib/integrations/print';
-import { cheapestMethod, quoteMethods, type ShipmentMethod } from '@/lib/integrations/print/gelato-body';
+import { printProvider, printProviderFor, shipmentMethods, type PrintCall, type PrintProvider, type QuoteInput } from '@/lib/integrations/print';
+import { cheapestMethod, type ShipmentMethod } from '@/lib/integrations/print/gelato-body';
 import { productKey, productUid } from '@/lib/integrations/print/products';
 import type { Orientation } from '@/lib/poster/types';
 import type { Country, Format, Frame, Paper } from '@/lib/pricing';
@@ -68,8 +68,10 @@ export async function estimateDelivery(r: EstimateRequest): Promise<DeliveryEsti
   try {
     const provider = printProvider();
     if (!mayEstimate(provider)) return null;
+    // Printumo has no quote and gives no delivery period: the customer sees the general delivery time.
+    if (provider.partner === 'printumo') return null;
     const call = await provider.quote(quoteInput(r), ESTIMATE_TIMEOUT_MS);
-    const method = call.ok ? cheapestMethod(quoteMethods(call.response)) : null;
+    const method = call.ok ? cheapestMethod(shipmentMethods(provider.partner, call.response)) : null;
     if (!method?.minDeliveryDate || !method.maxDeliveryDate) {
       console.warn(`[levertijd] geen bruikbare offerte: ${call.error ?? 'geen leverdatums in het antwoord'}`);
       return null;
@@ -105,12 +107,12 @@ const EXAMPLE_PRODUCTS = [
 ] as const;
 
 /** "Levertijden opvragen" in /beheer/drukker: four quotes, read-only, never an order. */
-export async function lookUpDeliveryTimes(provider: PrintProvider = printProvider()): Promise<DeliveryTimeRow[]> {
+export async function lookUpDeliveryTimes(provider: PrintProvider = printProviderFor('gelato')): Promise<DeliveryTimeRow[]> {
   return Promise.all(
     EXAMPLE_PRODUCTS.flatMap((p) =>
       EXAMPLES.map(async (a): Promise<DeliveryTimeRow> => {
         const call = await provider.quote(quoteInput({ ...p, ...a, paper: 'mat', orientation: 'staand' }));
-        const methods = call.ok ? quoteMethods(call.response) : [];
+        const methods = call.ok ? shipmentMethods(provider.partner, call.response) : [];
         const error = call.error ?? (methods.length ? null : 'Geen verzendmethodes in het antwoord.');
         return { product: p.label, country: a.country, methods, chosen: cheapestMethod(methods), error, call: { request: call.request, response: call.response } };
       }),

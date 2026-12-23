@@ -1,5 +1,8 @@
 'use client';
 
+import { useState } from 'react';
+import { LEFT_OUT_NOTICE, cleanTyped, type LeftOut } from '@/lib/poster/text';
+
 /** Small form controls shared by the editor sections. */
 export function Chips<T extends string>({
   label,
@@ -36,6 +39,36 @@ export function Toggle({ label, checked, onChange }: { label: string; checked: b
   );
 }
 
+/**
+ * Input (or textarea) for text on the poster. Emoji and other characters the fonts do not have are left out at once,
+ * with a notice that stays until the customer comes back to the field.
+ */
+export function PosterInput({ id, max, value, onChange, placeholder, multiline }: { id: string; max: number; value: string; onChange: (v: string) => void; placeholder?: string; multiline?: boolean }) {
+  const [leftOut, setLeftOut] = useState<LeftOut>(null);
+  const props = {
+    id,
+    maxLength: max,
+    value,
+    placeholder,
+    onFocus: () => setLeftOut(null),
+    onChange: (e: { target: { value: string } }) => {
+      const clean = cleanTyped(e.target.value);
+      if (clean.leftOut) setLeftOut(clean.leftOut);
+      onChange(clean.text.slice(0, max));
+    },
+  };
+  return (
+    <>
+      {multiline ? <textarea {...props} /> : <input {...props} />}
+      {leftOut && (
+        <small role="status" data-testid="weggelaten">
+          {LEFT_OUT_NOTICE[leftOut]}
+        </small>
+      )}
+    </>
+  );
+}
+
 export function TextField({
   id,
   label,
@@ -56,7 +89,7 @@ export function TextField({
   return (
     <div className="fld">
       <label htmlFor={id}>{label}</label>
-      <input id={id} maxLength={max} value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} />
+      <PosterInput id={id} max={max} value={value} placeholder={placeholder} onChange={onChange} />
       {hint && <small>{hint}</small>}
     </div>
   );

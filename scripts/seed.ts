@@ -20,6 +20,7 @@ const PATHS: Record<OrderStatus, OrderStatus[]> = {
   wacht_op_betaling: ['concept', 'wacht_op_betaling'],
   betaald: ['concept', 'wacht_op_betaling', 'betaald'],
   printbestand_klaar: ['concept', 'wacht_op_betaling', 'betaald', 'printbestand_klaar'],
+  wacht_op_bevestiging: ['concept', 'wacht_op_betaling', 'betaald', 'printbestand_klaar', 'wacht_op_bevestiging'],
   bij_drukker_concept: ['concept', 'wacht_op_betaling', 'betaald', 'printbestand_klaar', 'bij_drukker_concept'],
   in_productie: ['concept', 'wacht_op_betaling', 'betaald', 'printbestand_klaar', 'bij_drukker_concept', 'in_productie'],
   verzonden: ['concept', 'wacht_op_betaling', 'betaald', 'printbestand_klaar', 'bij_drukker_concept', 'in_productie', 'verzonden'],
@@ -37,6 +38,7 @@ const ACTOR: Partial<Record<OrderStatus, string>> = {
   betaling_mislukt: 'mollie-webhook',
   verlopen: 'mollie-webhook',
   printbestand_klaar: 'systeem',
+  wacht_op_bevestiging: 'systeem',
   bij_drukker_concept: 'drukker',
   in_productie: 'drukker',
   verzonden: 'drukker',
@@ -46,11 +48,12 @@ const ACTOR: Partial<Record<OrderStatus, string>> = {
   terugbetaald: 'beheer:beheer@taper.local',
 };
 
+/** One order with zijdeglans: no longer for sale, but older orders have to stay readable in /beheer. */
 const PRODUCTS: ProductChoice[] = [
   { format: '30x40', paper: 'mat', frame: 'geen' },
   { format: '50x70', paper: 'mat', frame: 'zwart' },
   { format: '30x40', paper: 'zijdeglans', frame: 'eiken' },
-  { format: '50x70', paper: 'zijdeglans', frame: 'geen' },
+  { format: '50x70', paper: 'mat', frame: 'geen' },
   { format: '30x40', paper: 'mat', frame: 'wit' },
 ];
 
