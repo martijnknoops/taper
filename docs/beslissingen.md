@@ -1284,6 +1284,11 @@ argumenten van server-acties meer in de terminal, zodat ook daar geen code versc
 Supabase stuurde een code van 8 cijfers; de lengte is een instelling per project. Spaties worden genegeerd. Alternatief: de lengte in Supabase
 op 6 zetten; dan breekt het inloggen als die instelling ooit verandert.
 
+**2026-12-23: Printumo-formaatcodes nagekeken in de sandbox.** `GET /api/v1/sizes?print_type_id=1` (door Martijn, vanaf zijn Mac;
+de Dev Container bereikt printumo.com niet) gaf `"id":62,"name":"70 x 50 cm / 27 x 19″"` en `"id":63,"name":"40 x 30 cm / 15 x 11″"`.
+Dat klopt met de codes in de code (50 × 70 = 62, 30 × 40 = 63). Printumo noteert de langste zijde eerst. Lijstcodes
+(`framing_id`) hebben geen API-lijst: controle via de testbestelling op de preview.
+
 **2026-12-23: Alleen tekens die elk posterlettertype heeft, komen op de poster.** Emoji zijn beslist geweigerd door Martijn. De lijst met
 toegelaten tekens komt uit de lettertypes zelf (`lib/poster/metrics.json`, regels in `lib/poster/text.ts`), zodat een nieuw lettertype ze vanzelf
 aanpast. Wat ontbreekt (★, Cyrillisch, Chinees …) valt weg met de melding "Sommige tekens kunnen niet op de poster en zijn weggelaten."
